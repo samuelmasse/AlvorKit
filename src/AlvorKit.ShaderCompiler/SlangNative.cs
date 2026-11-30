@@ -269,7 +269,10 @@ internal static unsafe class SlangNative
                 continue;
 
             if (OperatingSystem.IsWindows())
+            {
                 NativeLibrary.TryLoad("slang-glslang", assembly, null, out _);
+                PreloadWindowsDxCompiler();
+            }
 
             return handle;
         }
@@ -286,6 +289,33 @@ internal static unsafe class SlangNative
         throw new DllNotFoundException(
             "Unable to locate the native Slang compiler library (slang-compiler / slang). " +
             "Reference AlvorKit.Slang.Native, install the LunarG Vulkan SDK, or place slang alongside the application.");
+    }
+
+    private static void PreloadWindowsDxCompiler()
+    {
+        foreach (var candidate in EnumerateWindowsSdkDirs())
+        {
+            var path = Path.Combine(candidate, "dxcompiler.dll");
+
+            if (File.Exists(path) && NativeLibrary.TryLoad(path, out _))
+                return;
+        }
+    }
+
+    private static IEnumerable<string> EnumerateWindowsSdkDirs()
+    {
+        yield return AppContext.BaseDirectory;
+
+        var vulkanSdk = Environment.GetEnvironmentVariable("VULKAN_SDK");
+
+        if (!string.IsNullOrWhiteSpace(vulkanSdk))
+            yield return Path.Combine(vulkanSdk, "Bin");
+
+        if (Directory.Exists(@"C:\VulkanSDK"))
+        {
+            foreach (var sdkDir in Directory.GetDirectories(@"C:\VulkanSDK").OrderByDescending(static d => d, StringComparer.OrdinalIgnoreCase))
+                yield return Path.Combine(sdkDir, "Bin");
+        }
     }
 
     private static void PreloadSiblingLibraries(string loadedPath)

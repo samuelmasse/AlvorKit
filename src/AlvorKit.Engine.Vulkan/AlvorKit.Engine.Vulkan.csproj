@@ -13,6 +13,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="AlvorKit.MoltenVK.Native" Version="$(MoltenVkNativeVer)" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\AlvorKit.Engine.Frontend\AlvorKit.Engine.Frontend.csproj" />
         <ProjectReference Include="..\AlvorKit.Graphics2D.Vulkan\AlvorKit.Graphics2D.Vulkan.csproj" />
     </ItemGroup>

@@ -5,6 +5,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AlvorKit.Slang.Native" Version="$(SlangNativeVer)" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="System.Runtime.InteropServices" />
         <Using Include="System.Text" />
     </ItemGroup>

@@ -22,6 +22,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="AlvorKit.MoltenVK.Native" Version="$(MoltenVkNativeVer)" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\src\AlvorKit.Logging\AlvorKit.Logging.csproj" />
         <ProjectReference Include="..\..\src\AlvorKit.ShaderCompiler\AlvorKit.ShaderCompiler.csproj" />
     </ItemGroup>
