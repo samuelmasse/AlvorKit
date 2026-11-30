@@ -90,9 +90,6 @@ public interface IWindowHost
     /// <summary>Runs the host event loop until the window exits.</summary>
     void Run();
 
-    /// <summary>Returns an OpenGL procedure address from the host's current context.</summary>
-    nint GetProcAddress(string procname);
-
     /// <summary>Reads the current polled state of a gamepad slot.</summary>
     bool TryGetGamepad(int index, out GamepadState state);
 

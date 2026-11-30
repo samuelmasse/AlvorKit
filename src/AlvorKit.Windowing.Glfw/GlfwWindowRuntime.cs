@@ -6,6 +6,7 @@ internal sealed class GlfwWindowRuntime
 {
     private readonly Glfw glfw;
     private readonly GlfwWindow window;
+    private readonly IGraphicsPresenter presenter;
     private readonly GlfwWindowPump pump;
     private readonly GlfwWindowMode mode;
     private readonly GlfwWindowSizes sizes;
@@ -20,11 +21,12 @@ internal sealed class GlfwWindowRuntime
     private readonly bool rawMouseMotionSupported;
     private bool disposed;
 
-    /// <summary>Creates a runtime bridge for a GLFW API instance and window handle supplied by the caller.</summary>
-    internal GlfwWindowRuntime(Glfw glfw, GlfwWindow window)
+    /// <summary>Creates a runtime bridge for a GLFW API instance, window handle, and graphics presenter.</summary>
+    internal GlfwWindowRuntime(Glfw glfw, GlfwWindow window, IGraphicsPresenter presenter)
     {
         this.glfw = glfw;
         this.window = window;
+        this.presenter = presenter;
         pump = new(glfw, window);
         mode = new(glfw, window);
         sizes = new(glfw, window);
@@ -94,11 +96,8 @@ internal sealed class GlfwWindowRuntime
     /// <summary>Marks the GLFW window for closing.</summary>
     internal void Close() => glfw.SetWindowShouldClose(window, true);
 
-    /// <summary>Swaps the GLFW window buffers.</summary>
-    internal void SwapBuffers() => glfw.SwapBuffers(window);
-
-    /// <summary>Returns an OpenGL procedure address from GLFW.</summary>
-    internal nint GetProcAddress(string procname) => glfw.GetProcAddress(procname);
+    /// <summary>Presents the current frame through the configured graphics presenter.</summary>
+    internal void SwapBuffers() => presenter.Present();
 
     /// <summary>Reads the state of a GLFW gamepad slot.</summary>
     internal bool TryGetGamepad(int index, out GamepadState state)
@@ -227,13 +226,13 @@ internal sealed class GlfwWindowRuntime
         isVisible = value;
     }
 
-    /// <summary>Applies the requested swap interval when it differs from the cached requested state.</summary>
+    /// <summary>Applies the requested vertical synchronization state when it differs from the cached state.</summary>
     private void SetVSync(bool value)
     {
         if (isVSyncEnabled == value)
             return;
 
-        glfw.SwapInterval(value ? 1 : 0);
+        presenter.SetVSync(value);
         isVSyncEnabled = value;
     }
 

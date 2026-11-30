@@ -22,7 +22,21 @@ if (window == default)
 
 glfw.MakeContextCurrent(window);
 var gl = new GlLayer(new GlBackend(glfw.GetProcAddress));
-using var host = new AgentGlfwWindowHost(glfw, window, gl)
+var capture = new DelegateFramebufferCapture(size =>
+{
+    var w = (int)Math.Max(1u, size.X);
+    var h = (int)Math.Max(1u, size.Y);
+    var raw = new byte[w * h * 4];
+    gl.ReadPixels(((uint)w, (uint)h), GlPixelFormat.Rgba, GlPixelType.UnsignedByte, raw);
+    var topDown = new byte[raw.Length];
+    var stride = w * 4;
+
+    for (var y = 0; y < h; y++)
+        raw.AsSpan((h - 1 - y) * stride, stride).CopyTo(topDown.AsSpan(y * stride, stride));
+
+    return topDown;
+});
+using var host = new AgentGlfwWindowHost(glfw, window, capture)
 {
     IsVSyncEnabled = true
 };

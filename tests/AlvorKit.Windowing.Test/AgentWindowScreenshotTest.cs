@@ -31,4 +31,24 @@ public sealed class AgentWindowScreenshotTest
             Assert.AreEqual((byte)(x * 17), pixel.A);
         }
     }
+
+    /// <summary>PNG encoding preserves top-down row order supplied by the framebuffer capture.</summary>
+    [TestMethod]
+    public void EncodePng_PreservesTopDownRowOrder()
+    {
+        byte[] pixels =
+        [
+            255, 0, 0, 255,
+            0, 255, 0, 255
+        ];
+
+        var bytes = AgentWindowScreenshot.EncodePng(pixels, 1, 2);
+
+        using var stream = new MemoryStream(bytes);
+        var png = BigGustave.Png.Open(stream);
+        Assert.AreEqual(255, png.GetPixel(0, 0).R);
+        Assert.AreEqual(0, png.GetPixel(0, 0).G);
+        Assert.AreEqual(0, png.GetPixel(0, 1).R);
+        Assert.AreEqual(255, png.GetPixel(0, 1).G);
+    }
 }

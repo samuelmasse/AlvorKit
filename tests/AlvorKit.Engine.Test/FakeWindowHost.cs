@@ -51,8 +51,6 @@ internal sealed class FakeWindowHost : IWindowHost
 
     public void Run() { }
 
-    public nint GetProcAddress(string procname) => procname.Length;
-
     public bool TryGetGamepad(int index, out GamepadState state)
     {
         state = default;

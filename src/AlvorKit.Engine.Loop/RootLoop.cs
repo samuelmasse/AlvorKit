@@ -118,8 +118,9 @@ public static class RootLoop
 
         var gl = new GlBackend(glfw.GetProcAddress);
         var rootGl = new RootGl(gl);
+        IFramebufferCapture capture = new DelegateFramebufferCapture(size => ReadOpenGLFramebuffer(rootGl, size));
         using var fileDialogs = new GlfwFileDialogHost(glfw, nativeWindow);
-        using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, rootGl);
+        using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, capture);
         var window = new WindowLoop(windowHost);
 
         var injector = host.Injector;
@@ -128,6 +129,7 @@ public static class RootLoop
         injector.Add<Gl>(gl);
         injector.Add<Glfw>(glfw);
         injector.Add(nativeWindow);
+        injector.Add<IFramebufferCapture>(capture);
         injector.Add<IWindowHost>(windowHost);
         injector.Add<WindowLoop>(window);
         var root = host.Root;
@@ -195,9 +197,25 @@ public static class RootLoop
     private static bool IsAudioSilentEnvironmentEnabled()
     {
         var value = Environment.GetEnvironmentVariable(AudioSilentEnvironmentVariable);
-        if (value is not null)
+
+        if (value != null)
             return value != "0";
 
         return IsAgentEnvironmentPresent();
+    }
+
+    private static byte[] ReadOpenGLFramebuffer(GlLayer gl, Vec2u size)
+    {
+        var width = (int)Math.Max(1u, size.X);
+        var height = (int)Math.Max(1u, size.Y);
+        var bottomUp = new byte[width * height * 4];
+        gl.ReadPixels(((uint)width, (uint)height), GlPixelFormat.Rgba, GlPixelType.UnsignedByte, bottomUp);
+        var topDown = new byte[bottomUp.Length];
+        var stride = width * 4;
+
+        for (var y = 0; y < height; y++)
+            bottomUp.AsSpan((height - 1 - y) * stride, stride).CopyTo(topDown.AsSpan(y * stride, stride));
+
+        return topDown;
     }
 }

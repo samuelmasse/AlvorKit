@@ -21,28 +21,42 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     /// <summary>Coordinates exclusive synthetic input and the native poll quarantined after its release.</summary>
     private readonly AgentWindowInputGate inputGate = new();
 
-    /// <summary>Wraps an existing GLFW window and switches to agent mode when requested.</summary>
-    public AgentGlfwWindowHost(Glfw glfw, GlfwWindow window, GlLayer gl) : base(glfw, window)
+    /// <summary>Wraps an existing OpenGL GLFW window and switches to agent mode when requested.</summary>
+    public AgentGlfwWindowHost(Glfw glfw, GlfwWindow window, IFramebufferCapture capture)
+        : this(glfw, window, new GlfwOpenGLPresenter(glfw, window), capture)
+    {
+    }
+
+    /// <summary>Wraps an existing GLFW window with a graphics presenter and capture reader.</summary>
+    public AgentGlfwWindowHost(
+        Glfw glfw,
+        GlfwWindow window,
+        IGraphicsPresenter presenter,
+        IFramebufferCapture capture) : base(glfw, window, presenter)
     {
         useAgent = IsAgentEnvironmentPresent();
         state = new(useAgent ? ReadAgentMonitorScale() : 1f);
         state.Initialize(base.ClientSize, base.Title, base.IsVisible, base.IsVSyncEnabled);
+
         if (!useAgent)
         {
             state.MousePosition = base.MousePosition;
             state.IsFocused = base.IsFocused;
         }
+
         agent = CreateEventDriver();
+
         if (useAgent)
             base.IsVisible = false;
-        commandLoop = new(this, gl);
+
+        commandLoop = new(this, capture);
     }
 
     /// <summary>Creates a deterministic agent host for tests.</summary>
     internal AgentGlfwWindowHost(
         Glfw glfw,
         GlfwWindow window,
-        GlLayer gl,
+        IFramebufferCapture capture,
         Vec2u clientSize,
         string title = "AlvorKit.Windowing",
         bool isVisible = false,
@@ -50,13 +64,13 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         float monitorScale = 1f,
         TextReader? agentInput = null,
         TextWriter? agentOutput = null,
-        Action<GlLayer, Vec2u, string>? screenshotSave = null) : base(glfw, window)
+        Action<IFramebufferCapture, Vec2u, string>? screenshotSave = null) : base(glfw, window)
     {
         useAgent = true;
         state = new(monitorScale);
         state.Initialize(clientSize, title, isVisible, isVSyncEnabled);
         agent = CreateEventDriver();
-        commandLoop = new(this, gl, agentInput, agentOutput, screenshotSave);
+        commandLoop = new(this, capture, agentInput, agentOutput, screenshotSave);
     }
 
     /// <summary>Gets whether this host currently runs deterministic agent behavior.</summary>

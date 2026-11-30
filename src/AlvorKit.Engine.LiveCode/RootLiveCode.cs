@@ -49,7 +49,7 @@ public sealed class RootLiveCode(
             Bridges.Register(new AlvorSenseLiveCodeBridge(
                 agentHost,
                 root.Get<WindowLoop>(),
-                root.Get<RootGl>()));
+                root.Get<IFramebufferCapture>()));
         }
     }
 }

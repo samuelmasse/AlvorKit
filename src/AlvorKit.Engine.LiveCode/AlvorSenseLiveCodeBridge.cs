@@ -1,14 +1,14 @@
 namespace AlvorKit;
 
 /// <summary>Runs finite AlvorSense command batches against the same window used by an ordinary live game launch.</summary>
-internal sealed class AlvorSenseLiveCodeBridge(
+internal class AlvorSenseLiveCodeBridge(
     AgentGlfwWindowHost host,
     WindowLoop window,
-    RootGl gl) : ILiveCodeBridge
+    IFramebufferCapture capture) : ILiveCodeBridge
 {
     private const int MaximumCommands = 512;
     private const int MaximumCommandCharacters = 4096;
-    private readonly AgentWindowPuppet puppet = new(host, window, gl);
+    private readonly AgentWindowPuppet puppet = new(host, window, capture);
 
     /// <inheritdoc />
     public LiveCodeBridgeDescriptor Descriptor { get; } = new(

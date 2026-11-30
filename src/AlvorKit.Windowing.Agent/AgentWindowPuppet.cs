@@ -3,13 +3,13 @@ namespace AlvorKit;
 /// <summary>Executes a finite AlvorSense command batch under one exclusive native-input reservation.</summary>
 /// <param name="host">Agent-capable host receiving synthetic window commands.</param>
 /// <param name="loop">Window loop whose input state and framebuffer boundary are coordinated.</param>
-/// <param name="gl">Graphics layer used to read captured framebuffers.</param>
-internal sealed class AgentWindowPuppet(
+/// <param name="capture">Graphics backend reader used to capture rendered framebuffers.</param>
+internal class AgentWindowPuppet(
     AgentGlfwWindowHost host,
     WindowLoop loop,
-    GlLayer gl)
+    IFramebufferCapture capture)
 {
-    private readonly AgentWindowScreenshot screenshot = new(gl);
+    private readonly AgentWindowScreenshot screenshot = new(capture);
 
     /// <summary>Executes commands on the window thread and returns all textual and framebuffer output.</summary>
     internal AgentWindowPuppetResult Run(IReadOnlyList<string> commands)

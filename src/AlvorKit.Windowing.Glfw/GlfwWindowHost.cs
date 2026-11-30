@@ -10,10 +10,16 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     /// <summary>Routes GLFW callback delegates into host events.</summary>
     private readonly GlfwWindowCallbacks callbacks;
 
-    /// <summary>Wraps an existing GLFW window and registers AlvorKit window callbacks.</summary>
+    /// <summary>Wraps an existing OpenGL GLFW window and registers AlvorKit window callbacks.</summary>
     public GlfwWindowHost(Glfw glfw, GlfwWindow window)
+        : this(glfw, window, new GlfwOpenGLPresenter(glfw, window))
     {
-        runtime = new(glfw, window);
+    }
+
+    /// <summary>Wraps an existing GLFW window with a graphics-API presenter and registers AlvorKit window callbacks.</summary>
+    public GlfwWindowHost(Glfw glfw, GlfwWindow window, IGraphicsPresenter presenter)
+    {
+        runtime = new(glfw, window, presenter);
         GlfwWindowsDarkMode.TryEnable(glfw, window);
         callbacks = new(
             runtime.Glfw,
@@ -112,9 +118,6 @@ public class GlfwWindowHost : IWindowHost, IDisposable
 
     /// <inheritdoc />
     public virtual void SwapBuffers() => runtime.SwapBuffers();
-
-    /// <summary>Returns an OpenGL procedure address from the current GLFW context.</summary>
-    public virtual nint GetProcAddress(string procname) => runtime.GetProcAddress(procname);
 
     /// <inheritdoc />
     public virtual bool TryGetGamepad(int index, out GamepadState state) => runtime.TryGetGamepad(index, out state);

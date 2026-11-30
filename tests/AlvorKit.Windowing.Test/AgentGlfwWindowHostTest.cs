@@ -47,7 +47,6 @@ public class AgentGlfwWindowHostTest
         Assert.AreEqual("Outer", host.Title);
         Assert.AreEqual("Board", host.Clipboard);
         Assert.AreEqual(1, host.SwapBuffersCount);
-        Assert.AreEqual((nint)123, host.GetProcAddress("Draw"));
     }
 
     /// <summary>Verifies that selected agent mode runs the interactive command loop.</summary>
@@ -81,22 +80,22 @@ public class AgentGlfwWindowHostTest
             quit
             """);
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        var gl = CreateGl();
+        var capture = CreateCapture();
         var saved = 0;
         var swapCountAtSave = -1;
-        GlLayer? savedGl = null;
+        IFramebufferCapture? savedCapture = null;
         var savedSize = Vec2u.Zero;
         var savedPath = string.Empty;
         AgentGlfwWindowHost? host = null;
         host = CreateAgent(
             new(64, 48),
-            gl: gl,
+            capture: capture,
             agentInput: input,
             agentOutput: output,
-            screenshotSave: (layer, size, path) =>
+            screenshotSave: (reader, size, path) =>
             {
                 saved++;
-                savedGl = layer;
+                savedCapture = reader;
                 savedSize = size;
                 savedPath = path;
                 swapCountAtSave = host!.SwapBuffersCount;
@@ -110,7 +109,7 @@ public class AgentGlfwWindowHostTest
         Assert.AreEqual(1, host.SwapBuffersCount);
         Assert.AreEqual(1, saved);
         Assert.AreEqual(0, swapCountAtSave);
-        Assert.AreSame(gl, savedGl);
+        Assert.AreSame(capture, savedCapture);
         Assert.AreEqual(new Vec2u(64u, 48u), savedSize);
         Assert.AreEqual("out\\frame.png", savedPath);
     }
@@ -120,17 +119,17 @@ public class AgentGlfwWindowHostTest
         string title = "AlvorKit.Windowing",
         bool isVisible = false,
         bool isVSyncEnabled = true,
-        GlLayer? gl = null,
+        IFramebufferCapture? capture = null,
         float monitorScale = 1f,
         TextReader? agentInput = null,
         TextWriter? agentOutput = null,
-        Action<GlLayer, Vec2u, string>? screenshotSave = null)
+        Action<IFramebufferCapture, Vec2u, string>? screenshotSave = null)
     {
         var glfw = new WindowingTestGlfw(clientSize, isVisible);
         return new(
             glfw,
             glfw.Window,
-            gl ?? CreateGl(),
+            capture ?? CreateCapture(),
             clientSize,
             title,
             isVisible,
@@ -141,5 +140,6 @@ public class AgentGlfwWindowHostTest
             screenshotSave);
     }
 
-    private GlLayer CreateGl() => new(new GlNoop());
+    private static IFramebufferCapture CreateCapture() =>
+        new DelegateFramebufferCapture(size => new byte[(int)size.X * (int)size.Y * 4]);
 }

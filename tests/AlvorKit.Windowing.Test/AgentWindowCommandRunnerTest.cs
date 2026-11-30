@@ -344,14 +344,14 @@ public class AgentWindowCommandRunnerTest
     {
         var size = new Vec2u(80, 60);
         var glfw = new WindowingTestGlfw(size);
-        var gl = new GlLayer(new GlNoop());
-        var host = new AgentGlfwWindowHost(glfw, glfw.Window, gl, size);
+        IFramebufferCapture capture = new DelegateFramebufferCapture(s => new byte[(int)s.X * (int)s.Y * 4]);
+        var host = new AgentGlfwWindowHost(glfw, glfw.Window, capture, size);
         var loop = new WindowLoop(host);
         var keyboard = new Keyboard(loop);
         var observedReservedInput = false;
         loop.Update += (_) =>
             observedReservedInput |= host.IsInputReserved && keyboard.IsKeyPressed(Keys.Space);
-        var puppet = new AgentWindowPuppet(host, loop, gl);
+        var puppet = new AgentWindowPuppet(host, loop, capture);
 
         var result = puppet.Run(
         [
@@ -378,6 +378,7 @@ public class AgentWindowCommandRunnerTest
     {
         var size = new Vec2u(800, 600);
         var glfw = new WindowingTestGlfw(size);
-        return new(glfw, glfw.Window, new(new GlNoop()), size);
+        IFramebufferCapture capture = new DelegateFramebufferCapture(s => new byte[(int)s.X * (int)s.Y * 4]);
+        return new(glfw, glfw.Window, capture, size);
     }
 }

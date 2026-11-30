@@ -210,7 +210,6 @@ public class AgentGlfwWindowHostAgentTest
         Assert.ThrowsException<ArgumentOutOfRangeException>(() => host.Agent.Advance(-1, 0));
         Assert.ThrowsException<ArgumentOutOfRangeException>(() => host.ClientSize = (0u, 1u));
         Assert.ThrowsException<ArgumentOutOfRangeException>(() => host.Agent.ResizeWindow((1u, 0u)));
-        Assert.AreEqual((nint)123, host.GetProcAddress("abc"));
     }
 
     /// <summary>Verifies the convenience step method runs exactly one update and render.</summary>
@@ -240,6 +239,7 @@ public class AgentGlfwWindowHostAgentTest
     {
         var size = clientSize ?? new(800, 600);
         var glfw = new WindowingTestGlfw(size, isVisible);
-        return new(glfw, glfw.Window, new(new GlNoop()), size, title, isVisible, isVSyncEnabled, monitorScale);
+        IFramebufferCapture capture = new DelegateFramebufferCapture(s => new byte[(int)s.X * (int)s.Y * 4]);
+        return new(glfw, glfw.Window, capture, size, title, isVisible, isVSyncEnabled, monitorScale);
     }
 }

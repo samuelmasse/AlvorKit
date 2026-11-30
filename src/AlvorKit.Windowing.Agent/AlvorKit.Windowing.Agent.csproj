@@ -11,7 +11,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
-        <ProjectReference Include="..\AlvorKit.OpenGL.Layer\AlvorKit.OpenGL.Layer.csproj" />
         <ProjectReference Include="..\AlvorKit.Windowing.Glfw\AlvorKit.Windowing.Glfw.csproj" />
     </ItemGroup>
 
