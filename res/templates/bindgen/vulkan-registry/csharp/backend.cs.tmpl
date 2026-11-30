@@ -1,0 +1,100 @@
+{{SourceHeader}}using System.Runtime.InteropServices;
+using System.Text;
+
+namespace {{Namespace}};
+
+/// <summary>
+/// Implements <see cref="{{ApiClass}}"/> over native Vulkan command entry points from <c>vk.xml</c>.
+/// Construct to load global commands, then call <see cref="LoadInstance"/> and <see cref="LoadDevice"/> as handles are created.
+/// </summary>
+[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+public unsafe class {{BackendClass}} : {{ApiClass}}
+{
+    private readonly Func<nint, string, nint>? externalLoader;
+{{Fields}}
+    /// <summary>Loads the platform Vulkan loader library and resolves global Vulkan entry points.</summary>
+    public {{BackendClass}}()
+    {
+        var library = LoadVulkanLibrary();
+        var proc = NativeLibrary.GetExport(library, "vkGetInstanceProcAddr");
+        vkGetInstanceProcAddr = (delegate* unmanaged[Stdcall]<VkInstance, byte*, nint>)proc;
+        LoadGlobal();
+    }
+
+    /// <summary>Resolves global Vulkan entry points through a caller-supplied <c>vkGetInstanceProcAddr</c> loader.</summary>
+    public {{BackendClass}}(Func<nint, string, nint> getInstanceProcAddr)
+    {
+        externalLoader = getInstanceProcAddr ?? throw new ArgumentNullException(nameof(getInstanceProcAddr));
+        vkGetInstanceProcAddr = (delegate* unmanaged[Stdcall]<VkInstance, byte*, nint>)externalLoader(0, "vkGetInstanceProcAddr");
+        LoadGlobal();
+    }
+
+    /// <summary>Creates a sibling device backend sharing global and instance dispatch pointers with <paramref name="existing"/>.</summary>
+    public {{BackendClass}}({{BackendClass}} existing, VkDevice device)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        externalLoader = existing.externalLoader;
+{{CopyInstanceFields}}        LoadDevice(device);
+    }
+
+    /// <inheritdoc/>
+    public override void LoadInstance(VkInstance instance)
+    {
+{{InstanceAssignments}}    }
+
+    /// <inheritdoc/>
+    public override void LoadDevice(VkDevice device)
+    {
+        if (vkGetDeviceProcAddr is null)
+            throw NotLoaded("vkGetDeviceProcAddr");
+{{DeviceAssignments}}    }
+{{Commands}}
+    private void LoadGlobal()
+    {
+{{GlobalAssignments}}    }
+
+    private nint ResolveInstanceProc(VkInstance instance, string name)
+    {
+        if (vkGetInstanceProcAddr is not null)
+        {
+            Span<byte> utf8 = stackalloc byte[256];
+            var length = Encoding.UTF8.GetBytes(name, utf8);
+            utf8[length] = 0;
+
+            fixed (byte* pointer = utf8)
+                return vkGetInstanceProcAddr(instance, pointer);
+        }
+
+        return externalLoader is not null ? externalLoader(instance.Handle, name) : 0;
+    }
+
+    private nint ResolveDeviceProc(VkDevice device, string name)
+    {
+        Span<byte> utf8 = stackalloc byte[256];
+        var length = Encoding.UTF8.GetBytes(name, utf8);
+        utf8[length] = 0;
+
+        fixed (byte* pointer = utf8)
+            return vkGetDeviceProcAddr(device, pointer);
+    }
+
+    private static nint LoadVulkanLibrary()
+    {
+        ReadOnlySpan<string> candidates = OperatingSystem.IsWindows()
+            ? ["vulkan-1.dll"]
+            : OperatingSystem.IsMacOS()
+                ? ["libvulkan.1.dylib", "libvulkan.dylib", "libMoltenVK.dylib"]
+                : ["libvulkan.so.1", "libvulkan.so"];
+
+        foreach (var candidate in candidates)
+        {
+            if (NativeLibrary.TryLoad(candidate, out var handle))
+                return handle;
+        }
+
+        throw new DllNotFoundException($"Unable to load the native Vulkan loader ({string.Join(", ", candidates)}).");
+    }
+
+    private static EntryPointNotFoundException NotLoaded(string name) =>
+        new($"Vulkan command '{name}' is not loaded for the current instance/device.");
+}

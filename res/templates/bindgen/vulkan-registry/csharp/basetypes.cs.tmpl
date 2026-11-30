@@ -1,0 +1,38 @@
+{{SourceHeader}}namespace {{Namespace}};
+
+/// <summary>Native Vulkan 32-bit boolean value (<c>VkBool32</c>).</summary>
+/// <param name="Value">Raw 32-bit Vulkan boolean storage.</param>
+public readonly record struct VkBool32(uint Value)
+{
+    /// <summary>Vulkan false value (<c>VK_FALSE</c>).</summary>
+    public static readonly VkBool32 False = new(0);
+
+    /// <summary>Vulkan true value (<c>VK_TRUE</c>).</summary>
+    public static readonly VkBool32 True = new(1);
+
+    /// <summary>Implicitly converts a Vulkan boolean to a managed <see cref="bool"/>.</summary>
+    public static implicit operator bool(VkBool32 value) => value.Value != 0;
+
+    /// <summary>Implicitly converts a managed <see cref="bool"/> to a Vulkan boolean.</summary>
+    public static implicit operator VkBool32(bool value) => value ? True : False;
+}
+
+/// <summary>Vulkan API constants, extension names, and API version helpers from <c>vk.xml</c>.</summary>
+public static class {{ApiClass}}Constants
+{
+    /// <summary>Encodes a Vulkan API version word compatible with <c>VK_MAKE_API_VERSION</c>.</summary>
+    public static uint MakeApiVersion(uint variant, uint major, uint minor, uint patch) =>
+        (variant << 29) | (major << 22) | (minor << 12) | patch;
+
+    /// <summary>Vulkan 1.0 API version.</summary>
+    public const uint ApiVersion10 = (0u << 29) | (1u << 22) | (0u << 12) | 0u;
+
+    /// <summary>Vulkan 1.1 API version.</summary>
+    public const uint ApiVersion11 = (0u << 29) | (1u << 22) | (1u << 12) | 0u;
+
+    /// <summary>Vulkan 1.2 API version.</summary>
+    public const uint ApiVersion12 = (0u << 29) | (1u << 22) | (2u << 12) | 0u;
+
+    /// <summary>Vulkan 1.3 API version.</summary>
+    public const uint ApiVersion13 = (0u << 29) | (1u << 22) | (3u << 12) | 0u;
+{{Constants}}{{Extensions}}}

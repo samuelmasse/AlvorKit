@@ -1,0 +1,15 @@
+{{SourceHeader}}namespace {{Namespace}};
+
+/// <summary>
+/// {{ApiSummary}}
+/// Use through a backend implementation such as <c>{{BackendClass}}</c> to call native Vulkan commands from <c>vk.xml</c>.
+/// </summary>
+[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+public unsafe partial class {{ApiClass}}
+{
+    /// <summary>Resolves instance-level Vulkan entry points for <paramref name="instance"/>.</summary>
+    public virtual void LoadInstance(VkInstance instance) => throw new NotImplementedException();
+
+    /// <summary>Resolves device-level Vulkan entry points for <paramref name="device"/>.</summary>
+    public virtual void LoadDevice(VkDevice device) => throw new NotImplementedException();
+{{Members}}}

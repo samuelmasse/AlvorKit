@@ -9,6 +9,9 @@ public sealed partial class BindgenConfig
     /// <summary>Bindgen kind used for Khronos OpenGL registry parsing and emission.</summary>
     public const string GlRegistryKind = "gl-registry";
 
+    /// <summary>Bindgen kind used for Khronos Vulkan registry parsing and emission.</summary>
+    public const string VkRegistryKind = "vk-registry";
+
     /// <summary>Selects the parser/emitter family used for this library.</summary>
     public string Kind { get; set; } = CHeaderKind;
 

@@ -1,0 +1,12 @@
+{{SourceHeader}}namespace {{Namespace}};
+
+/// <summary>A <see cref="{{ApiClass}}"/> that ignores every call and returns default values.</summary>
+[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+public unsafe class {{ApiClass}}Noop : {{ApiClass}}
+{
+    /// <inheritdoc/>
+    public override void LoadInstance(VkInstance instance) { }
+
+    /// <inheritdoc/>
+    public override void LoadDevice(VkDevice device) { }
+{{Methods}}}

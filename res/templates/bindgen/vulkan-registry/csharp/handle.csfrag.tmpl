@@ -1,0 +1,17 @@
+
+/// <summary>{{Summary}}</summary>
+/// <param name="Handle">Raw native Vulkan handle value.</param>
+public readonly record struct {{Handle}}({{UnderlyingType}} Handle)
+{
+    /// <summary>Gets the null Vulkan handle.</summary>
+    public static {{Handle}} Null => default;
+
+    /// <summary>Gets whether this handle is null.</summary>
+    public bool IsNull => Handle == 0;
+
+    /// <summary>Explicitly converts a Vulkan handle to its raw underlying integer value.</summary>
+    public static explicit operator {{UnderlyingType}}({{Handle}} handle) => handle.Handle;
+
+    /// <summary>Explicitly wraps a raw underlying integer value as a Vulkan handle.</summary>
+    public static explicit operator {{Handle}}({{UnderlyingType}} handle) => new(handle);
+}

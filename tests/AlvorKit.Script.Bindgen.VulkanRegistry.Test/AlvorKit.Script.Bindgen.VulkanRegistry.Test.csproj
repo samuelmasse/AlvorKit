@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\scripts\AlvorKit.Script.Bindgen.VulkanRegistry\AlvorKit.Script.Bindgen.VulkanRegistry.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Xml.Linq" />
+    </ItemGroup>
+
+</Project>

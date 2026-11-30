@@ -1,0 +1,18 @@
+{{SourceHeader}}namespace {{Namespace}};
+
+/// <summary>
+/// A <see cref="{{ApiClass}}"/> wrapper for native Vulkan commands from <c>vk.xml</c>.
+/// Subclass it and override only the calls you want to intercept; the rest pass straight through.
+/// </summary>
+[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+public unsafe class {{ApiClass}}Wrapper({{ApiClass}} inner) : {{ApiClass}}
+{
+    /// <summary>The wrapped Vulkan API instance each call is forwarded to.</summary>
+    protected {{ApiClass}} Inner { get; } = inner ?? throw new ArgumentNullException(nameof(inner));
+
+    /// <inheritdoc/>
+    public override void LoadInstance(VkInstance instance) => Inner.LoadInstance(instance);
+
+    /// <inheritdoc/>
+    public override void LoadDevice(VkDevice device) => Inner.LoadDevice(device);
+{{Methods}}}

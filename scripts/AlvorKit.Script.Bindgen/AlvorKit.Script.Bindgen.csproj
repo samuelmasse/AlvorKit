@@ -8,6 +8,7 @@
         <ProjectReference Include="..\AlvorKit.Script.Bindgen.Core\AlvorKit.Script.Bindgen.Core.csproj" />
         <ProjectReference Include="..\AlvorKit.Script.Bindgen.CHeaders\AlvorKit.Script.Bindgen.CHeaders.csproj" />
         <ProjectReference Include="..\AlvorKit.Script.Bindgen.OpenGLRegistry\AlvorKit.Script.Bindgen.OpenGLRegistry.csproj" />
+        <ProjectReference Include="..\AlvorKit.Script.Bindgen.VulkanRegistry\AlvorKit.Script.Bindgen.VulkanRegistry.csproj" />
     </ItemGroup>
 
 </Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Library</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="AlvorKit.Script.Bindgen.VulkanRegistry.Test" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Script.Bindgen.Core\AlvorKit.Script.Bindgen.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Globalization" />
+        <Using Include="System.Text" />
+        <Using Include="System.Xml.Linq" />
+    </ItemGroup>
+
+</Project>

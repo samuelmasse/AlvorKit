@@ -1,0 +1,22 @@
+kind: "vk-registry"
+namespace: "AlvorKit"
+apiClass: "Vk"
+apiSummary: "Vulkan 1.3 core and WSI/debug APIs from <c>vk.xml</c> with typed handles, flags, enums, and structs."
+backendClass: "VkBackend"
+prefix: "VK_"
+digitNamePrefix: "Vk"
+vkVersion: "1.3"
+vkExtensions:
+  - "VK_KHR_surface"
+  - "VK_KHR_swapchain"
+  - "VK_EXT_debug_utils"
+  - "VK_KHR_portability_enumeration"
+workDir: "vulkan-build"
+sourceTag: "v1.4.363"
+sourceDir: "Vulkan-Docs-{tag}"
+header: "vk.xml"
+sourceUrl: "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/{tag}/xml/vk.xml"
+apiProject: "out/bindgen/AlvorKit.Vulkan"
+backendProject: "out/bindgen/AlvorKit.Vulkan.Backend"
+skip: {}
+skipConstants: {}

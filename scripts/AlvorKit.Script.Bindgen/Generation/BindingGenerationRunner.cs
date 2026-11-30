@@ -15,6 +15,9 @@ public sealed class BindingGenerationRunner(RepositoryLayout repository, Bindgen
     /// <summary>Generator for registry-backed OpenGL bindings.</summary>
     private readonly GlRegistryBindingGenerator glRegistryGenerator = new();
 
+    /// <summary>Generator for registry-backed Vulkan bindings.</summary>
+    private readonly VkRegistryBindingGenerator vkRegistryGenerator = new();
+
     /// <summary>Generates bindings for every repository library selected by the parsed options.</summary>
     public async Task RunAsync()
     {
@@ -28,6 +31,12 @@ public sealed class BindingGenerationRunner(RepositoryLayout repository, Bindgen
         if (library.Config.Kind == BindgenConfig.GlRegistryKind)
         {
             await glRegistryGenerator.GenerateAsync(library, outputRoot);
+            return;
+        }
+
+        if (library.Config.Kind == BindgenConfig.VkRegistryKind)
+        {
+            await vkRegistryGenerator.GenerateAsync(library, outputRoot);
             return;
         }
 

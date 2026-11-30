@@ -23,9 +23,8 @@ public sealed partial class NativeLibraryBinding
         BindingRevision = bindingRevision;
         DocTag = docTag;
 
-        // Registry bindings pin gl.xml by commit but package by API version, so GL 4.6 stays stable
-        // even when the source tag is a hash.
-        var versionBase = config.GlVersion ?? tag;
+        // Registry bindings pin gl.xml/vk.xml by tag or commit but package by API version so the version stays stable.
+        var versionBase = config.VkVersion ?? config.GlVersion ?? tag;
         NativeVersion = VersionWithRevision(versionBase, nativeRevision);
         BindingVersion = VersionWithRevision(versionBase, bindingRevision);
         Version = BindingVersion;
@@ -74,7 +73,7 @@ public sealed partial class NativeLibraryBinding
         var config = BindgenConfig.Load(directory);
         var versionDirectory = Path.Combine(directory, "version");
         var tag = config.SourceTag ?? ReadOptionalVersion(versionDirectory, "TAG");
-        var nativeRevision = config.Kind == BindgenConfig.GlRegistryKind
+        var nativeRevision = config.Kind is BindgenConfig.GlRegistryKind or BindgenConfig.VkRegistryKind
             ? ""
             : ReadOptionalVersion(versionDirectory, "REVISION");
         var bindingRevision = ReadOptionalVersion(versionDirectory, "BINDING_REVISION");
@@ -95,7 +94,7 @@ public sealed partial class NativeLibraryBinding
     /// <summary>Rejects bindgen configs that cannot be generated safely.</summary>
     private static void ValidateConfig(string name, BindgenConfig config, string tag, string docTag)
     {
-        if (config.Kind is not (BindgenConfig.CHeaderKind or BindgenConfig.GlRegistryKind))
+        if (config.Kind is not (BindgenConfig.CHeaderKind or BindgenConfig.GlRegistryKind or BindgenConfig.VkRegistryKind))
             throw new InvalidOperationException($"{name}: unknown bindgen kind '{config.Kind}'.");
         if (config.Kind == BindgenConfig.CHeaderKind && tag.Length == 0)
             throw new InvalidOperationException($"{name}: TAG is missing.");
@@ -105,6 +104,10 @@ public sealed partial class NativeLibraryBinding
             throw new InvalidOperationException($"{name}: gl-registry bindings require glVersion.");
         if (config.Kind == BindgenConfig.GlRegistryKind && tag.Length == 0)
             throw new InvalidOperationException($"{name}: gl-registry bindings require sourceTag.");
+        if (config.Kind == BindgenConfig.VkRegistryKind && config.VkVersion is null)
+            throw new InvalidOperationException($"{name}: vk-registry bindings require vkVersion.");
+        if (config.Kind == BindgenConfig.VkRegistryKind && tag.Length == 0)
+            throw new InvalidOperationException($"{name}: vk-registry bindings require sourceTag.");
         if (config.Kind == BindgenConfig.GlRegistryKind && config.DocUrl is not null && docTag.Length == 0)
             throw new InvalidOperationException($"{name}: docUrl is set but docTag is missing.");
     }
