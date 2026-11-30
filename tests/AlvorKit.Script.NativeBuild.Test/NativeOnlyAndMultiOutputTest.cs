@@ -27,30 +27,30 @@ public class NativeOnlyAndMultiOutputTest
             windows:
               cmakeGenerator: Ninja
               cmakeTargets:
-                - slang-compiler
+                - slang
                 - slang-glslang
               cmakeOutputs:
-                - bin/slang-compiler.dll
-                - bin/slang-glslang.dll
+                - Release/bin/slang-compiler.dll
+                - Release/bin/slang-glslang.dll
             linux:
               cmakeGenerator: Ninja
               cmakeTargets:
-                - slang-compiler
+                - slang
                 - slang-glslang
               cmakeOutputs:
-                - bin/libslang-compiler.so
-                - bin/libslang-glslang-{tag}.so
+                - Release/lib/libslang-compiler.so
+                - Release/lib/libslang-glslang-{tag}.so
               allowedDependencies:
                 - libc.so.6
             macos:
               cmakeGenerator: Ninja
               macDeploymentTarget: "13.3"
               cmakeTargets:
-                - slang-compiler
+                - slang
                 - slang-glslang
               cmakeOutputs:
-                - bin/libslang-compiler.dylib
-                - bin/libslang-glslang-{tag}.dylib
+                - Release/lib/libslang-compiler.dylib
+                - Release/lib/libslang-glslang-{tag}.dylib
             """);
 
         try
@@ -131,7 +131,7 @@ public class NativeOnlyAndMultiOutputTest
 
             var runFiles = processRunner.RunCommands.Select(static c => c.FileName).ToArray();
             CollectionAssert.AreEqual(
-                new[] { "git", "./fetchDependencies", "make", "lipo", "install_name_tool", "strip" },
+                new[] { "git", "/bin/bash", "make", "lipo", "install_name_tool", "strip" },
                 runFiles);
             CollectionAssert.AreEqual(
                 new[] { "file", "otool" },

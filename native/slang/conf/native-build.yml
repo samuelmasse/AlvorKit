@@ -8,11 +8,11 @@ sourceSubmodules: true
 windows:
   cmakeGenerator: Ninja
   cmakeTargets:
-    - slang-compiler
+    - slang
     - slang-glslang
   cmakeOutputs:
-    - bin/slang-compiler.dll
-    - bin/slang-glslang.dll
+    - Release/bin/slang-compiler.dll
+    - Release/bin/slang-glslang.dll
   cmakeOptions:
     - -DSLANG_LIB_TYPE=SHARED
     - -DSLANG_EMBED_CORE_MODULE=ON
@@ -29,9 +29,6 @@ windows:
     - -DSLANG_ENABLE_SLANGI=OFF
     - -DSLANG_ENABLE_SLANGRT=OFF
     - -DSLANG_ENABLE_REPLAYER=OFF
-    - -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=bin
-    - -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=bin
-    - -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=lib
 linux:
   packages:
     - build-essential
@@ -41,11 +38,11 @@ linux:
     - python3
   cmakeGenerator: Ninja
   cmakeTargets:
-    - slang-compiler
+    - slang
     - slang-glslang
   cmakeOutputs:
-    - bin/libslang-compiler.so
-    - bin/libslang-glslang-{tag}.so
+    - Release/lib/libslang-compiler.so
+    - Release/lib/libslang-glslang-{tag}.so
   cmakeOptions:
     - -DSLANG_LIB_TYPE=SHARED
     - -DSLANG_EMBED_CORE_MODULE=ON
@@ -62,9 +59,6 @@ linux:
     - -DSLANG_ENABLE_SLANGI=OFF
     - -DSLANG_ENABLE_SLANGRT=OFF
     - -DSLANG_ENABLE_REPLAYER=OFF
-    - -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=bin
-    - -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=bin
-    - -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=lib
   allowedDependencies:
     - ld-linux
     - libc.so.6
@@ -78,11 +72,11 @@ macos:
   cmakeGenerator: Ninja
   macDeploymentTarget: "13.3"
   cmakeTargets:
-    - slang-compiler
+    - slang
     - slang-glslang
   cmakeOutputs:
-    - bin/libslang-compiler.dylib
-    - bin/libslang-glslang-{tag}.dylib
+    - Release/lib/libslang-compiler.dylib
+    - Release/lib/libslang-glslang-{tag}.dylib
   cmakeOptions:
     - -DSLANG_LIB_TYPE=SHARED
     - -DSLANG_EMBED_CORE_MODULE=ON
@@ -99,6 +93,3 @@ macos:
     - -DSLANG_ENABLE_SLANGI=OFF
     - -DSLANG_ENABLE_SLANGRT=OFF
     - -DSLANG_ENABLE_REPLAYER=OFF
-    - -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=bin
-    - -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=bin
-    - -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=lib

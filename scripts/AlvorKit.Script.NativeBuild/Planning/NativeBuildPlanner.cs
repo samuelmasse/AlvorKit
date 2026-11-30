@@ -145,9 +145,10 @@ internal static class NativeBuildPlanner
 
         var universalDylib = Path.Combine([library.SourceDirectory, .. MoltenVkUniversalDylibRelativePath.Split('/')]);
         var outputFile = library.OutputFile(target);
+        var fetchScript = Path.Combine(library.SourceDirectory, "fetchDependencies");
         return
         [
-            new("./fetchDependencies", ["--macos"], library.SourceDirectory),
+            new("/bin/bash", [fetchScript, "--macos"], library.SourceDirectory),
             new("make", ["macos"], library.SourceDirectory),
             new("lipo", ["-thin", target.MacArchitecture, universalDylib, "-output", outputFile]),
             new("install_name_tool", ["-id", "@rpath/" + Path.GetFileName(outputFile), outputFile]),

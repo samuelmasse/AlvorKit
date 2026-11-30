@@ -87,7 +87,11 @@ internal class NativeBuildRunner(
     /// <summary>Runs the macOS MoltenVK fetch, build, lipo-thin, install-name, and strip pipeline.</summary>
     private async Task BuildMoltenVkAsync()
     {
-        foreach (var command in NativeBuildPlanner.MoltenVkMacCommands(library, target))
+        var universalDylib = Path.Combine([library.SourceDirectory, .. NativeBuildPlanner.MoltenVkUniversalDylibRelativePath.Split('/')]);
+        var commands = NativeBuildPlanner.MoltenVkMacCommands(library, target);
+        var effectiveCommands = File.Exists(universalDylib) ? commands.Skip(2) : commands;
+
+        foreach (var command in effectiveCommands)
             await processRunner.RunAsync(command);
     }
 
