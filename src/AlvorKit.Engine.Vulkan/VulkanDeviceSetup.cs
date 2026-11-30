@@ -238,8 +238,14 @@ internal static unsafe class VulkanDeviceSetup
                 PQueuePriorities = &priority,
             };
 
+            var features11 = new VkPhysicalDeviceVulkan11Features
+            {
+                ShaderDrawParameters = VkBool32.True,
+            };
+
             var features13 = new VkPhysicalDeviceVulkan13Features
             {
+                PNext = &features11,
                 DynamicRendering = VkBool32.True,
                 Synchronization2 = VkBool32.True,
             };

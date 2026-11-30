@@ -2,12 +2,9 @@ namespace AlvorKit;
 
 /// <summary>Exposes the active frame's Vulkan command buffer, swapchain color target, depth target, and transfer submitter.</summary>
 [Root]
-public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitter, ShaderCompiler shaderCompiler) : IVulkanRenderTargetProvider
+public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitter) : IVulkanRenderTargetProvider
 {
     private FrameState state;
-
-    /// <summary>Gets the shared Slang shader compiler for compiling application shaders at runtime.</summary>
-    public ShaderCompiler ShaderCompiler => shaderCompiler;
 
     /// <summary>Gets the one-shot synchronous transfer submitter for static mesh and texture uploads.</summary>
     public VulkanImmediateSubmitter ImmediateSubmitter => immediateSubmitter;

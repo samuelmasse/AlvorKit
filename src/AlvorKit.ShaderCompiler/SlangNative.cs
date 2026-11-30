@@ -27,6 +27,10 @@ internal static unsafe class SlangNative
     private static nint libraryHandle;
     private static delegate* unmanaged[Cdecl]<SlangGlobalSessionDesc*, nint*, int> createGlobalSession2;
     private static delegate* unmanaged[Cdecl]<void*, nuint, nint> createBlob;
+    private static delegate* unmanaged[Cdecl]<nint, nuint> reflectionGetEntryPointCount;
+    private static delegate* unmanaged[Cdecl]<nint, nuint, nint> reflectionGetEntryPointByIndex;
+    private static delegate* unmanaged[Cdecl]<nint, byte*> reflectionEntryPointGetName;
+    private static delegate* unmanaged[Cdecl]<nint, uint> reflectionEntryPointGetStage;
 
     internal static void EnsureLoaded()
     {
@@ -43,6 +47,14 @@ internal static unsafe class SlangNative
                 NativeLibrary.GetExport(libraryHandle, "slang_createGlobalSession2");
             createBlob = (delegate* unmanaged[Cdecl]<void*, nuint, nint>)
                 NativeLibrary.GetExport(libraryHandle, "slang_createBlob");
+            reflectionGetEntryPointCount = (delegate* unmanaged[Cdecl]<nint, nuint>)
+                NativeLibrary.GetExport(libraryHandle, "spReflection_getEntryPointCount");
+            reflectionGetEntryPointByIndex = (delegate* unmanaged[Cdecl]<nint, nuint, nint>)
+                NativeLibrary.GetExport(libraryHandle, "spReflection_getEntryPointByIndex");
+            reflectionEntryPointGetName = (delegate* unmanaged[Cdecl]<nint, byte*>)
+                NativeLibrary.GetExport(libraryHandle, "spReflectionEntryPoint_getName");
+            reflectionEntryPointGetStage = (delegate* unmanaged[Cdecl]<nint, uint>)
+                NativeLibrary.GetExport(libraryHandle, "spReflectionEntryPoint_getStage");
         }
     }
 
@@ -95,6 +107,9 @@ internal static unsafe class SlangNative
         return bytes.Length == 0 ? "" : Encoding.UTF8.GetString(bytes).TrimEnd('\0');
     }
 
+    internal static string ReadUtf8String(byte* utf8) =>
+        utf8 == null ? "" : Marshal.PtrToStringUTF8((nint)utf8) ?? "";
+
     internal static int GlobalSessionCreateSession(nint globalSession, SlangSessionDesc* desc, nint* outSession)
     {
         var vtable = *(nint**)globalSession;
@@ -133,6 +148,27 @@ internal static unsafe class SlangNative
         return fn(session, componentTypes, count, outComposite, outDiagnostics);
     }
 
+    internal static nint SessionGetLoadedModuleCount(nint session)
+    {
+        var vtable = *(nint**)session;
+        var fn = (delegate* unmanaged[Stdcall]<nint, nint>)vtable[17];
+        return fn(session);
+    }
+
+    internal static nint SessionGetLoadedModule(nint session, nint index)
+    {
+        var vtable = *(nint**)session;
+        var fn = (delegate* unmanaged[Stdcall]<nint, nint, nint>)vtable[18];
+        return fn(session, index);
+    }
+
+    internal static nint ComponentGetLayout(nint component, nint targetIndex, nint* outDiagnostics)
+    {
+        var vtable = *(nint**)component;
+        var fn = (delegate* unmanaged[Stdcall]<nint, nint, nint*, nint>)vtable[4];
+        return fn(component, targetIndex, outDiagnostics);
+    }
+
     internal static int ComponentGetEntryPointCode(
         nint component,
         nint entryPointIndex,
@@ -152,6 +188,38 @@ internal static unsafe class SlangNative
         return fn(component, outLinked, outDiagnostics);
     }
 
+    internal static int ComponentGetTargetCode(
+        nint component,
+        nint targetIndex,
+        nint* outCode,
+        nint* outDiagnostics)
+    {
+        var vtable = *(nint**)component;
+        var fn = (delegate* unmanaged[Stdcall]<nint, nint, nint*, nint*, int>)vtable[14];
+        return fn(component, targetIndex, outCode, outDiagnostics);
+    }
+
+    internal static int ModuleGetDefinedEntryPointCount(nint module)
+    {
+        var vtable = *(nint**)module;
+        var fn = (delegate* unmanaged[Stdcall]<nint, int>)vtable[18];
+        return fn(module);
+    }
+
+    internal static int ModuleGetDefinedEntryPoint(nint module, int index, nint* outEntryPoint)
+    {
+        var vtable = *(nint**)module;
+        var fn = (delegate* unmanaged[Stdcall]<nint, int, nint*, int>)vtable[19];
+        return fn(module, index, outEntryPoint);
+    }
+
+    internal static byte* ModuleGetFilePath(nint module)
+    {
+        var vtable = *(nint**)module;
+        var fn = (delegate* unmanaged[Stdcall]<nint, byte*>)vtable[23];
+        return fn(module);
+    }
+
     internal static int ModuleFindAndCheckEntryPoint(
         nint module,
         byte* name,
@@ -164,26 +232,90 @@ internal static unsafe class SlangNative
         return fn(module, name, stage, outEntryPoint, outDiagnostics);
     }
 
+    internal static int ModuleGetDependencyFileCount(nint module)
+    {
+        var vtable = *(nint**)module;
+        var fn = (delegate* unmanaged[Stdcall]<nint, int>)vtable[26];
+        return fn(module);
+    }
+
+    internal static byte* ModuleGetDependencyFilePath(nint module, int index)
+    {
+        var vtable = *(nint**)module;
+        var fn = (delegate* unmanaged[Stdcall]<nint, int, byte*>)vtable[27];
+        return fn(module, index);
+    }
+
+    internal static nuint ReflectionGetEntryPointCount(nint layout) =>
+        reflectionGetEntryPointCount(layout);
+
+    internal static nint ReflectionGetEntryPointByIndex(nint layout, nuint index) =>
+        reflectionGetEntryPointByIndex(layout, index);
+
+    internal static string ReflectionEntryPointGetName(nint entryPoint) =>
+        ReadUtf8String(reflectionEntryPointGetName(entryPoint));
+
+    internal static uint ReflectionEntryPointGetStage(nint entryPoint) =>
+        reflectionEntryPointGetStage(entryPoint);
+
     private static nint LoadLibrary()
     {
+        var assembly = typeof(SlangNative).Assembly;
+        string[] packagedNames = ["slang-compiler", "slang"];
+
+        foreach (var name in packagedNames)
+        {
+            if (!NativeLibrary.TryLoad(name, assembly, null, out var handle))
+                continue;
+
+            if (OperatingSystem.IsWindows())
+                NativeLibrary.TryLoad("slang-glslang", assembly, null, out _);
+
+            return handle;
+        }
+
         foreach (var candidate in EnumerateLibraryCandidates())
         {
-            if (NativeLibrary.TryLoad(candidate, out var handle))
-                return handle;
+            if (!NativeLibrary.TryLoad(candidate, out var handle))
+                continue;
+
+            PreloadSiblingLibraries(candidate);
+            return handle;
         }
 
         throw new DllNotFoundException(
-            "Unable to locate the native Slang compiler library (slang.dll / libslang). " +
-            "Install the LunarG Vulkan SDK or place slang alongside the application.");
+            "Unable to locate the native Slang compiler library (slang-compiler / slang). " +
+            "Reference AlvorKit.Slang.Native, install the LunarG Vulkan SDK, or place slang alongside the application.");
+    }
+
+    private static void PreloadSiblingLibraries(string loadedPath)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var dir = Path.GetDirectoryName(loadedPath);
+
+        if (string.IsNullOrEmpty(dir))
+            return;
+
+        string[] siblings = ["slang-glslang.dll", "dxcompiler.dll"];
+
+        foreach (var sibling in siblings)
+        {
+            var path = Path.Combine(dir, sibling);
+
+            if (File.Exists(path))
+                NativeLibrary.TryLoad(path, out _);
+        }
     }
 
     private static IEnumerable<string> EnumerateLibraryCandidates()
     {
         string[] names = OperatingSystem.IsWindows()
-            ? ["slang.dll", "slang-compiler.dll"]
+            ? ["slang-compiler.dll", "slang.dll"]
             : OperatingSystem.IsMacOS()
-                ? ["libslang.dylib", "libslang-compiler.dylib"]
-                : ["libslang.so", "libslang-compiler.so"];
+                ? ["libslang-compiler.dylib", "libslang.dylib"]
+                : ["libslang-compiler.so", "libslang.so"];
 
         foreach (var name in names)
         {

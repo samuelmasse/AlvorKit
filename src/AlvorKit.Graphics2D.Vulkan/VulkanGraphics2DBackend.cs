@@ -1,10 +1,12 @@
 namespace AlvorKit;
 
-/// <summary>Vulkan 1.3 dynamic-rendering implementation of <see cref="IGraphics2DBackend"/> compiled from Slang.</summary>
+/// <summary>Vulkan 1.3 dynamic-rendering implementation of <see cref="IGraphics2DBackend"/> using build-time compiled SPIR-V.</summary>
 public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
 {
+    private const int TextureSlots = 16;
     private const int InitialVertexCapacity = 4096;
     private const uint DescriptorSetsPerFrame = 512;
+    private const string SpriteBatchShaderResource = "Shaders/SpriteBatch.spv";
 
     private readonly VkLayer layer;
     private readonly VulkanImmediateSubmitter submitter;
@@ -17,14 +19,13 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
     private bool disposed;
 
     /// <inheritdoc />
-    public int MaxTextureSlots => VulkanSpriteBatchShaderSource.TextureSlots;
+    public int MaxTextureSlots => TextureSlots;
 
-    /// <summary>Creates a Vulkan 2D rendering backend compiling its built-in Slang sprite shader.</summary>
+    /// <summary>Creates a Vulkan 2D rendering backend backed by the precompiled embedded sprite batch SPIR-V module.</summary>
     public VulkanGraphics2DBackend(
         VkLayer parentLayer,
         VulkanImmediateSubmitter submitter,
         IVulkanRenderTargetProvider renderTarget,
-        ShaderCompiler compiler,
         int framesInFlight)
     {
         layer = new(parentLayer);
@@ -35,7 +36,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
         ReadOnlySpan<byte> white = [255, 255, 255, 255];
         fallbackTexture.Upload(white, generateMipmaps: false);
 
-        pipeline = CreatePipeline(layer, compiler, renderTarget.ColorFormat);
+        pipeline = CreatePipeline(layer, renderTarget.ColorFormat);
         frames = new FrameBuffers[framesInFlight];
 
         for (var i = 0; i < framesInFlight; i++)
@@ -227,7 +228,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
         vk.CmdBindIndexBuffer(cmd, indices.Buffer.Buffer, 0, VkIndexType.Uint32);
 
         var vertexOffset = 0;
-        Span<VkDescriptorImageInfo> imageInfos = stackalloc VkDescriptorImageInfo[VulkanSpriteBatchShaderSource.TextureSlots];
+        Span<VkDescriptorImageInfo> imageInfos = stackalloc VkDescriptorImageInfo[TextureSlots];
 
         for (var i = 0; i < sections.Length; i++)
         {
@@ -269,7 +270,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
         VkDescriptorSet set = default;
         layer.Vk.AllocateDescriptorSets(layer.Device, &allocInfo, &set).EnsureSuccess("vkAllocateDescriptorSets");
 
-        for (var j = 0; j < VulkanSpriteBatchShaderSource.TextureSlots; j++)
+        for (var j = 0; j < TextureSlots; j++)
         {
             var tex = j < sectionTextures.Length ? RequireTexture(sectionTextures[j].Backend) : fallbackTexture;
             imageInfos[j] = new()
@@ -287,7 +288,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
                 DstSet = set,
                 DstBinding = 0,
                 DstArrayElement = 0,
-                DescriptorCount = VulkanSpriteBatchShaderSource.TextureSlots,
+                DescriptorCount = TextureSlots,
                 DescriptorType = VkDescriptorType.CombinedImageSampler,
                 PImageInfo = pImageInfos,
             };
@@ -357,7 +358,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
         var poolSize = new VkDescriptorPoolSize
         {
             Type = VkDescriptorType.CombinedImageSampler,
-            DescriptorCount = DescriptorSetsPerFrame * VulkanSpriteBatchShaderSource.TextureSlots,
+            DescriptorCount = DescriptorSetsPerFrame * TextureSlots,
         };
         var poolInfo = new VkDescriptorPoolCreateInfo
         {
@@ -373,20 +374,25 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
         return new(pool, vertexBuffer, initialVertexCapacity);
     }
 
-    private static PipelineResources CreatePipeline(VkLayer layer, ShaderCompiler compiler, VkFormat colorFormat)
+    private static byte[] LoadEmbeddedSpirV(string resourceName)
     {
-        var source = VulkanSpriteBatchShaderSource.Source();
-        var vertSpirv = compiler.CompileSpirV(source, "vertexMain", ShaderStageKind.Vertex).Bytecode;
-        var fragSpirv = compiler.CompileSpirV(source, "fragmentMain", ShaderStageKind.Fragment).Bytecode;
+        using var stream = typeof(VulkanGraphics2DBackend).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Missing embedded SPIR-V shader resource '{resourceName}'.");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
 
-        var vertModule = layer.CreateShaderModule(vertSpirv);
-        var fragModule = layer.CreateShaderModule(fragSpirv);
+    private static PipelineResources CreatePipeline(VkLayer layer, VkFormat colorFormat)
+    {
+        var spirv = LoadEmbeddedSpirV(SpriteBatchShaderResource);
+        var shaderModule = layer.CreateShaderModule(spirv);
 
         var binding = new VkDescriptorSetLayoutBinding
         {
             Binding = 0,
             DescriptorType = VkDescriptorType.CombinedImageSampler,
-            DescriptorCount = VulkanSpriteBatchShaderSource.TextureSlots,
+            DescriptorCount = TextureSlots,
             StageFlags = VkShaderStageFlags.Fragment,
         };
         var setLayoutInfo = new VkDescriptorSetLayoutCreateInfo
@@ -403,13 +409,15 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
         };
         var pipelineLayout = layer.CreatePipelineLayout(in pipelineLayoutInfo);
 
-        ReadOnlySpan<byte> entryName = "main\0"u8;
+        ReadOnlySpan<byte> vertexEntry = "vertexMain\0"u8;
+        ReadOnlySpan<byte> fragmentEntry = "fragmentMain\0"u8;
 
-        fixed (byte* pEntry = entryName)
+        fixed (byte* pVertexEntry = vertexEntry)
+        fixed (byte* pFragmentEntry = fragmentEntry)
         {
             var stages = stackalloc VkPipelineShaderStageCreateInfo[2];
-            stages[0] = new() { Stage = VkShaderStageFlags.Vertex, Module = vertModule, PName = pEntry };
-            stages[1] = new() { Stage = VkShaderStageFlags.Fragment, Module = fragModule, PName = pEntry };
+            stages[0] = new() { Stage = VkShaderStageFlags.Vertex, Module = shaderModule, PName = pVertexEntry };
+            stages[1] = new() { Stage = VkShaderStageFlags.Fragment, Module = shaderModule, PName = pFragmentEntry };
 
             var vertexBinding = new VkVertexInputBindingDescription
             {
@@ -498,8 +506,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
             };
 
             var graphicsPipeline = layer.CreateGraphicsPipeline(in pipelineInfo);
-            layer.Retire(vertModule);
-            layer.Retire(fragModule);
+            layer.Retire(shaderModule);
             return new(descriptorSetLayout, pipelineLayout, graphicsPipeline);
         }
     }

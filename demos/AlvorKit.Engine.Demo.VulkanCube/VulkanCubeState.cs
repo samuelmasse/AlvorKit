@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Renders a 3D textured spinning cube directly through RootVk + Slang alongside a shared RootSprites/RootRoboto HUD.</summary>
+/// <summary>Renders a 3D textured spinning cube using a build-time embedded SPIR-V shader alongside a shared HUD.</summary>
 [Root]
 internal unsafe class VulkanCubeState(
     Log log,
@@ -18,49 +18,7 @@ internal unsafe class VulkanCubeState(
     RootText text,
     RootMetrics metrics) : State
 {
-    private const string CubeShader = """
-        struct VsIn
-        {
-            [[vk::location(0)]] float3 position : POSITION;
-            [[vk::location(1)]] float3 color : COLOR;
-            [[vk::location(2)]] float2 texCoord : TEXCOORD0;
-        };
-
-        struct VsOut
-        {
-            float4 position : SV_Position;
-            float3 color : COLOR;
-            float2 texCoord : TEXCOORD0;
-        };
-
-        struct PushConstants
-        {
-            column_major float4x4 mvp;
-        };
-
-        [[vk::push_constant]]
-        PushConstants pc;
-
-        [[vk::binding(0, 0)]]
-        Sampler2D cubeTexture;
-
-        [shader("vertex")]
-        VsOut vertexMain(VsIn input)
-        {
-            VsOut output;
-            output.position = mul(pc.mvp, float4(input.position, 1.0));
-            output.color = input.color;
-            output.texCoord = input.texCoord;
-            return output;
-        }
-
-        [shader("fragment")]
-        float4 fragmentMain(VsOut input) : SV_Target
-        {
-            float4 sampled = cubeTexture.Sample(input.texCoord);
-            return float4(sampled.rgb * input.color, 1.0);
-        }
-        """;
+    private const string CubeShaderResource = "Shaders/Cube.spv";
 
     private readonly Camera3D camera = new();
     private readonly Perspective3D perspective = new();
@@ -273,13 +231,20 @@ internal unsafe class VulkanCubeState(
         return result;
     }
 
+    private static byte[] LoadEmbeddedSpirV(string resourceName)
+    {
+        using var stream = typeof(VulkanCubeState).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Missing embedded SPIR-V shader '{resourceName}'.");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
     private static (VkDescriptorSetLayout SetLayout, VkDescriptorPool Pool, VkDescriptorSet Set, VkPipelineLayout Layout, VkPipeline Pipeline)
         CreatePipeline(VkLayer layer, VulkanFrameContext ctx, Texture2D texture)
     {
-        var vertSpirv = ctx.ShaderCompiler.CompileSpirV(CubeShader, "vertexMain", ShaderStageKind.Vertex).Bytecode;
-        var fragSpirv = ctx.ShaderCompiler.CompileSpirV(CubeShader, "fragmentMain", ShaderStageKind.Fragment).Bytecode;
-        var vertMod = layer.CreateShaderModule(vertSpirv);
-        var fragMod = layer.CreateShaderModule(fragSpirv);
+        var spirv = LoadEmbeddedSpirV(CubeShaderResource);
+        var shaderModule = layer.CreateShaderModule(spirv);
 
         var binding = new VkDescriptorSetLayoutBinding
         {
@@ -330,13 +295,15 @@ internal unsafe class VulkanCubeState(
         };
         var pipelineLayout = layer.CreatePipelineLayout(in layoutInfo);
 
-        ReadOnlySpan<byte> entry = "main\0"u8;
+        ReadOnlySpan<byte> vertexEntry = "vertexMain\0"u8;
+        ReadOnlySpan<byte> fragmentEntry = "fragmentMain\0"u8;
 
-        fixed (byte* pEntry = entry)
+        fixed (byte* pVertex = vertexEntry)
+        fixed (byte* pFragment = fragmentEntry)
         {
             var stages = stackalloc VkPipelineShaderStageCreateInfo[2];
-            stages[0] = new() { Stage = VkShaderStageFlags.Vertex, Module = vertMod, PName = pEntry };
-            stages[1] = new() { Stage = VkShaderStageFlags.Fragment, Module = fragMod, PName = pEntry };
+            stages[0] = new() { Stage = VkShaderStageFlags.Vertex, Module = shaderModule, PName = pVertex };
+            stages[1] = new() { Stage = VkShaderStageFlags.Fragment, Module = shaderModule, PName = pFragment };
 
             var vBind = new VkVertexInputBindingDescription { Binding = 0, Stride = (uint)sizeof(CubeVertex), InputRate = VkVertexInputRate.Vertex };
             var attrs = stackalloc VkVertexInputAttributeDescription[3];
@@ -401,8 +368,7 @@ internal unsafe class VulkanCubeState(
             };
 
             var pipeline = layer.CreateGraphicsPipeline(in info);
-            layer.Retire(vertMod);
-            layer.Retire(fragMod);
+            layer.Retire(shaderModule);
             return (setLayout, pool, set, pipelineLayout, pipeline);
         }
     }

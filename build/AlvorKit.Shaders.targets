@@ -1,0 +1,96 @@
+<Project>
+
+    <PropertyGroup>
+        <AlvorShaderDelivery Condition="'$(AlvorShaderDelivery)' == ''">Content</AlvorShaderDelivery>
+        <_AlvorShaderCompilerRel>$(MSBuildThisFileDirectory)..\scripts\AlvorKit.Script.ShaderCompile\AlvorKit.Script.ShaderCompile.csproj</_AlvorShaderCompilerRel>
+        <_AlvorShaderCompilerProject>$([System.IO.Path]::GetFullPath('$(_AlvorShaderCompilerRel)'))</_AlvorShaderCompilerProject>
+    </PropertyGroup>
+
+    <Target Name="AlvorCompileShaders"
+            BeforeTargets="AssignTargetPaths;PrepareResources;CoreCompile;GetCopyToOutputDirectoryItems"
+            Condition="'@(AlvorShader)' != '' AND '$(DesignTimeBuild)' != 'true'">
+
+        <PropertyGroup>
+            <_AlvorShaderOutputDirRaw Condition="'$(AlvorShaderOutputDir)' != ''">$(AlvorShaderOutputDir)</_AlvorShaderOutputDirRaw>
+            <_AlvorShaderOutputDirRaw Condition="'$(_AlvorShaderOutputDirRaw)' == ''">$(IntermediateOutputPath)alvor-shaders</_AlvorShaderOutputDirRaw>
+            <_AlvorShaderOutAbs>$([System.IO.Path]::GetFullPath('$(_AlvorShaderOutputDirRaw)'))</_AlvorShaderOutAbs>
+            <_AlvorShaderProjAbs>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)'))</_AlvorShaderProjAbs>
+            <_AlvorShaderOutputDirNoSlash>$([System.Text.RegularExpressions.Regex]::Replace('$(_AlvorShaderOutAbs)', '[\\/]+$', ''))</_AlvorShaderOutputDirNoSlash>
+            <_AlvorShaderProjectDirNoSlash>$([System.Text.RegularExpressions.Regex]::Replace('$(_AlvorShaderProjAbs)', '[\\/]+$', ''))</_AlvorShaderProjectDirNoSlash>
+            <_AlvorShaderSpecFile>$(_AlvorShaderOutputDirNoSlash)\inputs.txt</_AlvorShaderSpecFile>
+            <_AlvorShaderIncludesFile>$(_AlvorShaderOutputDirNoSlash)\includes.txt</_AlvorShaderIncludesFile>
+            <_AlvorShaderContentManifest>$(_AlvorShaderOutputDirNoSlash)\outputs-content.txt</_AlvorShaderContentManifest>
+            <_AlvorShaderEmbeddedManifest>$(_AlvorShaderOutputDirNoSlash)\outputs-embedded.txt</_AlvorShaderEmbeddedManifest>
+            <_AlvorShaderWritesFile>$(_AlvorShaderOutputDirNoSlash)\writes.txt</_AlvorShaderWritesFile>
+        </PropertyGroup>
+
+        <MakeDir Directories="$(_AlvorShaderOutputDirNoSlash)" />
+
+        <ItemGroup>
+            <_AlvorShaderResolved Include="@(AlvorShader)">
+                <Targets Condition="'%(AlvorShader.Targets)' == ''">$(AlvorShaderTargets)</Targets>
+                <Delivery Condition="'%(AlvorShader.Delivery)' == ''">$(AlvorShaderDelivery)</Delivery>
+                <LogicalPath Condition="'%(AlvorShader.LogicalPath)' == ''">%(AlvorShader.Link)</LogicalPath>
+            </_AlvorShaderResolved>
+            <_AlvorShaderMissingTargets Include="@(_AlvorShaderResolved)" Condition="'%(_AlvorShaderResolved.Targets)' == ''" />
+            <_AlvorShaderNormalized Include="@(_AlvorShaderResolved)">
+                <TargetList>$([System.String]::Copy('%(_AlvorShaderResolved.Targets)').Replace(';', ','))</TargetList>
+                <SpecEntry>%(_AlvorShaderResolved.FullPath)|%(_AlvorShaderResolved.LogicalPath)</SpecEntry>
+            </_AlvorShaderNormalized>
+            <_AlvorShaderSpecLine Include="%(_AlvorShaderNormalized.SpecEntry)|%(_AlvorShaderNormalized.TargetList)|%(_AlvorShaderNormalized.Delivery)" />
+            <_AlvorShaderIncludeLine Include="%(AlvorShaderIncludePath.FullPath)" Condition="'@(AlvorShaderIncludePath)' != ''" />
+        </ItemGroup>
+
+        <Error Condition="'@(_AlvorShaderMissingTargets)' != ''"
+               Text="No shader targets configured for '@(_AlvorShaderMissingTargets)'. Set AlvorShaderTargets or per-item Targets metadata." />
+
+        <WriteLinesToFile File="$(_AlvorShaderSpecFile)" Lines="@(_AlvorShaderSpecLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <WriteLinesToFile File="$(_AlvorShaderIncludesFile)" Lines="@(_AlvorShaderIncludeLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+        <MSBuild Projects="$(_AlvorShaderCompilerProject)"
+                 Targets="Build"
+                 RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework">
+            <Output TaskParameter="TargetOutputs" PropertyName="_AlvorShaderCompilerDll" />
+        </MSBuild>
+
+        <PropertyGroup>
+            <_AlvorShaderCmd>dotnet "$(_AlvorShaderCompilerDll)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --project-dir "$(_AlvorShaderProjectDirNoSlash)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --output-dir "$(_AlvorShaderOutputDirNoSlash)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --spec "$(_AlvorShaderSpecFile)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --includes-file "$(_AlvorShaderIncludesFile)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --content-manifest "$(_AlvorShaderContentManifest)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --embedded-manifest "$(_AlvorShaderEmbeddedManifest)"</_AlvorShaderCmd>
+            <_AlvorShaderCmd>$(_AlvorShaderCmd) --writes-file "$(_AlvorShaderWritesFile)"</_AlvorShaderCmd>
+        </PropertyGroup>
+
+        <Exec Command="$(_AlvorShaderCmd)" />
+
+        <ReadLinesFromFile File="$(_AlvorShaderContentManifest)" Condition="Exists('$(_AlvorShaderContentManifest)')">
+            <Output TaskParameter="Lines" ItemName="_AlvorShaderContentLine" />
+        </ReadLinesFromFile>
+        <ReadLinesFromFile File="$(_AlvorShaderEmbeddedManifest)" Condition="Exists('$(_AlvorShaderEmbeddedManifest)')">
+            <Output TaskParameter="Lines" ItemName="_AlvorShaderEmbeddedLine" />
+        </ReadLinesFromFile>
+        <ReadLinesFromFile File="$(_AlvorShaderWritesFile)" Condition="Exists('$(_AlvorShaderWritesFile)')">
+            <Output TaskParameter="Lines" ItemName="_AlvorShaderWriteLine" />
+        </ReadLinesFromFile>
+
+        <ItemGroup>
+            <Content Include="$([System.String]::Copy('%(_AlvorShaderContentLine.Identity)').Split('|')[0])"
+                     Condition="'@(_AlvorShaderContentLine)' != ''">
+                <Link>$([System.String]::Copy('%(_AlvorShaderContentLine.Identity)').Split('|')[1])</Link>
+                <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+                <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+                <Visible>false</Visible>
+            </Content>
+            <EmbeddedResource Include="$([System.String]::Copy('%(_AlvorShaderEmbeddedLine.Identity)').Split('|')[0])"
+                              Condition="'@(_AlvorShaderEmbeddedLine)' != ''">
+                <LogicalName>$([System.String]::Copy('%(_AlvorShaderEmbeddedLine.Identity)').Split('|')[1])</LogicalName>
+                <Visible>false</Visible>
+            </EmbeddedResource>
+            <FileWrites Include="$(_AlvorShaderSpecFile);$(_AlvorShaderIncludesFile);@(_AlvorShaderWriteLine)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

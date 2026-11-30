@@ -3,6 +3,9 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AlvorShaderTargets Condition="$([MSBuild]::IsOSPlatform('Windows'))">SpirV;Metal;Wgsl;Dxil</AlvorShaderTargets>
+        <AlvorShaderTargets Condition="!$([MSBuild]::IsOSPlatform('Windows'))">SpirV;Metal;Wgsl</AlvorShaderTargets>
+        <AlvorShaderDelivery>Content</AlvorShaderDelivery>
     </PropertyGroup>
 
     <ItemGroup>
@@ -13,7 +16,13 @@
     </ItemGroup>
 
     <ItemGroup>
+        <AlvorShader Include="res\shaders\MultiApiCube.slang" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="System.Runtime.InteropServices" />
     </ItemGroup>
+
+    <Import Project="..\..\build\AlvorKit.Shaders.targets" />
 
 </Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="AlvorKit.Script.ShaderCompile.Test" />
+        <PackageReference Include="System.CommandLine" Version="2.0.8" />
+        <ProjectReference Include="..\..\src\AlvorKit.ShaderCompiler\AlvorKit.ShaderCompiler.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.CommandLine" />
+    </ItemGroup>
+
+</Project>

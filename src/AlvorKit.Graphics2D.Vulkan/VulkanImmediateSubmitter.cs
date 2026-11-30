@@ -155,7 +155,9 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         VkImageLayout.TransferSrcOptimal => (VkPipelineStageFlags2.Copy | VkPipelineStageFlags2.Blit, VkAccessFlags2.TransferRead),
         VkImageLayout.ShaderReadOnlyOptimal => (VkPipelineStageFlags2.FragmentShader, VkAccessFlags2.ShaderSampledRead),
         VkImageLayout.ColorAttachmentOptimal => (VkPipelineStageFlags2.ColorAttachmentOutput, VkAccessFlags2.ColorAttachmentRead | VkAccessFlags2.ColorAttachmentWrite),
-        VkImageLayout.DepthAttachmentOptimal => (VkPipelineStageFlags2.EarlyFragmentTests | VkPipelineStageFlags2.LateFragmentTests, VkAccessFlags2.DepthStencilAttachmentRead | VkAccessFlags2.DepthStencilAttachmentWrite),
+        VkImageLayout.DepthAttachmentOptimal => (
+            VkPipelineStageFlags2.EarlyFragmentTests | VkPipelineStageFlags2.LateFragmentTests,
+            VkAccessFlags2.DepthStencilAttachmentRead | VkAccessFlags2.DepthStencilAttachmentWrite),
         VkImageLayout.PresentSrcKhr => (VkPipelineStageFlags2.BottomOfPipe, VkAccessFlags2.None),
         _ => (VkPipelineStageFlags2.AllCommands, VkAccessFlags2.MemoryRead | VkAccessFlags2.MemoryWrite),
     };

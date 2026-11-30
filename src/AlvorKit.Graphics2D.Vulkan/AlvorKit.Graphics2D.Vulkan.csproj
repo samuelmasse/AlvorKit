@@ -2,17 +2,24 @@
 
     <PropertyGroup>
         <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+        <AlvorShaderTargets>SpirV</AlvorShaderTargets>
+        <AlvorShaderDelivery>Embedded</AlvorShaderDelivery>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\AlvorKit.Graphics2D\AlvorKit.Graphics2D.csproj" />
         <ProjectReference Include="..\AlvorKit.Vulkan.Layer\AlvorKit.Vulkan.Layer.csproj" />
-        <ProjectReference Include="..\AlvorKit.ShaderCompiler\AlvorKit.ShaderCompiler.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AlvorShader Include="..\AlvorKit.Graphics2D\Shaders\SpriteBatch.slang" LogicalPath="Shaders/SpriteBatch" />
     </ItemGroup>
 
     <ItemGroup>
         <Using Include="System.Numerics" />
         <Using Include="System.Runtime.InteropServices" />
     </ItemGroup>
+
+    <Import Project="..\..\build\AlvorKit.Shaders.targets" />
 
 </Project>

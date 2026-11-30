@@ -42,7 +42,6 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         var deletions = new VulkanDeferredDeletionQueue(handles.Vk, handles.Device, allocator, FramesInFlight);
         var rootVk = new RootVk(handles.Vk, handles.PhysicalDevice, handles.Device, allocator, deletions);
         var immediate = new VulkanImmediateSubmitter(handles.Vk, handles.Device, handles.GraphicsQueue, handles.QueueFamilyIndex);
-        var compiler = new ShaderCompiler();
         var swapchain = new VulkanSwapchain(
             handles.Vk,
             handles.PhysicalDevice,
@@ -52,11 +51,11 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
             initialSize,
             vsync: true);
 
-        var frameContext = new VulkanFrameContext(handles.Vk, immediate, compiler);
+        var frameContext = new VulkanFrameContext(handles.Vk, immediate);
         frameContext.SetFormats(swapchain.ColorFormat, swapchain.DepthFormat);
-        var graphics2D = new VulkanGraphics2DBackend(rootVk, immediate, frameContext, compiler, FramesInFlight);
+        var graphics2D = new VulkanGraphics2DBackend(rootVk, immediate, frameContext, FramesInFlight);
 
-        services = new(allocator, deletions, rootVk, immediate, compiler, swapchain, frameContext, graphics2D);
+        services = new(allocator, deletions, rootVk, immediate, swapchain, frameContext, graphics2D);
         frameSync = CreateFrameSync(handles.Vk, handles.Device, handles.QueueFamilyIndex);
         state = new() { VSyncEnabled = true };
     }
@@ -308,7 +307,6 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         services.RootVk.Dispose();
         services.Swapchain.Dispose();
         services.ImmediateSubmitter.Dispose();
-        services.ShaderCompiler.Dispose();
 
         foreach (var sync in frameSync)
         {
@@ -434,7 +432,6 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         VulkanDeferredDeletionQueue Deletions,
         RootVk RootVk,
         VulkanImmediateSubmitter ImmediateSubmitter,
-        ShaderCompiler ShaderCompiler,
         VulkanSwapchain Swapchain,
         VulkanFrameContext FrameContext,
         VulkanGraphics2DBackend Graphics2D);

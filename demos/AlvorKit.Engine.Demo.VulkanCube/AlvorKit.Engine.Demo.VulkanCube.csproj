@@ -3,6 +3,8 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AlvorShaderTargets>SpirV</AlvorShaderTargets>
+        <AlvorShaderDelivery>Embedded</AlvorShaderDelivery>
     </PropertyGroup>
 
     <ItemGroup>
@@ -11,7 +13,13 @@
     </ItemGroup>
 
     <ItemGroup>
+        <AlvorShader Include="Shaders\Cube.slang" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="System.Runtime.InteropServices" />
     </ItemGroup>
+
+    <Import Project="..\..\build\AlvorKit.Shaders.targets" />
 
 </Project>

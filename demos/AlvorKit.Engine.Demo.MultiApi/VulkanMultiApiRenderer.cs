@@ -1,57 +1,11 @@
 namespace AlvorKit;
 
-/// <summary>Vulkan 1.3 + Slang renderer for <see cref="MultiApiScene"/> using <see cref="RootVk"/> directly.</summary>
+/// <summary>Vulkan 1.3 renderer for <see cref="MultiApiScene"/> loading build-time compiled SPIR-V from disk.</summary>
 internal unsafe class VulkanMultiApiRenderer(
     RootVk rootVk,
     VulkanFrameContext frameContext,
     RootBackbuffer backbuffer) : IMultiApiRenderer
 {
-    private const string SlangShader = """
-        struct VsIn
-        {
-            [[vk::location(0)]] float3 position : POSITION;
-            [[vk::location(1)]] float3 color : COLOR;
-            [[vk::location(2)]] float2 texCoord : TEXCOORD0;
-        };
-
-        struct VsOut
-        {
-            float4 position : SV_Position;
-            float3 color : COLOR;
-            float2 texCoord : TEXCOORD0;
-        };
-
-        struct PushConstants
-        {
-            column_major float4x4 mvp;
-            float4 accent;
-        };
-
-        [[vk::push_constant]]
-        PushConstants pc;
-
-        [[vk::binding(0, 0)]]
-        Sampler2D cubeTexture;
-
-        [shader("vertex")]
-        VsOut vertexMain(VsIn input)
-        {
-            VsOut output;
-            output.position = mul(pc.mvp, float4(input.position, 1.0));
-            output.color = input.color;
-            output.texCoord = input.texCoord;
-            return output;
-        }
-
-        [shader("fragment")]
-        float4 fragmentMain(VsOut input) : SV_Target
-        {
-            float4 sampled = cubeTexture.Sample(input.texCoord);
-            float3 tinted = lerp(input.color, pc.accent.rgb, 0.35);
-            return float4(sampled.rgb * tinted, 1.0);
-        }
-        """;
-
     private Resources gpu;
 
     /// <inheritdoc />
@@ -67,10 +21,8 @@ internal unsafe class VulkanMultiApiRenderer(
         var ib = layer.CreateBuffer((ulong)(indices.Length * sizeof(uint)), VkBufferUsageFlags.IndexBuffer, VulkanMemoryUsage.CpuToGpu);
         MemoryMarshal.AsBytes(indices.AsSpan()).CopyTo(new Span<byte>((void*)ib.MappedPointer, indices.Length * sizeof(uint)));
 
-        var vertSpirv = frameContext.ShaderCompiler.CompileSpirV(SlangShader, "vertexMain", ShaderStageKind.Vertex).Bytecode;
-        var fragSpirv = frameContext.ShaderCompiler.CompileSpirV(SlangShader, "fragmentMain", ShaderStageKind.Fragment).Bytecode;
-        var vertMod = layer.CreateShaderModule(vertSpirv);
-        var fragMod = layer.CreateShaderModule(fragSpirv);
+        var spirvPath = Path.Combine(AppContext.BaseDirectory, "res", "shaders", "MultiApiCube.spv");
+        var shaderModule = layer.CreateShaderModule(File.ReadAllBytes(spirvPath));
 
         var binding = new VkDescriptorSetLayoutBinding
         {
@@ -121,13 +73,15 @@ internal unsafe class VulkanMultiApiRenderer(
         };
         var pipelineLayout = layer.CreatePipelineLayout(in layoutInfo);
 
-        ReadOnlySpan<byte> entry = "main\0"u8;
+        ReadOnlySpan<byte> vertexEntry = "vertexMain\0"u8;
+        ReadOnlySpan<byte> fragmentEntry = "fragmentMain\0"u8;
 
-        fixed (byte* pEntry = entry)
+        fixed (byte* pVertex = vertexEntry)
+        fixed (byte* pFragment = fragmentEntry)
         {
             var stages = stackalloc VkPipelineShaderStageCreateInfo[2];
-            stages[0] = new() { Stage = VkShaderStageFlags.Vertex, Module = vertMod, PName = pEntry };
-            stages[1] = new() { Stage = VkShaderStageFlags.Fragment, Module = fragMod, PName = pEntry };
+            stages[0] = new() { Stage = VkShaderStageFlags.Vertex, Module = shaderModule, PName = pVertex };
+            stages[1] = new() { Stage = VkShaderStageFlags.Fragment, Module = shaderModule, PName = pFragment };
 
             var vBind = new VkVertexInputBindingDescription { Binding = 0, Stride = (uint)sizeof(MultiApiVertex), InputRate = VkVertexInputRate.Vertex };
             var attrs = stackalloc VkVertexInputAttributeDescription[3];
@@ -192,8 +146,7 @@ internal unsafe class VulkanMultiApiRenderer(
             };
 
             var pipeline = layer.CreateGraphicsPipeline(in info);
-            layer.Retire(vertMod);
-            layer.Retire(fragMod);
+            layer.Retire(shaderModule);
             gpu = new(layer, vb, ib, set, pipelineLayout, pipeline);
         }
     }
