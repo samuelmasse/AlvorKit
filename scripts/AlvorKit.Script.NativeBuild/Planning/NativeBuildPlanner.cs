@@ -132,6 +132,9 @@ internal static class NativeBuildPlanner
                 commands.Add(new("install_name_tool", ["-id", "@rpath/" + Path.GetFileName(outputFile), outputFile]));
 
             commands.Add(new("strip", ["-x", outputFile]));
+
+            if (platform.CMakeOutputs.Length > 0)
+                commands.Add(new("codesign", ["--force", "--sign", "-", outputFile]));
         }
 
         return commands;
@@ -153,6 +156,7 @@ internal static class NativeBuildPlanner
             new("lipo", ["-thin", target.MacArchitecture, universalDylib, "-output", outputFile]),
             new("install_name_tool", ["-id", "@rpath/" + Path.GetFileName(outputFile), outputFile]),
             new("strip", ["-x", outputFile]),
+            new("codesign", ["--force", "--sign", "-", outputFile]),
         ];
     }
 

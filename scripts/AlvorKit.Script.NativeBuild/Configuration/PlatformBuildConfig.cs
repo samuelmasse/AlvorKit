@@ -30,6 +30,9 @@ internal class PlatformBuildConfig
     /// <summary>Additional CMake configure options keyed by runtime identifier.</summary>
     public Dictionary<string, string[]> RidCMakeOptions { get; init; } = [];
 
+    /// <summary>Optional explicit MSVC toolset versions keyed by Windows runtime identifier (e.g. <c>14.44</c>).</summary>
+    public Dictionary<string, string> RidMsvcToolset { get; init; } = [];
+
     /// <summary>Environment variables applied to build processes on this platform.</summary>
     public Dictionary<string, string> Environment { get; init; } = [];
 
@@ -59,6 +62,12 @@ internal class PlatformBuildConfig
         RidCMakeOptions.TryGetValue(target.Value, out var ridOptions)
             ? CMakeOptions.Concat(ridOptions)
             : CMakeOptions;
+
+    /// <summary>Returns an explicit MSVC toolset version for <paramref name="target"/>, or null to use the default.</summary>
+    public string? MsvcToolsetFor(TargetRid target) =>
+        RidMsvcToolset.TryGetValue(target.Value, out var toolset) && !string.IsNullOrWhiteSpace(toolset)
+            ? toolset
+            : null;
 
     /// <summary>Returns common environment variables with matching RID values applied last.</summary>
     public IReadOnlyDictionary<string, string> EnvironmentFor(TargetRid target)

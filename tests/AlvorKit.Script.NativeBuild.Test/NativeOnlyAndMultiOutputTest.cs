@@ -80,11 +80,12 @@ public class NativeOnlyAndMultiOutputTest
             StringAssert.EndsWith(linuxCommands[3].Arguments[0], "libslang-glslang-2026.23.so");
 
             var macCommands = NativeBuildPlanner.CMakeMacCommands(context, TargetRid.Parse("osx-arm64"), context.Build.MacOS);
-            Assert.AreEqual(6, macCommands.Count);
+            Assert.AreEqual(8, macCommands.Count);
             CollectionAssert.Contains(macCommands[0].Arguments.ToList(), "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3");
             Assert.AreEqual("install_name_tool", macCommands[2].FileName);
             Assert.AreEqual("strip", macCommands[3].FileName);
-            StringAssert.EndsWith(macCommands[5].Arguments[1], "libslang-glslang-2026.23.dylib");
+            Assert.AreEqual("codesign", macCommands[4].FileName);
+            StringAssert.EndsWith(macCommands[7].Arguments[3], "libslang-glslang-2026.23.dylib");
         }
         finally
         {
@@ -131,7 +132,7 @@ public class NativeOnlyAndMultiOutputTest
 
             var runFiles = processRunner.RunCommands.Select(static c => c.FileName).ToArray();
             CollectionAssert.AreEqual(
-                new[] { "git", "/bin/bash", "make", "lipo", "install_name_tool", "strip" },
+                new[] { "git", "/bin/bash", "make", "lipo", "install_name_tool", "strip", "codesign" },
                 runFiles);
             CollectionAssert.AreEqual(
                 new[] { "file", "otool" },
@@ -154,14 +155,15 @@ public class NativeOnlyAndMultiOutputTest
         Assert.AreEqual("slang-compiler", slang.Metadata.NativeLibrary);
         Assert.IsNotNull(SourceArchiveFetcher.PlanGitClone(slang));
         StringAssert.Contains(WindowsBuildScripts.CMake(slang, TargetRid.Parse("win-x64"), slang.Build.Windows), "slang-compiler.dll");
+        StringAssert.Contains(WindowsBuildScripts.CMake(slang, TargetRid.Parse("win-arm64"), slang.Build.Windows), "-vcvars_ver=14.44");
         Assert.AreEqual(4, NativeBuildPlanner.CMakeLinuxCommands(slang, TargetRid.Parse("linux-x64"), slang.Build.Linux).Count);
-        Assert.AreEqual(6, NativeBuildPlanner.CMakeMacCommands(slang, TargetRid.Parse("osx-arm64"), slang.Build.MacOS).Count);
+        Assert.AreEqual(8, NativeBuildPlanner.CMakeMacCommands(slang, TargetRid.Parse("osx-arm64"), slang.Build.MacOS).Count);
 
         var moltenVk = LibraryBuildContext.Load(layout, "moltenvk");
         Assert.AreEqual("moltenvk", moltenVk.Build.Kind);
         Assert.AreEqual("MoltenVK", moltenVk.Metadata.NativeLibrary);
         Assert.IsNotNull(SourceArchiveFetcher.PlanGitClone(moltenVk));
-        Assert.AreEqual(5, NativeBuildPlanner.MoltenVkMacCommands(moltenVk, TargetRid.Parse("osx-arm64")).Count);
-        Assert.AreEqual(5, NativeBuildPlanner.MoltenVkMacCommands(moltenVk, TargetRid.Parse("osx-x64")).Count);
+        Assert.AreEqual(6, NativeBuildPlanner.MoltenVkMacCommands(moltenVk, TargetRid.Parse("osx-arm64")).Count);
+        Assert.AreEqual(6, NativeBuildPlanner.MoltenVkMacCommands(moltenVk, TargetRid.Parse("osx-x64")).Count);
     }
 }

@@ -26,7 +26,7 @@ internal static class WindowsBuildScripts
         var buildDirectory = CommandText.PowerShellQuote(library.BuildDirectory(target));
         return Templates.Render(
             "single-c.ps1.tmpl",
-            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl: false)),
+            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl: false, msvcToolset: null)),
             ("BuildDirectory", buildDirectory),
             ("SourceDirectory", sourceDirectory),
             ("OutputArgument", outputArgument),
@@ -38,7 +38,7 @@ internal static class WindowsBuildScripts
     public static string Verify(NativeVerifyPlan plan, TargetRid target) =>
         Templates.Render(
             "compile-verifier.ps1.tmpl",
-            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl: false)),
+            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl: false, msvcToolset: null)),
             ("ArtifactDirectory", CommandText.PowerShellQuote(plan.ArtifactDirectory)),
             ("OutputArgument", CommandText.PowerShellQuote("/Fe:" + plan.ExecutablePath)),
             ("SourcePath", CommandText.PowerShellQuote(plan.SourcePath)));
@@ -64,7 +64,7 @@ internal static class WindowsBuildScripts
 
         return Templates.Render(
             "cmake.ps1.tmpl",
-            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl)),
+            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl, platform.MsvcToolsetFor(target))),
             ("SourceDirectory", sourceDirectory),
             ("BuildDirectory", buildDirectory),
             ("CMakeGenerator", generator),
@@ -75,7 +75,7 @@ internal static class WindowsBuildScripts
 
     /// <summary>Generates the Visual Studio developer shell setup fragment.</summary>
     public static string VisualStudioDevShell(TargetRid target) =>
-        VisualStudioDevShell(target, requiresClangCl: false);
+        VisualStudioDevShell(target, requiresClangCl: false, msvcToolset: null);
 
     private static string BuildCMakeBuildArgs(PlatformBuildConfig platform)
     {
@@ -93,8 +93,8 @@ internal static class WindowsBuildScripts
         return CommandText.PowerShellArgs(args);
     }
 
-    /// <summary>Generates the Visual Studio developer shell setup fragment with optional ClangCL support.</summary>
-    private static string VisualStudioDevShell(TargetRid target, bool requiresClangCl)
+    /// <summary>Generates the Visual Studio developer shell setup fragment with optional ClangCL and toolset pinning.</summary>
+    private static string VisualStudioDevShell(TargetRid target, bool requiresClangCl, string? msvcToolset)
     {
         var toolset = target.Architecture == TargetArchitecture.Arm64
             ? "Microsoft.VisualStudio.Component.VC.Tools.ARM64"
@@ -104,13 +104,19 @@ internal static class WindowsBuildScripts
         var missing = requiresClangCl
             ? $"No Visual Studio with the {target.WindowsArchitecture} C++ toolset and ClangCL component found."
             : $"No Visual Studio with the {target.WindowsArchitecture} C++ toolset found.";
+        var quotedArch = CommandText.PowerShellQuote(target.VisualStudioArchitecture);
+        var enterDevShell = string.IsNullOrWhiteSpace(msvcToolset)
+            ? $"& \"$VsPath\\Common7\\Tools\\Launch-VsDevShell.ps1\" -Arch {quotedArch} -SkipAutomaticLocation | Out-Null"
+            : "Import-Module \"$VsPath\\Common7\\Tools\\Microsoft.VisualStudio.DevShell.dll\""
+                + Environment.NewLine
+                + $"Enter-VsDevShell -VsInstallPath $VsPath -Arch {quotedArch} -SkipAutomaticLocation "
+                + $"-DevCmdArguments {CommandText.PowerShellQuote("-vcvars_ver=" + msvcToolset)} | Out-Null";
         return Templates.Render(
             "dev-shell.ps1.tmpl",
             ("RequiredComponents", requiredComponents),
             ("MissingMessage", CommandText.PowerShellQuote(missing)),
-            ("ClangClCheck", requiresClangCl ? ClangClCheck(target) : ""),
-            ("WindowsArchitecture", target.WindowsArchitecture),
-            ("VisualStudioArchitecture", CommandText.PowerShellQuote(target.VisualStudioArchitecture)));
+            ("EnterDevShell", enterDevShell),
+            ("ClangClCheck", requiresClangCl ? ClangClCheck(target) : ""));
     }
 
     /// <summary>Returns true when CMake options request ClangCL explicitly.</summary>
