@@ -275,6 +275,70 @@ public class GlfwWindowHostTest
         Assert.AreEqual(0, glfw.SwapBufferCalls);
     }
 
+    /// <summary>Verifies unfocused windows defer cursor capture and ignore mouse warps until focused.</summary>
+    [TestMethod]
+    public void GlfwWindowHost_UnfocusedWindow_DefersCursorCaptureAndIgnoresMouseWarp()
+    {
+        var glfw = new WindowingTestGlfw(new(200, 100), initialIsVisible: true)
+        {
+            IsFocused = false,
+            IsRawMouseMotionSupported = true
+        };
+        using var host = new GlfwWindowHost(glfw, glfw.Window);
+
+        host.CursorMode = CursorMode.Disabled;
+        host.MousePosition = new(120, 40);
+
+        Assert.AreEqual(CursorMode.Disabled, host.CursorMode);
+        Assert.AreEqual(0, glfw.InputModeCalls.Count);
+        Assert.AreEqual(0, glfw.SetCursorPosCalls);
+
+        glfw.RaiseFocus(true);
+
+        Assert.AreEqual(GlfwCursorMode.Disabled, glfw.LastCursorMode);
+        Assert.IsTrue(glfw.LastRawMouseMotion);
+
+        host.MousePosition = new(120, 40);
+
+        Assert.AreEqual(1, glfw.SetCursorPosCalls);
+
+        glfw.RaiseFocus(false);
+
+        Assert.AreEqual(CursorMode.Disabled, host.CursorMode);
+        Assert.AreEqual(GlfwCursorMode.Normal, glfw.LastCursorMode);
+        Assert.IsFalse(glfw.LastRawMouseMotion);
+
+        glfw.RaiseFocus(true);
+        Assert.AreEqual(GlfwCursorMode.Disabled, glfw.LastCursorMode);
+
+        host.IsVisible = false;
+
+        Assert.IsFalse(host.IsFocused);
+        Assert.AreEqual(GlfwCursorMode.Normal, glfw.LastCursorMode);
+        Assert.IsFalse(glfw.LastRawMouseMotion);
+    }
+
+    /// <summary>Verifies unfocused windows still apply hidden cursor mode while deferring captured mode.</summary>
+    [TestMethod]
+    public void GlfwWindowHost_UnfocusedWindow_AppliesHiddenAndDefersCaptured()
+    {
+        var glfw = new WindowingTestGlfw(new(200, 100)) { IsFocused = false };
+        using var host = new GlfwWindowHost(glfw, glfw.Window);
+
+        host.CursorMode = CursorMode.Hidden;
+
+        Assert.AreEqual(GlfwCursorMode.Hidden, glfw.LastCursorMode);
+
+        host.CursorMode = CursorMode.Captured;
+
+        Assert.AreEqual(CursorMode.Captured, host.CursorMode);
+        Assert.AreEqual(GlfwCursorMode.Normal, glfw.LastCursorMode);
+
+        glfw.RaiseFocus(true);
+
+        Assert.AreEqual(GlfwCursorMode.Captured, glfw.LastCursorMode);
+    }
+
     private class FakeGraphicsPresenter : IGraphicsPresenter
     {
         private int presentCalls;

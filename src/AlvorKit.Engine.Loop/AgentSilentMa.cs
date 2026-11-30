@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Forwards miniaudio calls while preventing agent runs from opening a real audio output device.</summary>
-internal sealed unsafe class AgentSilentMa(Ma inner) : MaWrapper(inner)
+internal unsafe class AgentSilentMa(Ma inner) : MaWrapper(inner)
 {
     /// <inheritdoc />
     public override MaResult ContextInit(nint backends, uint backendCount, MaContextConfig* pConfig, MaContext* pContext)
@@ -35,14 +35,8 @@ internal sealed unsafe class AgentSilentMa(Ma inner) : MaWrapper(inner)
     /// <inheritdoc />
     public override MaResult EngineInit(MaEngineConfig* pConfig, MaEngine* pEngine)
     {
-        if (pConfig == null)
-        {
-            var config = Inner.EngineConfigInit();
-            config.NoDevice = 1;
-            return Inner.EngineInit(&config, pEngine);
-        }
-
-        var silentConfig = *pConfig;
+        var silentConfig = pConfig == null ? Inner.EngineConfigInit() : *pConfig;
+        silentConfig.PContext = null;
         silentConfig.PDevice = null;
         silentConfig.NoDevice = 1;
         return Inner.EngineInit(&silentConfig, pEngine);

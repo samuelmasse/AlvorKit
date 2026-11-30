@@ -95,7 +95,11 @@ public static class RootLoop
         glfw.WindowHint(GlfwWindowHint.Visible, false);
 
         if (IsAgentEnvironmentPresent())
+        {
             glfw.WindowHint(GlfwWindowHint.Decorated, false);
+            glfw.WindowHint(GlfwWindowHint.Focused, false);
+            glfw.WindowHint(GlfwWindowHint.FocusOnShow, false);
+        }
     }
 
     private static GlfwWindow CreateNativeWindow(GlfwBackend glfw)

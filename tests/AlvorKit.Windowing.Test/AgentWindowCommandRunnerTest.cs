@@ -374,6 +374,81 @@ public class AgentWindowCommandRunnerTest
         Assert.IsFalse(host.Agent.Input.HeldKeys.Any());
     }
 
+    /// <summary>Verifies live-window puppet reservations isolate cursor, window, clipboard, icon, and gamepad state.</summary>
+    [TestMethod]
+    public void AgentWindowPuppet_LiveHostReservation_IsolatesNativeWindowAndCursorState()
+    {
+        var previous = Environment.GetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable, null);
+            var size = new Vec2u(80, 60);
+            var glfw = new WindowingTestGlfw(size)
+            {
+                IsFocused = false,
+                IsRawMouseMotionSupported = true
+            };
+            glfw.GamepadStates[0] = default;
+            var capture = new DelegateFramebufferCapture(static s => new byte[(int)s.X * (int)s.Y * 4]);
+            using var host = new AgentGlfwWindowHost(glfw, glfw.Window, capture);
+            var loop = new WindowLoop(host);
+            var mouse = new Mouse(loop);
+            var input = new WindowInput(loop);
+            var observedFocus = false;
+            var observedGamepad = true;
+            var observedDelta = Vec2.Zero;
+            var step = 0;
+
+            loop.Update += delta =>
+            {
+                step++;
+                host.CursorMode = CursorMode.Disabled;
+                host.CursorShape = CursorShape.Crosshair;
+                host.IsVisible = true;
+                host.WindowState = WindowState.Maximized;
+                host.Clipboard = "puppet-clip";
+                host.Title = "puppet-title";
+                host.SetIcon((1, 1), [(1, 2, 3, 4)]);
+                observedFocus = host.IsFocused;
+                observedGamepad = host.TryGetGamepad(0, out _);
+
+                if (step == 1)
+                {
+                    host.MousePosition = new(40, 30);
+                    input.Track = true;
+                }
+                else
+                {
+                    observedDelta = mouse.Delta;
+                }
+            };
+
+            var puppet = new AgentWindowPuppet(host, loop, capture);
+            puppet.Run(["update 0.016", "updates 2 0.016 5 -3"]);
+
+            Assert.IsTrue(observedFocus);
+            Assert.IsFalse(observedGamepad);
+            Assert.AreEqual(new Vec2(5, -3), observedDelta);
+            Assert.AreEqual(0, glfw.InputModeCalls.Count);
+            Assert.AreEqual(0, glfw.SetCursorPosCalls);
+            Assert.AreEqual(0, glfw.CreatedCursorShapes.Count);
+            Assert.AreEqual(0, glfw.SetCursors.Count);
+            Assert.AreEqual(0, glfw.ShowWindowCalls);
+            Assert.AreEqual(0, glfw.HideWindowCalls);
+            Assert.AreEqual(0, glfw.MaximizeWindowCalls);
+            Assert.AreEqual(0, glfw.SetClipboardStringCalls);
+            Assert.AreEqual(0, glfw.SetWindowTitleCalls);
+            Assert.AreEqual(0, glfw.SetWindowIconCalls);
+            Assert.AreEqual(0, glfw.GetGamepadStateCalls);
+            Assert.IsFalse(host.IsInputReserved);
+            Assert.IsFalse(host.IsFocused);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable, previous);
+        }
+    }
+
     private AgentGlfwWindowHost CreateAgent()
     {
         var size = new Vec2u(800, 600);

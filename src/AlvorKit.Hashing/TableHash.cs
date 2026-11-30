@@ -39,6 +39,20 @@ public static class TableHash
         return Mask(Mix(first ^ secondMix), mask);
     }
 
+    /// <summary>Computes a 32-bit CRC32C table hash using hardware intrinsics with a SplitMix64 fallback.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static uint HashCrc32C(ulong key)
+    {
+        if (System.Runtime.Intrinsics.X86.Sse42.X64.IsSupported)
+            return (uint)System.Runtime.Intrinsics.X86.Sse42.X64.Crc32(0, key);
+
+        if (System.Runtime.Intrinsics.Arm.Crc32.Arm64.IsSupported)
+            return System.Runtime.Intrinsics.Arm.Crc32.Arm64.ComputeCrc32C(0, key);
+
+        var mixed = Mix(key);
+        return (uint)mixed ^ (uint)(mixed >> 32);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong Pack(int first, int second)
     {

@@ -120,6 +120,25 @@ public class RangeAllocator
         packWatch.Stop();
     }
 
+    /// <summary>Packs live allocations and shrinks the backing store when usage is far below capacity.</summary>
+    public void TrimExcess()
+    {
+        if (size <= DefaultInitialSize || used > size / 4)
+            return;
+
+        var targetSize = Math.Max(DefaultInitialSize, NextPowerOfTwo(Math.Max(used * 2, FirstUsableIndex + 1)));
+
+        if (targetSize >= size)
+            return;
+
+        Pack();
+        resizeWatch.Restart();
+        size = targetSize;
+        freeBlocks.Reset(used, size - used);
+        resizeCallback?.Invoke(size);
+        resizeWatch.Stop();
+    }
+
     /// <summary>Clears an allocation handle for a zero-byte allocation request.</summary>
     private void Clear(ref int allocation)
     {

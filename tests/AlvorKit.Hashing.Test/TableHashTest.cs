@@ -75,6 +75,36 @@ public class TableHashTest
         Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    /// <summary>Verifies that <see cref="TableHash.HashCrc32C"/> is deterministic, well-distributed, and allocation-free.</summary>
+    [TestMethod]
+    public void HashCrc32C_SequentialUlongKeys_DistributeAndDoNotAllocate()
+    {
+        Assert.AreEqual(TableHash.HashCrc32C(0), TableHash.HashCrc32C(0));
+        Assert.AreEqual(TableHash.HashCrc32C(ulong.MaxValue), TableHash.HashCrc32C(ulong.MaxValue));
+
+        const int bucketCount = 2_048;
+        Span<int> counts = stackalloc int[bucketCount];
+
+        for (ulong key = 1; key <= 20_480; key++)
+            counts[(int)(TableHash.HashCrc32C(key) & (bucketCount - 1))]++;
+
+        var maxCount = 0;
+
+        foreach (var count in counts)
+            maxCount = Math.Max(maxCount, count);
+
+        Assert.IsTrue(maxCount <= 25, $"Expected even distribution but saw max bucket occupancy {maxCount}.");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ulong sink = 0;
+
+        for (ulong key = 0; key < 10_000; key++)
+            sink += TableHash.HashCrc32C(key);
+
+        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.AreNotEqual(0UL, sink);
+    }
+
     private static void AssertIndex(int index, int mask)
     {
         Assert.IsTrue(index >= 0);

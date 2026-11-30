@@ -6,20 +6,64 @@ public class GlfwWindowHost : IWindowHost, IDisposable
 {
     /// <summary>Performs direct GLFW operations for this host.</summary>
     private readonly GlfwWindowRuntime runtime;
+    /// <summary>Routes GLFW callback delegates into host events when native attachment is enabled.</summary>
+    private readonly GlfwWindowCallbacks? callbacks;
 
-    /// <summary>Routes GLFW callback delegates into host events.</summary>
-    private readonly GlfwWindowCallbacks callbacks;
+    /// <summary>Gets the GLFW API supplied to this host.</summary>
+    protected Glfw Glfw => runtime.Glfw;
+    /// <summary>Gets the GLFW window supplied to this host.</summary>
+    protected GlfwWindow Window => runtime.Window;
+    /// <summary>Gets whether the current native poll should be allowed to publish user-controlled callbacks.</summary>
+    protected virtual bool AcceptsNativeEvents => true;
+    /// <inheritdoc />
+    public virtual bool IsExiting => runtime.IsExiting;
+    /// <inheritdoc />
+    public virtual bool IsFocused => runtime.IsFocused;
+    /// <inheritdoc />
+    public virtual bool IsFullscreen => runtime.IsFullscreen;
+    /// <inheritdoc />
+    public virtual Vec2u MonitorSize => runtime.MonitorSize;
+    /// <inheritdoc />
+    public virtual float MonitorScale => runtime.MonitorScale;
+
+    /// <inheritdoc />
+    public virtual bool IsVisible { get => runtime.IsVisible; set => runtime.IsVisible = value; }
+    /// <inheritdoc />
+    public virtual Vec2u ClientSize { get => runtime.ClientSize; set => runtime.ClientSize = value; }
+    /// <inheritdoc />
+    public virtual Vec2 MousePosition { get => runtime.MousePosition; set => runtime.MousePosition = value; }
+    /// <inheritdoc />
+    public virtual WindowState WindowState { get => runtime.WindowState; set => runtime.WindowState = value; }
+    /// <inheritdoc />
+    public virtual CursorMode CursorMode { get => runtime.CursorMode; set => runtime.CursorMode = value; }
+    /// <inheritdoc />
+    public virtual CursorShape CursorShape { get => runtime.CursorShape; set => runtime.CursorShape = value; }
+    /// <inheritdoc />
+    public virtual bool IsVSyncEnabled { get => runtime.IsVSyncEnabled; set => runtime.IsVSyncEnabled = value; }
+    /// <inheritdoc />
+    public virtual string Title { get => runtime.Title; set => runtime.Title = value; }
+    /// <inheritdoc />
+    public virtual string Clipboard { get => runtime.Clipboard; set => runtime.Clipboard = value; }
 
     /// <summary>Wraps an existing OpenGL GLFW window and registers AlvorKit window callbacks.</summary>
     public GlfwWindowHost(Glfw glfw, GlfwWindow window)
-        : this(glfw, window, new GlfwOpenGLPresenter(glfw, window))
+        : this(glfw, window, new GlfwOpenGLPresenter(glfw, window), true)
     {
     }
 
     /// <summary>Wraps an existing GLFW window with a graphics-API presenter and registers AlvorKit window callbacks.</summary>
     public GlfwWindowHost(Glfw glfw, GlfwWindow window, IGraphicsPresenter presenter)
+        : this(glfw, window, presenter, true)
+    {
+    }
+
+    /// <summary>Wraps an existing GLFW window with a graphics-API presenter and optional native callback attachment.</summary>
+    protected GlfwWindowHost(Glfw glfw, GlfwWindow window, IGraphicsPresenter presenter, bool attachNative)
     {
         runtime = new(glfw, window, presenter);
+
+        if (!attachNative)
+            return;
         GlfwWindowsDarkMode.TryEnable(glfw, window);
         callbacks = new(
             runtime.Glfw,
@@ -65,54 +109,6 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     /// <inheritdoc />
     public event Action<WindowTextInputEvent>? TextInput;
 
-    /// <summary>Gets the GLFW API supplied to this host.</summary>
-    protected Glfw Glfw => runtime.Glfw;
-
-    /// <summary>Gets the GLFW window supplied to this host.</summary>
-    protected GlfwWindow Window => runtime.Window;
-
-    /// <inheritdoc />
-    public virtual bool IsExiting => runtime.IsExiting;
-
-    /// <inheritdoc />
-    public virtual bool IsFocused => runtime.IsFocused;
-
-    /// <inheritdoc />
-    public virtual bool IsFullscreen => runtime.IsFullscreen;
-
-    /// <inheritdoc />
-    public virtual bool IsVisible { get => runtime.IsVisible; set => runtime.IsVisible = value; }
-
-    /// <inheritdoc />
-    public virtual Vec2u ClientSize { get => runtime.ClientSize; set => runtime.ClientSize = value; }
-
-    /// <inheritdoc />
-    public virtual Vec2u MonitorSize => runtime.MonitorSize;
-
-    /// <inheritdoc />
-    public virtual float MonitorScale => runtime.MonitorScale;
-
-    /// <inheritdoc />
-    public virtual Vec2 MousePosition { get => runtime.MousePosition; set => runtime.MousePosition = value; }
-
-    /// <inheritdoc />
-    public virtual WindowState WindowState { get => runtime.WindowState; set => runtime.WindowState = value; }
-
-    /// <inheritdoc />
-    public virtual CursorMode CursorMode { get => runtime.CursorMode; set => runtime.CursorMode = value; }
-
-    /// <inheritdoc />
-    public virtual CursorShape CursorShape { get => runtime.CursorShape; set => runtime.CursorShape = value; }
-
-    /// <inheritdoc />
-    public virtual bool IsVSyncEnabled { get => runtime.IsVSyncEnabled; set => runtime.IsVSyncEnabled = value; }
-
-    /// <inheritdoc />
-    public virtual string Title { get => runtime.Title; set => runtime.Title = value; }
-
-    /// <inheritdoc />
-    public virtual string Clipboard { get => runtime.Clipboard; set => runtime.Clipboard = value; }
-
     /// <inheritdoc />
     public virtual void Close() => runtime.Close();
 
@@ -129,11 +125,7 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public virtual void Run() => runtime.Run(BeforePollEvents, AfterPollEvents, OnUpdateFrame, OnRenderFrame);
 
     /// <summary>Releases GLFW cursor resources owned by this host.</summary>
-    public virtual void Dispose()
-    {
-        runtime.Dispose();
-        GC.SuppressFinalize(this);
-    }
+    public virtual void Dispose() => runtime.Dispose();
 
     /// <summary>Raises the close-request event.</summary>
     protected void OnClosing() => Closing?.Invoke();
@@ -171,9 +163,6 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     /// <summary>Raises a text-input event.</summary>
     protected void OnTextInput(WindowTextInputEvent e) => TextInput?.Invoke(e);
 
-    /// <summary>Gets whether the current native poll should be allowed to publish user-controlled callbacks.</summary>
-    protected virtual bool AcceptsNativeEvents => true;
-
     /// <summary>Runs immediately before GLFW polls native events.</summary>
     protected virtual void BeforePollEvents()
     {
@@ -189,8 +178,7 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     {
         if (AcceptsNativeEvents)
             OnClosing();
-        else
-            runtime.CancelClose();
+        else runtime.CancelClose();
     }
 
     /// <summary>Publishes native window movement independently of the input callback gate.</summary>

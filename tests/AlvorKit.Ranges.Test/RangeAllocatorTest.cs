@@ -473,4 +473,28 @@ public sealed class RangeAllocatorTest
 
         CollectionAssert.AreEqual(handles, allocator.Allocations.ToArray());
     }
+
+    /// <summary>TrimExcess packs live ranges and shrinks backing capacity back toward DefaultInitialSize.</summary>
+    [TestMethod]
+    public void TrimExcess_AfterPeakAndFree_PacksAndShrinksBackingStore()
+    {
+        var packCount = 0;
+        var resizedSizes = new List<long>();
+        var allocator = new RangeAllocator(() => packCount++, size => resizedSizes.Add(size));
+        var large = 0;
+        var survivor = 0;
+        allocator.Alloc(ref large, 8, RangeAllocator.DefaultInitialSize * 4);
+        allocator.Alloc(ref survivor, 8, 64);
+        var peakSize = allocator.Size;
+        Assert.IsTrue(peakSize > RangeAllocator.DefaultInitialSize);
+
+        allocator.Free(large);
+        allocator.TrimExcess();
+
+        Assert.AreEqual(1, packCount);
+        Assert.AreEqual(RangeAllocator.DefaultInitialSize, allocator.Size);
+        Assert.AreEqual(RangeAllocator.DefaultInitialSize, resizedSizes[^1]);
+        Assert.AreEqual(1, allocator.Allocations.Length);
+        Assert.AreEqual(8, allocator.Addr(survivor));
+    }
 }

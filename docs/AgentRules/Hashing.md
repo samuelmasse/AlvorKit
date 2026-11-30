@@ -23,9 +23,11 @@ The only approved non-cryptographic alternatives are:
 - `System.HashCode`, only for process-local CLR equality and collection hash
   codes where stable or deterministic output is not part of the contract.
 - `AlvorKit.Hashing.TableHash`, only for mapping an already-formed integer key
-  to a power-of-two table. Use `EpochIndex32` or `EpochIndex64` when their
-  epoch-cleared key-to-slot lifecycle applies; they own the table hashing and
-  are not another general-purpose hash.
+  to a power-of-two table, including `TableHash.HashCrc32C(ulong)` for
+  hardware-accelerated 32-bit table hashing with a SplitMix64 fallback. Use
+  `EpochIndex32` or `EpochIndex64` when their epoch-cleared key-to-slot
+  lifecycle applies; they own the table hashing and are not another
+  general-purpose hash.
 - `AlvorKit.Hashing.AdditiveChecksum64`, only for a deliberately weak additive
   observation or sink where order-insensitivity and collision weakness are
   accepted, normally inside measured benchmark work. Never use it for

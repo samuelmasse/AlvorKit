@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Tests the JSON protocol and filesystem mailbox used by AlvorSense sessions.</summary>
 [TestClass]
-public sealed class AlvorSenseProtocolTest
+public class AlvorSenseProtocolTest
 {
     /// <summary>Path helpers keep all session files underneath the shared session root.</summary>
     [TestMethod]
@@ -323,6 +323,85 @@ public sealed class AlvorSenseProtocolTest
         Assert.IsTrue(File.Exists(Path.Combine(AlvorSensePaths.HostRuntime(sessionDir), "tools", Path.GetFileName(dependency))));
         CollectionAssert.AreEqual(
             new[] { Path.Combine(AlvorSensePaths.HostRuntime(sessionDir), "AlvorSense.dll"), "host", "--session-dir", Path.GetFullPath(sessionDir) },
+            start.ArgumentList.ToArray());
+    }
+
+    /// <summary>Session manifests round-trip forwarded target arguments and explicit audio opt-in.</summary>
+    [TestMethod]
+    public void SessionManifest_SaveAndLoad_RoundTripsArgumentsAndAllowAudio()
+    {
+        using var workspace = TempWorkspace.Create();
+        var path = workspace.PathFor("session", "session.json");
+        var manifest = new AlvorSenseSessionManifest(
+            "game-1",
+            "game.csproj",
+            "C:/repo",
+            new Dictionary<string, string> { ["CUSTOM"] = "1" })
+        {
+            Arguments = ["--fast-boot", "--seed", "7"],
+            AllowAudio = true
+        };
+
+        AlvorSenseJson.Save(path, manifest);
+        var loaded = AlvorSenseJson.Load<AlvorSenseSessionManifest>(path);
+
+        CollectionAssert.AreEqual(manifest.Arguments, loaded.Arguments);
+        Assert.IsTrue(loaded.AllowAudio);
+        Assert.AreEqual("1", loaded.Environment["CUSTOM"]);
+    }
+
+    /// <summary>Target start info enforces isolation variables last, hides the console window, and forwards project arguments.</summary>
+    [TestMethod]
+    public void Target_CreateStartInfo_EnforcesIsolationAndForwardsProjectArguments()
+    {
+        var manifest = new AlvorSenseSessionManifest(
+            "game-1",
+            "game.csproj",
+            "C:/repo",
+            new Dictionary<string, string>
+            {
+                ["CUSTOM"] = "value",
+                [AlvorSenseEnvironment.WindowingAgentVariable] = "0",
+                [AlvorSenseEnvironment.AudioSilentVariable] = "0"
+            })
+        {
+            Arguments = ["--fast-boot", "--seed", "7"]
+        };
+
+        var start = AlvorSenseTarget.CreateStartInfo(manifest);
+
+        Assert.IsFalse(start.UseShellExecute);
+        Assert.IsTrue(start.CreateNoWindow);
+        Assert.AreEqual("value", start.Environment["CUSTOM"]);
+        Assert.AreEqual("1", start.Environment[AlvorSenseEnvironment.WindowingAgentVariable]);
+        Assert.AreEqual("1", start.Environment[AlvorSenseEnvironment.AudioSilentVariable]);
+        CollectionAssert.AreEqual(
+            new[] { "run", "--project", "game.csproj", "--", "--fast-boot", "--seed", "7" },
+            start.ArgumentList.ToArray());
+    }
+
+    /// <summary>Target start info honors explicit AllowAudio and forwards arguments directly to prebuilt assemblies.</summary>
+    [TestMethod]
+    public void Target_CreateStartInfo_AllowAudioAndAssemblyForwardsArguments()
+    {
+        var manifest = new AlvorSenseSessionManifest(
+            "game-1",
+            null,
+            "C:/repo",
+            [])
+        {
+            Assembly = "bin/game.dll",
+            Arguments = ["--flag", "42"],
+            AllowAudio = true
+        };
+
+        var start = AlvorSenseTarget.CreateStartInfo(manifest);
+
+        Assert.IsTrue(start.CreateNoWindow);
+        Assert.AreEqual("1", start.Environment[AlvorSenseEnvironment.WindowingAgentVariable]);
+        Assert.AreEqual("0", start.Environment[AlvorSenseEnvironment.AudioSilentVariable]);
+        CollectionAssert.AreEqual(
+            new[] { "bin/game.dll", "--flag", "42" },
             start.ArgumentList.ToArray());
     }
 

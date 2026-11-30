@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Owns the hosted game process and captures stdout for interactive request responses.</summary>
 [ExcludeFromCodeCoverage(Justification = "Wraps a long-running child process with redirected streams.")]
-internal sealed class AlvorSenseTarget : IDisposable
+internal class AlvorSenseTarget : IDisposable
 {
     /// <summary>Synchronizes access to captured stdout lines.</summary>
     private readonly Lock gate = new();
@@ -48,9 +48,19 @@ internal sealed class AlvorSenseTarget : IDisposable
     /// <returns>A started target process wrapper.</returns>
     internal static AlvorSenseTarget Start(string sessionDir, AlvorSenseSessionManifest manifest)
     {
+        var start = CreateStartInfo(manifest);
+        return new(sessionDir, Process.Start(start) ?? throw new InvalidOperationException("Failed to start target process."));
+    }
+
+    /// <summary>Creates the isolated target process start info from a persisted session manifest.</summary>
+    /// <param name="manifest">Session manifest describing the target process.</param>
+    /// <returns>Configured target process start info.</returns>
+    internal static ProcessStartInfo CreateStartInfo(AlvorSenseSessionManifest manifest)
+    {
         var start = new ProcessStartInfo("dotnet")
         {
             UseShellExecute = false,
+            CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -59,19 +69,29 @@ internal sealed class AlvorSenseTarget : IDisposable
             StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = manifest.WorkingDirectory
         };
-        start.Environment["ALVORKIT_WINDOWING_AGENT"] = "1";
-        start.Environment[AlvorSenseEnvironment.AudioSilentVariable] = AlvorSenseEnvironment.EnabledValue;
-        if (manifest.EditableLaunchManifestPath is not null)
-        {
-            start.Environment["DOTNET_MODIFIABLE_ASSEMBLIES"] = "debug";
-            start.Environment["ALVORKIT_SOURCE_UPDATE_MANIFEST"] =
-                manifest.EditableLaunchManifestPath;
-        }
+
         foreach (var pair in manifest.Environment)
             start.Environment[pair.Key] = pair.Value;
-        if (manifest.Assembly is not null)
+
+        if (manifest.EditableLaunchManifestPath != null)
+        {
+            start.Environment["DOTNET_MODIFIABLE_ASSEMBLIES"] = "debug";
+            start.Environment["ALVORKIT_SOURCE_UPDATE_MANIFEST"] = manifest.EditableLaunchManifestPath;
+        }
+
+        start.Environment[AlvorSenseEnvironment.WindowingAgentVariable] = AlvorSenseEnvironment.EnabledValue;
+        start.Environment[AlvorSenseEnvironment.AudioSilentVariable] = manifest.AllowAudio
+            ? AlvorSenseEnvironment.DisabledValue
+            : AlvorSenseEnvironment.EnabledValue;
+
+        var arguments = manifest.Arguments ?? [];
+
+        if (manifest.Assembly != null)
         {
             start.ArgumentList.Add(manifest.Assembly);
+
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
         }
         else
         {
@@ -81,8 +101,17 @@ internal sealed class AlvorSenseTarget : IDisposable
                 manifest.Project
                 ?? throw new InvalidOperationException(
                     "AlvorSense session manifest has no project or assembly."));
+
+            if (arguments.Length > 0)
+            {
+                start.ArgumentList.Add("--");
+
+                foreach (var argument in arguments)
+                    start.ArgumentList.Add(argument);
+            }
         }
-        return new(sessionDir, Process.Start(start) ?? throw new InvalidOperationException("Failed to start target process."));
+
+        return start;
     }
 
     /// <summary>Sends command lines to the target stdin.</summary>

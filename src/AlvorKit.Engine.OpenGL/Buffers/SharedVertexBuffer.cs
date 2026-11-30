@@ -39,32 +39,42 @@ public class SharedVertexBuffer
     /// <summary>Frees a logical allocation.</summary>
     public void Free(int allocation) => allocator.Free(allocation);
 
+    /// <summary>Packs live allocations and shrinks the backing buffer when usage is far below capacity.</summary>
+    public void TrimExcess() => allocator.TrimExcess();
+
     private unsafe void PackCallback()
     {
+        var liveAllocations = allocator.Allocations;
+
+        if (liveAllocations.IsEmpty)
+            return;
+
         gl.BindBuffer(GlBufferTarget.CopyReadBuffer, vbo);
-        var snapshot = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)size);
+        var snapshot = NativeMemory.Alloc((nuint)size);
+        var packedBytes = (nuint)allocator.Used;
+        var packed = NativeMemory.Alloc(packedBytes);
+
         try
         {
             gl.GetBufferSubData(GlBufferTarget.CopyReadBuffer, 0, (nint)size, (nint)snapshot);
-
-            var liveAllocations = allocator.Allocations;
             var allocationSlots = allocator.AllocationSlots;
             var lastAllocationSlots = allocator.LastAllocationSlots;
+
             foreach (var allocation in liveAllocations)
             {
                 var last = lastAllocationSlots[allocation];
                 var current = allocationSlots[allocation];
                 var source = (byte*)snapshot + allocator.AlignedAddr(last.Index, last.Alignment);
-                gl.BufferSubData(
-                    GlBufferTarget.CopyReadBuffer,
-                    (nint)allocator.AlignedAddr(current.Index, current.Alignment),
-                    (nint)current.Size,
-                    (nint)source);
+                var destination = (byte*)packed + allocator.AlignedAddr(current.Index, current.Alignment);
+                Buffer.MemoryCopy(source, destination, current.Size, current.Size);
             }
+
+            gl.BufferSubData(GlBufferTarget.CopyReadBuffer, 0, (nint)packedBytes, (nint)packed);
         }
         finally
         {
-            System.Runtime.InteropServices.NativeMemory.Free(snapshot);
+            NativeMemory.Free(packed);
+            NativeMemory.Free(snapshot);
             gl.UnbindBuffer(GlBufferTarget.CopyReadBuffer);
         }
     }
@@ -72,18 +82,30 @@ public class SharedVertexBuffer
     private unsafe void ResizeCallback(long newSize)
     {
         gl.BindBuffer(GlBufferTarget.CopyReadBuffer, vbo);
-        var snapshot = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)size);
+
+        if (allocator.Allocations.IsEmpty)
+        {
+            gl.BufferData(GlBufferTarget.CopyReadBuffer, (nint)newSize, 0, GlBufferUsage.DynamicDraw);
+            gl.UnbindBuffer(GlBufferTarget.CopyReadBuffer);
+            size = newSize;
+            return;
+        }
+
+        var copyBytes = Math.Min(size, newSize);
+        var snapshot = NativeMemory.Alloc((nuint)copyBytes);
+
         try
         {
-            gl.GetBufferSubData(GlBufferTarget.CopyReadBuffer, 0, (nint)size, (nint)snapshot);
+            gl.GetBufferSubData(GlBufferTarget.CopyReadBuffer, 0, (nint)copyBytes, (nint)snapshot);
             gl.BufferData(GlBufferTarget.CopyReadBuffer, (nint)newSize, 0, GlBufferUsage.DynamicDraw);
-            gl.BufferSubData(GlBufferTarget.CopyReadBuffer, 0, (nint)size, (nint)snapshot);
+            gl.BufferSubData(GlBufferTarget.CopyReadBuffer, 0, (nint)copyBytes, (nint)snapshot);
         }
         finally
         {
-            System.Runtime.InteropServices.NativeMemory.Free(snapshot);
+            NativeMemory.Free(snapshot);
             gl.UnbindBuffer(GlBufferTarget.CopyReadBuffer);
         }
+
         size = newSize;
     }
 }
