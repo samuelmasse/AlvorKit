@@ -5,8 +5,8 @@ internal class BlendTestHarness : IDisposable
 {
     private readonly FakeWindowHost host = new();
     private readonly BlendRecordingGl backend = new();
+    private readonly TestGraphicsSession session;
     private readonly RootScope root;
-    private readonly GlLayer appGl;
     private readonly AppBlendUi bl;
     private readonly RootUiScript script;
     private readonly RootGraphics2D graphics;
@@ -14,7 +14,7 @@ internal class BlendTestHarness : IDisposable
     internal FakeWindowHost Host => host;
     internal BlendRecordingGl Backend => backend;
     internal RootScope Root => root;
-    internal GlLayer AppGl => appGl;
+    internal IGraphics2DBackend Graphics2D => session.Graphics2D;
     internal AppBlendUi Blend => bl;
     internal UiRoot Ui => root.Get<RootUi>().Default.Root;
 
@@ -24,20 +24,23 @@ internal class BlendTestHarness : IDisposable
     {
         var window = new WindowLoop(host);
         var gl = new RootGl(backend);
+        var graphics2D = new OpenGLGraphics2DBackend(gl);
+        session = new(gl, graphics2D);
         var injector = new Injector();
         injector.Add(window);
         injector.Add<Ft>(new FtBackend());
+        injector.Add<IGraphicsSession>(session);
+        injector.Add<IGraphics2DBackend>(graphics2D);
         root = injector.Scope<RootScope>()
             .With(gl)
             .With(new RootCanvas(window))
             .With(new RootScreen(window))
             .With(new RootKeyboard(window))
             .With(new RootMouse(window))
-            .With(new RootSprites(new SpriteBatch(gl)));
+            .With(new RootSprites(new SpriteBatch(graphics2D)));
         root.Add(new RootFiles(root.Get<RootFs>(), []));
         new UiSetup().Apply(root);
         var app = root.Scope<AppScope>().With(palette).With(metrics);
-        appGl = app.Get<AppGraphics>();
         bl = app.Get<AppBlendUi>();
         script = root.Get<RootUiScript>();
         graphics = root.Get<RootGraphics2D>();
@@ -59,10 +62,11 @@ internal class BlendTestHarness : IDisposable
 
     public void Dispose()
     {
+        bl.Dispose();
         script.Unload();
         root.Get<RootUnload>().Run();
         graphics.Unload();
-        root.Get<RootGl>().Dispose();
+        session.Dispose();
     }
 
     [AttributeUsage(AttributeTargets.Class, Inherited = false)]
@@ -72,9 +76,31 @@ internal class BlendTestHarness : IDisposable
     private class AppScope : InjectorScope<AppAttribute>;
 
     [App]
-    internal class AppGraphics(RootGl gl) : GlLayer(gl);
+    internal class AppBlendUi(RootUi ui, RootInter fonts, IGraphics2DBackend graphics, BlendPalette palette, BlendMetrics metrics)
+        : BlendUi(ui, fonts, graphics, palette, metrics);
 
-    [App]
-    internal class AppBlendUi(RootUi ui, RootInter fonts, AppGraphics gl, BlendPalette palette, BlendMetrics metrics)
-        : BlendUi(ui, fonts, gl, palette, metrics);
+    private class TestGraphicsSession(RootGl gl, OpenGLGraphics2DBackend graphics2D) : IGraphicsSession
+    {
+        private bool disposed;
+
+        public IGraphics2DBackend Graphics2D => graphics2D;
+        public ProjectionDepthRange DepthRange => ProjectionDepthRange.NegativeOneToOne;
+
+        public void Clear(Vec4 color) { }
+        public void OnFrame() { }
+        public bool BeginFrame(Vec2u canvasSize) => canvasSize.X > 0 && canvasSize.Y > 0;
+        public void Present() { }
+        public void SetVSync(bool enabled) { }
+        public byte[] CaptureRgba(Vec2u size) => new byte[(int)(size.X * size.Y * 4)];
+
+        public void Dispose()
+        {
+            if (disposed)
+                return;
+
+            disposed = true;
+            graphics2D.Dispose();
+            gl.Dispose();
+        }
+    }
 }

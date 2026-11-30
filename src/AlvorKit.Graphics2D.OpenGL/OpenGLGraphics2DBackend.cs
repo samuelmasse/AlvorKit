@@ -51,6 +51,7 @@ public class OpenGLGraphics2DBackend : IGraphics2DBackend
             GlTextureTarget.Texture2D,
             glSource.Id,
             0);
+        gl.ReadBuffer(GlReadBufferMode.ColorAttachment0);
 
         gl.BindFramebuffer(GlFramebufferTarget.DrawFramebuffer, drawFramebuffer);
         gl.FramebufferTexture2D(
@@ -59,6 +60,7 @@ public class OpenGLGraphics2DBackend : IGraphics2DBackend
             GlTextureTarget.Texture2D,
             glDestination.Id,
             0);
+        gl.DrawBuffer(GlDrawBufferMode.ColorAttachment0);
 
         gl.ClearColor(0f, 0f, 0f, 0f);
         gl.Clear(GlClearBufferMask.ColorBufferBit);
@@ -77,7 +79,9 @@ public class OpenGLGraphics2DBackend : IGraphics2DBackend
             gl.BlitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, GlClearBufferMask.ColorBufferBit, GlBlitFramebufferFilter.Nearest);
         }
 
+        gl.ResetDrawBuffers();
         gl.UnbindFramebuffer(GlFramebufferTarget.DrawFramebuffer);
+        gl.ResetReadBuffer();
         gl.UnbindFramebuffer(GlFramebufferTarget.ReadFramebuffer);
     }
 
@@ -151,7 +155,8 @@ public class OpenGLGraphics2DBackend : IGraphics2DBackend
         vertexArray.IndexBuffer.Dispose();
     }
 
-    internal static (Vec2i Origin, Vec2u Size) ResolveGlViewport(Vec2 canvasSize, Box2 viewport) =>
+    /// <summary>Converts a top-left canvas viewport rectangle into OpenGL bottom-left viewport coordinates.</summary>
+    public static (Vec2i Origin, Vec2u Size) ResolveGlViewport(Vec2 canvasSize, Box2 viewport) =>
         (
             (
                 (int)MathF.Round(viewport.Min.X),

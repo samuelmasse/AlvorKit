@@ -57,9 +57,9 @@ public sealed class RootRuntimeModelTest
 
     /// <summary>A top-left canvas rectangle maps to OpenGL's bottom-left viewport coordinates.</summary>
     [TestMethod]
-    public void RootGraphics2D_ResolveViewport_FlipsCanvasY()
+    public void OpenGLGraphics2DBackend_ResolveGlViewport_FlipsCanvasY()
     {
-        var (origin, size) = RootGraphics2D.ResolveViewport(
+        var (origin, size) = OpenGLGraphics2DBackend.ResolveGlViewport(
             (800, 600),
             new((100, 50), (500, 250)));
 

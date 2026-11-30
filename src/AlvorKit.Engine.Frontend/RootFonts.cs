@@ -2,12 +2,12 @@ namespace AlvorKit;
 
 /// <summary>Loads and caches resource fonts and owns fonts opened from embedded data.</summary>
 [Root]
-public class RootFonts
+public class RootFonts(RootFontPacking packing, Ft ft, RootFiles files, IGraphics2DBackend graphics)
 {
-    private readonly FontCollection fonts;
-    private readonly RootFiles files;
+    private readonly FontCollection fonts = new(packing, ft, graphics);
     private readonly Dictionary<string, Font> loaded = [];
 
+    /// <summary>Gets or loads a font from a relative resource path.</summary>
     public Font this[string path]
     {
         get
@@ -21,14 +21,6 @@ public class RootFonts
         }
     }
 
-    public RootFonts(RootFontPacking packing, Ft ft, RootFiles files, RootGl gl) : this(packing, ft, files, (GlLayer)gl) { }
-
-    protected RootFonts(RootFontPacking packing, Ft ft, RootFiles files, GlLayer gl)
-    {
-        fonts = new(packing, ft, gl);
-        this.files = files;
-    }
-
     /// <summary>Opens resource paths through this owner's files, or uses supplied font bytes directly.</summary>
     public Font Open(FontOptions options)
     {
@@ -38,6 +30,7 @@ public class RootFonts
         return fonts.Open(options);
     }
 
+    /// <summary>Releases all cached fonts and atlas textures.</summary>
     public void Unload()
     {
         fonts.Unload();

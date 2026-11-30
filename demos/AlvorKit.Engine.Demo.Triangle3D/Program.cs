@@ -1,4 +1,4 @@
-RootLoop.RunGlfw<Triangle3DState>();
+RootLoop.Run<Triangle3DState>(new GlfwOpenGLHost());
 
 namespace AlvorKit
 {

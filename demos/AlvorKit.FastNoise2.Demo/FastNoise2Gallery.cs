@@ -18,11 +18,11 @@ internal class FastNoise2Gallery
         $"{string.Join(" + ", Current.Groups)} | {Current.Name} | {mode} | seed {seed}";
 
     /// <summary>Creates the preview collaborators and generates the first catalog node.</summary>
-    public FastNoise2Gallery(FastNoise2GalleryGraphs graphs, RootGl gl, Vec2u size, FastNoise2FeatureDatabase database)
+    public FastNoise2Gallery(FastNoise2GalleryGraphs graphs, IGraphics2DBackend graphics, Vec2u size, FastNoise2FeatureDatabase database)
     {
         this.graphs = graphs;
         this.database = database;
-        preview = new(gl, size);
+        preview = new(graphics, size);
         Generate();
     }
 

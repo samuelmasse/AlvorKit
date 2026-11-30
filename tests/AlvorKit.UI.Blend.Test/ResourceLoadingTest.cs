@@ -3,17 +3,16 @@ namespace AlvorKit;
 [TestClass]
 public class ResourceLoadingTest
 {
-    /// <summary>Resource fonts use filesystem bytes, cache by path, and release native fonts before their GL layer.</summary>
+    /// <summary>Resource fonts use filesystem bytes, cache by path, and release native fonts and atlases on unload.</summary>
     [TestMethod]
     public void Fonts_ReadVirtualFilesAndClearCacheOnUnload()
     {
         using var h = new BlendTestHarness();
-        using var gl = new BlendTestGlLayer(h.AppGl);
         var fs = new ResourceFs();
         fs.Add("virtual/Test.ttf", FontData());
         var files = new RootFiles(fs, ["virtual"]);
         var ft = new FontOwnershipFt();
-        var fonts = new ScopedFonts(h.Root.Get<RootFontPacking>(), ft, files, gl);
+        var fonts = new ScopedFonts(h.Root.Get<RootFontPacking>(), ft, files, h.Graphics2D);
         var first = fonts["Test.ttf"];
 
         Assert.AreSame(first, fonts["Test.ttf"]);
@@ -22,20 +21,19 @@ public class ResourceLoadingTest
         var explicitFont = fonts.Open(new() { File = "Test.ttf" });
         Assert.AreNotSame(first, explicitFont);
         Assert.AreEqual(2, fs.ByteReads);
-        var texture = first.Textures[0].Id;
+        var texture = first.Textures[0].GetGlHandle();
+        Assert.IsTrue(h.Backend.HasTexture(texture));
 
         fonts.Unload();
         Assert.AreEqual(2, ft.FaceCloses);
         Assert.AreEqual(1, ft.LibraryCloses);
         Assert.AreEqual(2, ft.FacesClosedBeforeLibrary);
-        Assert.IsTrue(h.Backend.HasTexture(texture));
+        Assert.IsFalse(h.Backend.HasTexture(texture));
 
         var reopened = fonts["Test.ttf"];
         Assert.AreNotSame(first, reopened);
         Assert.AreEqual(3, fs.ByteReads);
         fonts.Unload();
-        gl.Dispose();
-        Assert.IsFalse(h.Backend.HasTexture(texture));
         h.Draw();
     }
 
@@ -45,7 +43,7 @@ public class ResourceLoadingTest
     {
         using var h = new BlendTestHarness();
         var ft = new FontOwnershipFt();
-        var fonts = new RootFonts(h.Root.Get<RootFontPacking>(), ft, h.Root.Get<RootFiles>(), h.Root.Get<RootGl>());
+        var fonts = new RootFonts(h.Root.Get<RootFontPacking>(), ft, h.Root.Get<RootFiles>(), h.Graphics2D);
 
         fonts.Unload();
         fonts.Unload();
@@ -55,12 +53,11 @@ public class ResourceLoadingTest
         Assert.AreEqual(0, ft.FaceCloses);
     }
 
-    /// <summary>Each texture owner resolves its own files, closes streams, and keeps its GPU cache until its scope ends.</summary>
+    /// <summary>Each texture owner resolves its own files, closes streams, and releases its GPU textures on unload.</summary>
     [TestMethod]
-    public void Textures_UseScopedFilesCachesAndGlOwnership()
+    public void Textures_UseScopedFilesCachesAndUnload()
     {
         using var h = new BlendTestHarness();
-        using var gl = new BlendTestGlLayer(h.AppGl);
         var fs = new ResourceFs();
         var png = Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAgMAAAAP2OW3AAAADFBMVEUAAAAAAAD/AAAAAP/8L3PX" +
@@ -68,8 +65,8 @@ public class ResourceLoadingTest
         fs.Add("host/Image.png", png);
         fs.Add("module/Image.png", png);
         var files = new RootFiles(fs, ["host"]);
-        var rootTextures = new RootTextures(new RootPngs(), files, h.Root.Get<RootGl>());
-        var textures = new ScopedTextures(new RootPngs(), new ScopedFiles(files, ["module"]), gl);
+        var rootTextures = new RootTextures(new RootPngs(), files, h.Graphics2D);
+        var textures = new ScopedTextures(new RootPngs(), new ScopedFiles(files, ["module"]), h.Graphics2D);
         var rootTexture = rootTextures["Image.png"];
         var texture = textures["Image.png"];
 
@@ -79,12 +76,12 @@ public class ResourceLoadingTest
         Assert.AreEqual(2, fs.StreamOpens);
         Assert.AreEqual("module/Image.png", fs.LastPath);
         Assert.IsFalse(fs.LastStream.CanRead);
-        Assert.IsTrue(h.Backend.HasTexture(texture.Id));
+        Assert.IsTrue(h.Backend.HasTexture(texture.GetGlHandle()));
 
-        gl.Dispose();
+        textures.Unload();
 
-        Assert.IsFalse(h.Backend.HasTexture(texture.Id));
-        Assert.IsTrue(h.Backend.HasTexture(rootTexture.Id));
+        Assert.IsFalse(h.Backend.HasTexture(texture.GetGlHandle()));
+        Assert.IsTrue(h.Backend.HasTexture(rootTexture.GetGlHandle()));
         h.Draw();
     }
 
@@ -96,9 +93,9 @@ public class ResourceLoadingTest
         return memory.ToArray();
     }
 
-    private class ScopedFonts(RootFontPacking packing, Ft ft, RootFiles files, GlLayer gl) : RootFonts(packing, ft, files, gl);
+    private class ScopedFonts(RootFontPacking packing, Ft ft, RootFiles files, IGraphics2DBackend graphics) : RootFonts(packing, ft, files, graphics);
 
-    private class ScopedTextures(RootPngs pngs, RootFiles files, GlLayer gl) : RootTextures(pngs, files, gl);
+    private class ScopedTextures(RootPngs pngs, RootFiles files, IGraphics2DBackend graphics) : RootTextures(pngs, files, graphics);
 
     private class ScopedFiles(RootFiles parent, ReadOnlySpan<string> roots) : RootFiles(parent, roots);
 

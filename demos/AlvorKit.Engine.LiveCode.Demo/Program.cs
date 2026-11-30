@@ -1,1 +1,1 @@
-RootLoop.RunGlfw<ObservatoryState>();
+RootLoop.Run<ObservatoryState>(new GlfwOpenGLHost());

@@ -44,12 +44,12 @@ public class UiSetupTest
             .TextV("Root-owned");
         var texture = UiSyntax.Nodes(button)[0].TextureFV.Resolve()!;
 
-        h.AppGl.Dispose();
+        h.Blend.Dispose();
 
-        Assert.IsTrue(h.Backend.HasTexture(texture.Id));
+        Assert.IsTrue(h.Backend.HasTexture(texture.GetGlHandle()));
         h.Draw();
         h.Dispose();
-        Assert.IsFalse(h.Backend.HasTexture(texture.Id));
+        Assert.IsFalse(h.Backend.HasTexture(texture.GetGlHandle()));
     }
 
     /// <summary>Extra UI passes interleave with game scripts and leave the registry when their surface disappears.</summary>

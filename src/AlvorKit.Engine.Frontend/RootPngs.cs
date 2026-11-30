@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Decodes PNG streams into bottom-left-origin RGBA image data for OpenGL uploads.</summary>
+/// <summary>Decodes PNG streams into top-left-origin RGBA8 image data.</summary>
 [Root]
 public class RootPngs
 {
@@ -9,11 +9,7 @@ public class RootPngs
     {
         var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
         var source = MemoryMarshal.Cast<byte, Vec4u8>(image.Data.AsSpan());
-        var pixels = new Vec4u8[image.Width * image.Height];
-
-        for (var y = 0; y < image.Height; y++)
-            source.Slice(y * image.Width, image.Width).CopyTo(pixels.AsSpan((image.Height - 1 - y) * image.Width));
-
+        var pixels = source.ToArray();
         return new(new(image.Width, image.Height), pixels);
     }
 }

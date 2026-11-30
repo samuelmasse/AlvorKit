@@ -3,7 +3,7 @@ namespace AlvorKit;
 /// <summary>Rasterizes dense allocator memory strips into one-row textures and resolves hovered bytes.</summary>
 [App]
 public class AppMemoryStripTexture(
-    RootGl gl,
+    IGraphics2DBackend graphics,
     RootUi ui,
     AppStyle s,
     AppSession session,
@@ -115,12 +115,12 @@ public class AppMemoryStripTexture(
             return;
 
         cache.Texture?.Dispose();
-        cache.Texture = new Texture2D(gl, ((uint)width, 1u))
+        cache.Texture = new Texture2D(graphics, ((uint)width, 1u))
         {
-            MinFilter = GlTextureMinFilter.LinearMipmapLinear,
-            MagFilter = GlTextureMagFilter.Nearest,
-            WrapS = GlTextureWrapMode.ClampToEdge,
-            WrapT = GlTextureWrapMode.ClampToEdge,
+            MinFilter = TextureFilter.LinearMipmapLinear,
+            MagFilter = TextureFilter.Nearest,
+            WrapS = TextureWrap.ClampToEdge,
+            WrapT = TextureWrap.ClampToEdge,
         };
         cache.Pixels = new Vec4u8[width];
         cache.Width = width;

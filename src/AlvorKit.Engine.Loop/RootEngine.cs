@@ -1,17 +1,17 @@
 namespace AlvorKit;
 
-/// <summary>Coordinates root state, scripts, metrics, rendering, and cleanup for a running game.</summary>
+/// <summary>Coordinates root state, scripts, metrics, graphics frame lifecycle, and cleanup for a running game.</summary>
 [Root]
 [ExcludeFromCodeCoverage]
 public class RootEngine(
     RootState state,
-    RootGl gl,
+    RootCanvas canvas,
+    IGraphicsSession graphics,
     RootGraphics2D graphics2D,
     RootMetrics metrics,
     RootText text,
     RootScripts scripts,
     RootShutdown shutdown,
-    RootBinEmptyer binEmptyer,
     RootUnload unload)
 {
     /// <summary>Starts metrics and prepares shutdown state before the host loop begins.</summary>
@@ -21,7 +21,7 @@ public class RootEngine(
         shutdown.Register();
     }
 
-    /// <summary>Unloads state, scripts, and registered scopes before releasing root graphics after the host loop ends.</summary>
+    /// <summary>Unloads state, scripts, registered scopes, and graphics session after the host loop ends.</summary>
     public void Unload()
     {
         shutdown.Unregister();
@@ -32,7 +32,7 @@ public class RootEngine(
 
         unload.Run();
         graphics2D.Unload();
-        gl.Dispose();
+        graphics.Dispose();
         metrics.Stop();
     }
 
@@ -46,7 +46,7 @@ public class RootEngine(
         state.Current.Update(delta);
     }
 
-    /// <summary>Runs frame work, clears transient text, and drains deferred GL deletion bins.</summary>
+    /// <summary>Runs frame work, clears transient text, and triggers per-frame graphics maintenance.</summary>
     public void Frame(double delta)
     {
         if (shutdown.Started)
@@ -55,16 +55,19 @@ public class RootEngine(
         scripts.Dispatch(delta, static (script, dt) => script.Frame(dt));
         state.Current.Frame(delta);
         text.Clear();
-        binEmptyer.Empty();
+        graphics.OnFrame();
 
         metrics.FrameMetric.End();
         metrics.FrameMetric.Start();
     }
 
-    /// <summary>Runs direct render work and two-dimensional draw flushing.</summary>
+    /// <summary>Begins the active graphics frame, runs direct render work, and flushes two-dimensional draws.</summary>
     public void Render()
     {
         if (shutdown.Started)
+            return;
+
+        if (!graphics.BeginFrame(canvas.Size))
             return;
 
         scripts.Dispatch(static script => script.Render());

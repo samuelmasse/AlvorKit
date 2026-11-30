@@ -1,4 +1,4 @@
-RootLoop.RunGlfw<TextureCubeState>();
+RootLoop.Run<TextureCubeState>(new GlfwOpenGLHost());
 
 namespace AlvorKit
 {
@@ -10,6 +10,7 @@ namespace AlvorKit
         RootInput input,
         RootMouse mouse,
         RootGl gl,
+        IGraphics2DBackend graphics,
         RootScreen screen,
         RootBackbuffer backbuffer,
         RootCanvas canvas,
@@ -37,11 +38,11 @@ namespace AlvorKit
         {
             using var stream = files.OpenRead("Noise.png");
             var image = pngs.Read(stream);
-            texture = new Texture2D(gl, (Vec2u)image.Size)
+            texture = new Texture2D(graphics, (Vec2u)image.Size)
             {
                 PixelsMipmap = image.Pixels.Span,
-                MagFilter = GlTextureMagFilter.Nearest,
-                MinFilter = GlTextureMinFilter.NearestMipmapLinear,
+                MagFilter = TextureFilter.Nearest,
+                MinFilter = TextureFilter.NearestMipmapLinear,
             };
 
             PositionColorTextureVertex[] vertices =
@@ -168,11 +169,11 @@ namespace AlvorKit
         /// <summary>Builds one textured cube face with a simple per-face color multiplier.</summary>
         private static PositionColorTextureVertex[] VertexQuad(Quad3 quad, float shadow) =>
         [
-            new(quad.TopLeft, new Vec3(1, 0, 0) * shadow, (0, 1)),
-        new(quad.TopRight, new Vec3(0, 1, 0) * shadow, (1, 1)),
-        new(quad.BottomLeft, new Vec3(0, 0, 1) * shadow, (0, 0)),
-        new(quad.BottomRight, new Vec3(1, 0, 1) * shadow, (1, 0)),
-    ];
+            new(quad.TopLeft, new Vec3(1, 0, 0) * shadow, (0, 0)),
+            new(quad.TopRight, new Vec3(0, 1, 0) * shadow, (1, 0)),
+            new(quad.BottomLeft, new Vec3(0, 0, 1) * shadow, (0, 1)),
+            new(quad.BottomRight, new Vec3(1, 0, 1) * shadow, (1, 1)),
+        ];
     }
 
     /// <summary>Names the controls used by the texture cube demo.</summary>

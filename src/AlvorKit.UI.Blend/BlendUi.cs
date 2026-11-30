@@ -3,7 +3,7 @@ namespace AlvorKit;
 /// <summary>
 /// Composes reusable Blend styles and builders over a UI runtime and an explicitly chosen graphics owner.
 /// </summary>
-public class BlendUi
+public class BlendUi : IDisposable
 {
     private readonly BlendStyle s;
     private readonly BlendScrollView scrollView;
@@ -39,4 +39,7 @@ public class BlendUi
         dropdown = new(ui.Keyboard, s);
         tooltip = new(ui.Mouse, s);
     }
+
+    /// <summary>Releases cached control textures created by this toolkit.</summary>
+    public void Dispose() => s.Dispose();
 }

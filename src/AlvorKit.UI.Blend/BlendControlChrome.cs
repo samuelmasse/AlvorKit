@@ -1,10 +1,19 @@
 namespace AlvorKit;
 
 /// <summary>Generates reusable rounded control edge textures for the Blend style.</summary>
-public class BlendControlChrome(IGraphics2DBackend graphics, UiScale scale)
+public class BlendControlChrome(IGraphics2DBackend graphics, UiScale scale) : IDisposable
 {
     private const int CoverageSamples = 64;
     private readonly Dictionary<BlendControlCapKey, Texture2D> caps = [];
+
+    /// <summary>Releases all cached rounded-cap textures.</summary>
+    public void Dispose()
+    {
+        foreach (var texture in caps.Values)
+            texture.Dispose();
+
+        caps.Clear();
+    }
 
     /// <summary>Converts a physical pixel count to logical UI units for the active UI scale.</summary>
     public float UiPixels(int pixels) => pixels / scale.Scale;

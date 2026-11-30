@@ -1,1 +1,1 @@
-RootLoop.RunGlfw<SourceUpdateDemoState>();
+RootLoop.Run<SourceUpdateDemoState>(new GlfwOpenGLHost());

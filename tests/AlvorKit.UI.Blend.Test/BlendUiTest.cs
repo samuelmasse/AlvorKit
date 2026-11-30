@@ -25,9 +25,9 @@ public class BlendUiTest
         Assert.AreEqual(palette.AppBackground, field.ColorFV.Resolve());
     }
 
-    /// <summary>Rounded control caps share one toolkit cache and die with its graphics node while root fonts survive.</summary>
+    /// <summary>Rounded control caps share one toolkit cache and die with the toolkit while root fonts survive.</summary>
     [TestMethod]
-    public void ControlTextures_BelongToChosenGraphicsNode()
+    public void ControlTextures_BelongToToolkitAndDisposeCleanly()
     {
         using var h = new BlendTestHarness();
         UiSyntax.Node(h.Ui, out var first)
@@ -40,15 +40,15 @@ public class BlendUiTest
         var firstCap = UiSyntax.Nodes(first)[0].TextureFV.Resolve()!;
         var secondCap = UiSyntax.Nodes(second)[0].TextureFV.Resolve()!;
         Assert.AreSame(firstCap, secondCap);
-        Assert.IsTrue(h.Backend.HasTexture(firstCap.Id));
+        Assert.IsTrue(h.Backend.HasTexture(firstCap.GetGlHandle()));
         h.Blend.S.TextFont.Size(14).GlyphSlot(new Rune('A'));
         var fontTexture = h.Blend.S.TextFont.Textures[0];
-        Assert.IsTrue(h.Backend.HasTexture(fontTexture.Id));
+        Assert.IsTrue(h.Backend.HasTexture(fontTexture.GetGlHandle()));
 
-        h.AppGl.Dispose();
+        h.Blend.Dispose();
 
-        Assert.IsFalse(h.Backend.HasTexture(firstCap.Id));
-        Assert.IsTrue(h.Backend.HasTexture(fontTexture.Id));
+        Assert.IsFalse(h.Backend.HasTexture(firstCap.GetGlHandle()));
+        Assert.IsTrue(h.Backend.HasTexture(fontTexture.GetGlHandle()));
     }
 
     /// <summary>One injected scroll builder creates independent offsets and preserves the explicit wheel-step overload.</summary>

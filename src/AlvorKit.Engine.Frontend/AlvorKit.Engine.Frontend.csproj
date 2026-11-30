@@ -4,6 +4,14 @@
         <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     </PropertyGroup>
 
+    <ItemGroup Condition="!Exists('$(BindingsRoot)\AlvorKit.GLFW\AlvorKit.GLFW.csproj')">
+        <PackageReference Include="AlvorKit.GLFW" Version="$(GlfwBindVer)" />
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('$(BindingsRoot)\AlvorKit.GLFW\AlvorKit.GLFW.csproj')">
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.GLFW\AlvorKit.GLFW.csproj" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="Tomlyn" Version="0.19.0" />
         <PackageReference Include="StbImageSharp" Version="2.30.16" />

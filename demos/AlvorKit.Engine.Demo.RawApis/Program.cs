@@ -1,4 +1,4 @@
-RootLoop.RunGlfw<RawApisState>();
+RootLoop.Run<RawApisState>(new GlfwOpenGLHost());
 
 namespace AlvorKit
 {

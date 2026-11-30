@@ -23,19 +23,19 @@ internal class FastNoise2Preview
     /// <summary>Gets the current generated preview for sprite rendering.</summary>
     public Texture2D Texture => texture;
 
-    /// <summary>Allocates reusable buffers and a texture owned by the injected root GL layer.</summary>
-    public FastNoise2Preview(RootGl gl, Vec2u size)
+    /// <summary>Allocates reusable buffers and a texture created through the injected graphics backend.</summary>
+    public FastNoise2Preview(IGraphics2DBackend graphics, Vec2u size)
     {
         width = (int)size.X;
         height = (int)size.Y;
         values = new float[width * height];
         pixels = new Vec4u8[values.Length];
-        texture = new(gl, size)
+        texture = new(graphics, size)
         {
-            MinFilter = GlTextureMinFilter.Linear,
-            MagFilter = GlTextureMagFilter.Linear,
-            WrapS = GlTextureWrapMode.ClampToEdge,
-            WrapT = GlTextureWrapMode.ClampToEdge,
+            MinFilter = TextureFilter.Linear,
+            MagFilter = TextureFilter.Linear,
+            WrapS = TextureWrap.ClampToEdge,
+            WrapT = TextureWrap.ClampToEdge,
         };
     }
 

@@ -1,14 +1,12 @@
 namespace AlvorKit;
 
-/// <summary>Loads and caches textures owned by the supplied GL layer.</summary>
+/// <summary>Loads and caches textures created through the active two-dimensional graphics backend.</summary>
 [Root]
-public class RootTextures
+public class RootTextures(RootPngs pngs, RootFiles files, IGraphics2DBackend graphics)
 {
-    private readonly RootPngs pngs;
-    private readonly RootFiles files;
-    private readonly GlLayer gl;
     private readonly Dictionary<string, Texture2D> textures = [];
 
+    /// <summary>Gets or loads a nearest-filtered RGBA8 texture from a relative resource path.</summary>
     public Texture2D this[string path]
     {
         get
@@ -18,25 +16,25 @@ public class RootTextures
 
             using var stream = files.OpenRead(path);
             var image = pngs.Read(stream);
-            texture = new Texture2D(gl, (Vec2u)image.Size)
+            texture = new Texture2D(graphics, (Vec2u)image.Size)
             {
                 Pixels = image.Pixels.Span,
-                MagFilter = GlTextureMagFilter.Nearest,
-                MinFilter = GlTextureMinFilter.Nearest,
-                WrapS = GlTextureWrapMode.ClampToEdge,
-                WrapT = GlTextureWrapMode.ClampToEdge,
+                MagFilter = TextureFilter.Nearest,
+                MinFilter = TextureFilter.Nearest,
+                WrapS = TextureWrap.ClampToEdge,
+                WrapT = TextureWrap.ClampToEdge
             };
             textures.Add(path, texture);
             return texture;
         }
     }
 
-    public RootTextures(RootPngs pngs, RootFiles files, RootGl gl) : this(pngs, files, (GlLayer)gl) { }
-
-    protected RootTextures(RootPngs pngs, RootFiles files, GlLayer gl)
+    /// <summary>Disposes all cached textures and clears the texture cache.</summary>
+    public void Unload()
     {
-        this.pngs = pngs;
-        this.files = files;
-        this.gl = gl;
+        foreach (var texture in textures.Values)
+            texture.Dispose();
+
+        textures.Clear();
     }
 }

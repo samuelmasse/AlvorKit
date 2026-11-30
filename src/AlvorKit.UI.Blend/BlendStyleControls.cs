@@ -24,6 +24,9 @@ internal class BlendStyleControls
         surface = new(s, new(graphics, scale));
     }
 
+    /// <summary>Releases cached control-surface textures.</summary>
+    internal void Dispose() => surface.Dispose();
+
     /// <summary>Builds a compact rounded button using the standard Blend button font size.</summary>
     internal void Button(EntMut ent) =>
         Button(ent, s.Metrics.ButtonHeight, s.Metrics.ButtonFontSize, s.Metrics.ButtonTextPadding, false);

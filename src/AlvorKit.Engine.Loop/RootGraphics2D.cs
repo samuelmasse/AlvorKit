@@ -4,7 +4,6 @@ namespace AlvorKit;
 [Root]
 [ExcludeFromCodeCoverage]
 public class RootGraphics2D(
-    RootGl gl,
     RootCanvas canvas,
     RootState state,
     RootScripts scripts,
@@ -12,8 +11,14 @@ public class RootGraphics2D(
     RootFontPacking fontPacking,
     RootSprites sprites)
 {
-    public void Unload() => fonts.Unload();
+    /// <summary>Releases root-owned fonts and sprite batch resources.</summary>
+    public void Unload()
+    {
+        fonts.Unload();
+        sprites.Dispose();
+    }
 
+    /// <summary>Packs pending font atlases and flushes two-dimensional state and script passes.</summary>
     public void Render()
     {
         fontPacking.Pack();
@@ -25,7 +30,6 @@ public class RootGraphics2D(
         scripts.Dispatch(this, static (script, graphics) => graphics.DrawScript(script));
     }
 
-    /// <summary>Flushes one script's sprite batch to its viewport before the next script draws.</summary>
     private void DrawScript(Script script)
     {
         var viewport = script.DrawViewport;
@@ -36,40 +40,8 @@ public class RootGraphics2D(
 
     private void End(Box2? viewport)
     {
-        if (viewport.HasValue)
-        {
-            var (origin, size) = ResolveViewport(
-                canvas.Size,
-                viewport.GetValueOrDefault());
-            gl.Viewport(origin, size);
-        }
-        else gl.Viewport(canvas.Size);
-
-        gl.Enable(GlEnableCap.Blend);
-        gl.Enable(GlEnableCap.CullFace);
-
-        gl.BlendFunc(GlBlendingFactor.SrcAlpha, GlBlendingFactor.OneMinusSrcAlpha);
-        gl.CullFace(GlTriangleFace.Back);
-
-        sprites.End();
-
-        gl.ResetBlendFunc();
-        gl.ResetCullFace();
-
-        gl.Disable(GlEnableCap.Blend);
-        gl.Disable(GlEnableCap.CullFace);
-
-        gl.ResetViewport();
+        var physical = canvas.Size;
+        var resolved = viewport ?? new Box2(Vec2.Zero, physical);
+        sprites.End(resolved, physical);
     }
-
-    internal static (Vec2i Origin, Vec2u Size) ResolveViewport(
-        Vec2 canvasSize,
-        Box2 viewport) =>
-        (
-            (
-                (int)MathF.Round(viewport.Min.X),
-                (int)MathF.Round(canvasSize.Y - viewport.Max.Y)),
-            (
-                (uint)Math.Max(0, (int)MathF.Round(viewport.Size.X)),
-                (uint)Math.Max(0, (int)MathF.Round(viewport.Size.Y))));
 }

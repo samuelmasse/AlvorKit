@@ -6,6 +6,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
+        <ProjectReference Include="..\..\src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Applies Blender-inspired recipes to AlvorKit UI nodes, using the embedded Inter faces from <see cref="BlendFonts"/>.</summary>
-public class BlendStyle
+public class BlendStyle : IDisposable
 {
     /// <summary>Regular font exposed to style collaborators and callers that measure text.</summary>
     private readonly Font font;
@@ -41,6 +41,9 @@ public class BlendStyle
         controls = new(this, font, graphics, ui.Scale, ui.Keyboard);
         surfaces = new(this);
     }
+
+    /// <summary>Releases cached control textures created by this style.</summary>
+    public void Dispose() => controls.Dispose();
 
     /// <summary>Applies the full-window vertical root layout with editor-shell click-away semantics.</summary>
     public void Root(EntMut ent) => layout.Root(ent);

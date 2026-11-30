@@ -3,7 +3,7 @@ namespace AlvorKit;
 /// <summary>Rasterizes scenario command timelines into one-row textures and maps pointer positions to commands.</summary>
 [App]
 public class AppTimelineTexture(
-    RootGl gl,
+    IGraphics2DBackend graphics,
     RootText text,
     RootUi ui,
     AppStyle s,
@@ -100,12 +100,12 @@ public class AppTimelineTexture(
             return;
 
         texture?.Dispose();
-        texture = new Texture2D(gl, ((uint)desiredWidth, 1u))
+        texture = new Texture2D(graphics, ((uint)desiredWidth, 1u))
         {
-            MinFilter = GlTextureMinFilter.LinearMipmapLinear,
-            MagFilter = GlTextureMagFilter.Nearest,
-            WrapS = GlTextureWrapMode.ClampToEdge,
-            WrapT = GlTextureWrapMode.ClampToEdge,
+            MinFilter = TextureFilter.LinearMipmapLinear,
+            MagFilter = TextureFilter.Nearest,
+            WrapS = TextureWrap.ClampToEdge,
+            WrapT = TextureWrap.ClampToEdge,
         };
         pixels = new Vec4u8[desiredWidth];
         width = desiredWidth;

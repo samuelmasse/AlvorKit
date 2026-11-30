@@ -3,7 +3,7 @@ namespace AlvorKit;
 [TestClass]
 public class RootPngsTest
 {
-    /// <summary>Indexed PNG transparency preserves palette alpha and straight RGB while reversing rows for OpenGL.</summary>
+    /// <summary>Indexed PNG transparency preserves palette alpha and straight RGB in top-down row order.</summary>
     [TestMethod]
     public void Read_PreservesPaletteTransparencyAndRowOrder()
     {
@@ -16,7 +16,7 @@ public class RootPngsTest
 
         Assert.AreEqual(new Vec2i(2, 2), image.Size);
         CollectionAssert.AreEqual(
-            new Vec4u8[] { (255, 0, 0, 128), (0, 0, 255, 255), (0, 0, 0, 0), (0, 0, 0, 255) },
+            new Vec4u8[] { (0, 0, 0, 0), (0, 0, 0, 255), (255, 0, 0, 128), (0, 0, 255, 255) },
             image.Pixels.ToArray());
     }
 

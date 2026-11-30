@@ -16,6 +16,9 @@ internal class BlendStyleControlSurface
         this.chrome = chrome;
     }
 
+    /// <summary>Releases cached rounded-cap textures owned by this surface renderer.</summary>
+    internal void Dispose() => chrome.Dispose();
+
     /// <summary>Adds the rounded surface and reactive label to an existing control frame.</summary>
     internal void Apply(EntMut ent, Vec2 size, int fontSize, bool active)
     {

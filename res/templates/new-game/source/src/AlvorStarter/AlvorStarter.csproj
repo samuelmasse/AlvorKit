@@ -7,6 +7,7 @@
     <ItemGroup>
         <ProjectReference Include="..\AlvorStarter.Menus\AlvorStarter.Menus.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
     </ItemGroup>
 
 </Project>

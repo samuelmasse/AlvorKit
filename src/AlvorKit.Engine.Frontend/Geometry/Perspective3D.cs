@@ -24,12 +24,16 @@ public class Perspective3D
     /// <summary>Gets the latest projection matrix.</summary>
     public ref Mat4 Projection => ref projection;
 
-    /// <summary>Computes view and projection matrices for the canvas and camera.</summary>
-    public void ComputeMatrix(Vec2 canvas, Camera3D camera)
+    /// <summary>Computes view and projection matrices using the OpenGL negative-one-to-one depth range.</summary>
+    public void ComputeMatrix(Vec2 canvas, Camera3D camera) =>
+        ComputeMatrix(canvas, camera, ProjectionDepthRange.NegativeOneToOne);
+
+    /// <summary>Computes view and projection matrices for the canvas, camera, and clip-space depth range.</summary>
+    public void ComputeMatrix(Vec2 canvas, Camera3D camera, ProjectionDepthRange depthRange)
     {
         var fovy = fov * float.Pi / 180f;
         var aspect = canvas.X / canvas.Y;
         view = Mat4.LookAt(camera.Offset, camera.Offset + camera.LookAt, camera.Up);
-        projection = Mat4.CreatePerspectiveFieldOfView(fovy, aspect, near, far);
+        projection = Mat4.CreatePerspectiveFieldOfView(fovy, aspect, near, far, ProjectionHandedness.Right, depthRange);
     }
 }

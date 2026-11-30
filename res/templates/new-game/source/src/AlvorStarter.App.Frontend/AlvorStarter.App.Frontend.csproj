@@ -3,6 +3,7 @@
     <ItemGroup>
         <ProjectReference Include="..\AlvorStarter.App\AlvorStarter.App.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Frontend\AlvorKit.Engine.Frontend.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
     </ItemGroup>
 
 </Project>

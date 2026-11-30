@@ -10,7 +10,7 @@ public class FontOwnershipTest
     {
         using var h = new BlendTestHarness();
         var ft = new FontOwnershipFt();
-        var fonts = new FontCollection(h.Root.Get<RootFontPacking>(), ft, h.AppGl);
+        var fonts = new FontCollection(h.Root.Get<RootFontPacking>(), ft, h.Graphics2D);
 
         fonts.Unload();
         fonts.Unload();
@@ -20,21 +20,21 @@ public class FontOwnershipTest
         Assert.AreEqual(0, ft.FaceCloses);
     }
 
-    /// <summary>Unloading releases each face before its shared library, while atlas textures remain owned by the GL layer.</summary>
+    /// <summary>Unloading releases each face before its shared library and disposes the collection's atlas textures.</summary>
     [TestMethod]
-    public void Unload_ReleasesNativeFontsAndLeavesGpuResourcesToLayer()
+    public void Unload_ReleasesNativeFontsAndAtlasTextures()
     {
         using var h = new BlendTestHarness();
-        using var gl = new BlendTestGlLayer(h.AppGl);
         var ft = new FontOwnershipFt();
-        var fonts = new FontCollection(h.Root.Get<RootFontPacking>(), ft, gl);
+        var fonts = new FontCollection(h.Root.Get<RootFontPacking>(), ft, h.Graphics2D);
         var options = new FontOptions { Data = FontData() };
         var first = fonts.Open(options);
         var second = fonts.Open(options);
-        var texture = first.Textures[0].Id;
-        var rootTexture = h.Root.Get<RootInter>().Regular.Textures[0].Id;
+        var texture = first.Textures[0].GetGlHandle();
+        var rootTexture = h.Root.Get<RootInter>().Regular.Textures[0].GetGlHandle();
         Assert.AreEqual(1, ft.LibraryOpens);
         Assert.AreNotSame(first, second);
+        Assert.IsTrue(h.Backend.HasTexture(texture));
 
         fonts.Unload();
         fonts.Unload();
@@ -42,20 +42,18 @@ public class FontOwnershipTest
         Assert.AreEqual(2, ft.FaceCloses);
         Assert.AreEqual(1, ft.LibraryCloses);
         Assert.AreEqual(2, ft.FacesClosedBeforeLibrary);
-        Assert.IsTrue(h.Backend.HasTexture(texture));
-        gl.Dispose();
         Assert.IsFalse(h.Backend.HasTexture(texture));
         Assert.IsTrue(h.Backend.HasTexture(rootTexture));
         h.Draw();
     }
 
-    /// <summary>An unloaded collection can reopen with a fresh native context while its GL layer remains alive.</summary>
+    /// <summary>An unloaded collection can reopen with a fresh native context while its graphics backend remains alive.</summary>
     [TestMethod]
     public void OpenAfterUnload_CreatesFreshOwnedFont()
     {
         using var h = new BlendTestHarness();
         var ft = new FontOwnershipFt();
-        var fonts = new FontCollection(h.Root.Get<RootFontPacking>(), ft, h.AppGl);
+        var fonts = new FontCollection(h.Root.Get<RootFontPacking>(), ft, h.Graphics2D);
         var options = new FontOptions { Data = FontData() };
         var old = fonts.Open(options);
         fonts.Unload();
@@ -77,27 +75,24 @@ public class FontOwnershipTest
     public void Packing_AfterOwnerUnloadPreservesOtherCollections()
     {
         using var h = new BlendTestHarness();
-        using var removedGl = new BlendTestGlLayer(h.AppGl);
-        using var survivingGl = new BlendTestGlLayer(h.AppGl);
         var packing = h.Root.Get<RootFontPacking>();
-        var removedFonts = new FontCollection(packing, new FtBackend(), removedGl);
-        var survivingFonts = new FontCollection(packing, new FtBackend(), survivingGl);
+        var removedFonts = new FontCollection(packing, new FtBackend(), h.Graphics2D);
+        var survivingFonts = new FontCollection(packing, new FtBackend(), h.Graphics2D);
         var options = new FontOptions { Data = FontData() };
         var removed = removedFonts.Open(options);
         var surviving = survivingFonts.Open(options);
         var removedSlot = FillAtlas(removed);
         var survivingSlot = FillAtlas(surviving);
+        var removedTexture = removedSlot.Texture.GetGlHandle();
         var previousTexture = survivingSlot.Texture;
 
         removedFonts.Unload();
-        removedGl.Dispose();
         packing.Pack();
 
-        Assert.IsFalse(h.Backend.HasTexture(removedSlot.Texture.Id));
+        Assert.IsFalse(h.Backend.HasTexture(removedTexture));
         Assert.AreNotSame(previousTexture, survivingSlot.Texture);
-        Assert.IsTrue(h.Backend.HasTexture(survivingSlot.Texture.Id));
+        Assert.IsTrue(h.Backend.HasTexture(survivingSlot.Texture.GetGlHandle()));
         survivingFonts.Unload();
-        survivingGl.Dispose();
         h.Draw();
     }
 

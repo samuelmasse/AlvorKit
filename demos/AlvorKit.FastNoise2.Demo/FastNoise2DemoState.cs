@@ -5,7 +5,7 @@ namespace AlvorKit;
 internal class FastNoise2DemoState(
     FastNoise2GalleryGraphs graphs,
     RootKeyboard keyboard,
-    RootGl gl,
+    IGraphics2DBackend graphics,
     RootScreen screen,
     RootBackbuffer backbuffer,
     RootCanvas canvas,
@@ -22,7 +22,7 @@ internal class FastNoise2DemoState(
         screen.Size = InitialSize;
 
         var database = FastNoise2FeatureCatalog.Load();
-        gallery = new(graphs, gl, InitialSize, database);
+        gallery = new(graphs, graphics, InitialSize, database);
         UpdateTitle();
 
         Console.WriteLine(

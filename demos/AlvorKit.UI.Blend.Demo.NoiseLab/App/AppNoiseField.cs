@@ -2,13 +2,13 @@ namespace AlvorKit;
 
 /// <summary>Samples the selected typed graph into reusable buffers and a root-owned preview texture.</summary>
 [App]
-public class AppNoiseField(RootGl gl, AppRamps ramps, AppNoiseNodes nodes)
+public class AppNoiseField(IGraphics2DBackend graphics, AppRamps ramps, AppNoiseNodes nodes)
 {
     /// <summary>Reusable output range storage passed to native generation.</summary>
     private readonly float[] minMax = new float[2];
 
-    /// <summary>Current preview texture; the root GL scope owns its final disposal.</summary>
-    private Texture2D texture = ConfigureTexture(new(gl, (1, 1)));
+    /// <summary>Current preview texture; the active graphics session owns its final disposal.</summary>
+    private Texture2D texture = ConfigureTexture(new(graphics, (1, 1)));
     /// <summary>Reusable row-major samples for the current viewport.</summary>
     private float[] values = [];
     /// <summary>Reusable ramp-colored pixels uploaded to the preview.</summary>
@@ -49,7 +49,7 @@ public class AppNoiseField(RootGl gl, AppRamps ramps, AppNoiseNodes nodes)
         }
 
         texture.Dispose();
-        texture = ConfigureTexture(new(gl, ((uint)width, (uint)height)));
+        texture = ConfigureTexture(new(graphics, ((uint)width, (uint)height)));
         return true;
     }
 
@@ -92,10 +92,10 @@ public class AppNoiseField(RootGl gl, AppRamps ramps, AppNoiseNodes nodes)
     /// <summary>Configures smooth preview sampling without wrapping at the viewport edges.</summary>
     private static Texture2D ConfigureTexture(Texture2D texture)
     {
-        texture.MinFilter = GlTextureMinFilter.Linear;
-        texture.MagFilter = GlTextureMagFilter.Linear;
-        texture.WrapS = GlTextureWrapMode.ClampToEdge;
-        texture.WrapT = GlTextureWrapMode.ClampToEdge;
+        texture.MinFilter = TextureFilter.Linear;
+        texture.MagFilter = TextureFilter.Linear;
+        texture.WrapS = TextureWrap.ClampToEdge;
+        texture.WrapT = TextureWrap.ClampToEdge;
         return texture;
     }
 }

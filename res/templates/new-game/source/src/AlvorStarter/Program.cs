@@ -1,1 +1,1 @@
-RootLoop.RunGlfw<AlvorStarter.RootLoadState>(new UiSetup());
+RootLoop.Run<AlvorStarter.RootLoadState>(new GlfwOpenGLHost(), new UiSetup());
