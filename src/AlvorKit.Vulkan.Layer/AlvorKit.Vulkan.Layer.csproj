@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup Condition="!Exists('$(BindingsRoot)\AlvorKit.Vulkan\AlvorKit.Vulkan.csproj')">
+        <PackageReference Include="AlvorKit.Vulkan" Version="$(VkBindVer)" />
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('$(BindingsRoot)\AlvorKit.Vulkan\AlvorKit.Vulkan.csproj')">
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.Vulkan\AlvorKit.Vulkan.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="AlvorKit.Vulkan.Layer.Test" />
+    </ItemGroup>
+
+</Project>
