@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup Condition="!Exists('$(BindingsRoot)\AlvorKit.Vulkan.Backend\AlvorKit.Vulkan.Backend.csproj')">
+        <PackageReference Include="AlvorKit.Vulkan.Backend" Version="$(VkBindVer)" />
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('$(BindingsRoot)\AlvorKit.Vulkan.Backend\AlvorKit.Vulkan.Backend.csproj')">
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.Vulkan.Backend\AlvorKit.Vulkan.Backend.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Engine.Frontend\AlvorKit.Engine.Frontend.csproj" />
+        <ProjectReference Include="..\AlvorKit.Graphics2D.Vulkan\AlvorKit.Graphics2D.Vulkan.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Runtime.CompilerServices" />
+        <Using Include="System.Runtime.InteropServices" />
+        <Using Include="System.Text" />
+    </ItemGroup>
+
+</Project>
