@@ -231,6 +231,51 @@ public class AgentGlfwWindowHostAgentTest
         Assert.AreEqual(0.125, host.Time);
     }
 
+    /// <summary>Verifies agent mode avoids native callbacks, cursor changes, gamepad polling, icons, and dispose cursor resets.</summary>
+    [TestMethod]
+    public void AgentGlfwWindowHost_AgentMode_DoesNotTouchNativeWindowOrCursor()
+    {
+        var previous = Environment.GetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable, "1");
+            var glfw = new WindowingTestGlfw(new(800, 600)) { IsRawMouseMotionSupported = true };
+            glfw.GamepadStates[0] = default;
+
+            using (var host = new AgentGlfwWindowHost(glfw, glfw.Window, new(new GlNoop())))
+            {
+                host.IsVisible = true;
+                host.CursorMode = CursorMode.Disabled;
+                host.CursorShape = CursorShape.Crosshair;
+                host.MousePosition = new(42, 84);
+                host.WindowState = WindowState.Maximized;
+                host.Clipboard = "agent-clip";
+                host.Title = "agent-title";
+                host.SetIcon((1, 1), [(1, 2, 3, 4)]);
+                Assert.IsFalse(host.TryGetGamepad(0, out _));
+                host.Close();
+            }
+
+            Assert.AreEqual(0, glfw.CallbackRegistrationCount);
+            Assert.AreEqual(0, glfw.InputModeCalls.Count);
+            Assert.AreEqual(0, glfw.SetCursorPosCalls);
+            Assert.AreEqual(0, glfw.CreatedCursorShapes.Count);
+            Assert.AreEqual(0, glfw.SetCursors.Count);
+            Assert.AreEqual(0, glfw.SetClipboardStringCalls);
+            Assert.AreEqual(0, glfw.SetWindowTitleCalls);
+            Assert.AreEqual(0, glfw.ShowWindowCalls);
+            Assert.AreEqual(0, glfw.HideWindowCalls);
+            Assert.AreEqual(0, glfw.MaximizeWindowCalls);
+            Assert.AreEqual(0, glfw.SetWindowShouldCloseCalls);
+            Assert.AreEqual(0, glfw.SetWindowIconCalls);
+            Assert.AreEqual(0, glfw.GetGamepadStateCalls);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable, previous);
+        }
+    }
+
     private AgentGlfwWindowHost CreateAgent(
         Vec2u? clientSize = null,
         string title = "AlvorKit.Windowing",

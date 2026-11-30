@@ -20,6 +20,13 @@ internal static class AlvorSenseStartCommandLine
         };
         var workdir = new Option<string>("--workdir") { Description = "Target working directory. Defaults to the current directory." };
         var environment = AlvorSenseCliOptions.RepeatableTextOption("--env", "Extra NAME=VALUE environment variable.");
+        var argument = AlvorSenseCliOptions.RepeatableTextOption(
+            "--arg",
+            "Argument forwarded to the target process. Repeat or pass after '--'.");
+        var allowAudio = new Option<bool>("--allow-audio")
+        {
+            Description = "Allow real audio output instead of silencing AlvorKit audio. Use only when explicitly requested by the user."
+        };
         var timeout = AlvorSenseCliOptions.TimeoutOption();
         var command = new Command("start", "Start a persistent AlvorSense session.");
         command.Options.Add(id);
@@ -28,6 +35,8 @@ internal static class AlvorSenseStartCommandLine
         command.Options.Add(editableProject);
         command.Options.Add(workdir);
         command.Options.Add(environment);
+        command.Options.Add(argument);
+        command.Options.Add(allowAudio);
         command.Options.Add(timeout);
         command.SetAction(parse =>
         {
@@ -46,9 +55,13 @@ internal static class AlvorSenseStartCommandLine
                     "--workdir"),
                 Environment(context.Args),
                 AlvorSenseCliOptions.Timeout(
-                    parse.GetValue(timeout)),
-                target.Assembly,
-                target.EditableProject);
+                    parse.GetValue(timeout)))
+            {
+                Assembly = target.Assembly,
+                EditableProject = target.EditableProject,
+                Arguments = context.TargetArgs,
+                AllowAudio = parse.GetValue(allowAudio)
+            };
         });
         return command;
     }
@@ -104,23 +117,42 @@ internal static class AlvorSenseStartCommandLine
     /// <returns>Environment variables passed to the hosted game process.</returns>
     private static Dictionary<string, string> Environment(string[] args)
     {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            [AlvorSenseEnvironment.AudioSilentVariable] = AlvorSenseEnvironment.EnabledValue
-        };
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         for (var i = 1; i < args.Length; i++)
         {
-            if (args[i] != "--env")
+            string pair;
+
+            if (args[i] == "--env")
+                pair = AlvorSenseCliOptions.OptionValue(args, ref i, "--env");
+            else if (args[i].StartsWith("--env=", StringComparison.Ordinal))
+                pair = args[i]["--env=".Length..];
+            else
                 continue;
 
-            var pair = AlvorSenseCliOptions.OptionValue(args, ref i, "--env");
             var split = pair.IndexOf('=');
+
             if (split <= 0)
                 throw new ArgumentException("--env values must be NAME=VALUE.");
 
             var name = pair[..split];
+
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("--env variable names must not be empty.");
+
+            if (name.Equals(AlvorSenseEnvironment.WindowingAgentVariable, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    $"{AlvorSenseEnvironment.WindowingAgentVariable} is managed by AlvorSense " +
+                    "and cannot be overridden via --env.");
+            }
+
+            if (name.Equals(AlvorSenseEnvironment.AudioSilentVariable, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    $"{AlvorSenseEnvironment.AudioSilentVariable} is managed by AlvorSense; " +
+                    "pass --allow-audio when explicitly requested by the user.");
+            }
 
             values[name] = pair[(split + 1)..];
         }

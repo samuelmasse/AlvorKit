@@ -9,10 +9,18 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     private Vec2 cursorPosition;
     private nint cursorPositionCallback;
     private nint framebufferSizeCallback;
+    private nint windowFocusCallback;
     private bool isVisible = initialIsVisible;
     private GlfwMonitor attachedMonitor;
 
     public GlfwWindow Window { get; } = new((nint)1);
+    public bool IsFocused { get; set; } = true;
+    public int CallbackRegistrationCount { get; private set; }
+    public int SetCursorPosCalls { get; private set; }
+    public int SetClipboardStringCalls { get; private set; }
+    public int SetWindowTitleCalls { get; private set; }
+    public int ShowWindowCalls { get; private set; }
+    public int HideWindowCalls { get; private set; }
     public int SwapBufferCalls { get; private set; }
     public int SetWindowShouldCloseCalls { get; private set; }
     public int IconifyWindowCalls { get; private set; }
@@ -99,14 +107,74 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
         ypos = cursorPosition.Y;
     }
 
-    public override void SetCursorPos(GlfwWindow window, double xpos, double ypos) =>
+    public override void SetCursorPos(GlfwWindow window, double xpos, double ypos)
+    {
+        SetCursorPosCalls++;
         cursorPosition = new((float)xpos, (float)ypos);
+    }
 
     public override nint SetCursorPosCallback(GlfwWindow window, nint callback)
     {
+        CallbackRegistrationCount++;
         var previous = cursorPositionCallback;
         cursorPositionCallback = callback;
         return previous;
+    }
+
+    public override nint SetWindowFocusCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        var previous = windowFocusCallback;
+        windowFocusCallback = callback;
+        return previous;
+    }
+
+    public override nint SetWindowCloseCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetWindowCloseCallback(window, callback);
+    }
+
+    public override nint SetWindowPosCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetWindowPosCallback(window, callback);
+    }
+
+    public override nint SetWindowIconifyCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetWindowIconifyCallback(window, callback);
+    }
+
+    public override nint SetWindowMaximizeCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetWindowMaximizeCallback(window, callback);
+    }
+
+    public override nint SetScrollCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetScrollCallback(window, callback);
+    }
+
+    public override nint SetMouseButtonCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetMouseButtonCallback(window, callback);
+    }
+
+    public override nint SetKeyCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetKeyCallback(window, callback);
+    }
+
+    public override nint SetCharCallback(GlfwWindow window, nint callback)
+    {
+        CallbackRegistrationCount++;
+        return base.SetCharCallback(window, callback);
     }
 
     public void RaiseCursorPosition(Vec2 position)
@@ -115,8 +183,16 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
         Marshal.GetDelegateForFunctionPointer<GlfwCursorPosDelegate>(cursorPositionCallback)(Window, position.X, position.Y);
     }
 
+    public void RaiseFocus(bool focused)
+    {
+        IsFocused = focused;
+
+        if (windowFocusCallback != 0)
+            Marshal.GetDelegateForFunctionPointer<GlfwWindowFocusDelegate>(windowFocusCallback)(Window, focused ? 1 : 0);
+    }
+
     public override int GetWindowAttrib(GlfwWindow window, int attrib) =>
-        attrib == (int)GlfwWindowHint.Focused || (attrib == (int)GlfwWindowHint.Visible && isVisible) ? 1 : 0;
+        (attrib == (int)GlfwWindowHint.Focused && IsFocused) || (attrib == (int)GlfwWindowHint.Visible && isVisible) ? 1 : 0;
 
     public override GlfwMonitor GetPrimaryMonitor() => new((nint)2);
 
@@ -158,6 +234,7 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
 
     public override nint SetFramebufferSizeCallback(GlfwWindow window, nint callback)
     {
+        CallbackRegistrationCount++;
         var previous = framebufferSizeCallback;
         framebufferSizeCallback = callback;
         return previous;
@@ -183,9 +260,21 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
         yscale = 1;
     }
 
-    public override void ShowWindow(GlfwWindow window) => isVisible = true;
+    public override void ShowWindow(GlfwWindow window)
+    {
+        ShowWindowCalls++;
+        isVisible = true;
+    }
 
-    public override void HideWindow(GlfwWindow window) => isVisible = false;
+    public override void HideWindow(GlfwWindow window)
+    {
+        HideWindowCalls++;
+        isVisible = false;
+    }
+
+    public override void SetClipboardString(GlfwWindow window, nint @string) => SetClipboardStringCalls++;
+
+    public override void SetWindowTitle(GlfwWindow window, nint title) => SetWindowTitleCalls++;
 
     public override void SetInputMode(GlfwWindow window, int mode, int value)
     {

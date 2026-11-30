@@ -6,26 +6,36 @@ namespace AlvorKit;
 /// <param name="WorkingDirectory">Working directory for the hosted game process.</param>
 /// <param name="Environment">Extra environment variables passed to the hosted game process.</param>
 /// <param name="Timeout">Maximum time to wait for the host to become ready.</param>
-/// <param name="Assembly">Prebuilt managed assembly to run, or <see langword="null" /> for a project.</param>
-/// <param name="EditableProject">Project to build into an immutable Source Update launch, or <see langword="null" />.</param>
-internal sealed record AlvorSenseStartCommand(
+internal record AlvorSenseStartCommand(
     string Id,
     string? Project,
     string WorkingDirectory,
     IReadOnlyDictionary<string, string> Environment,
-    TimeSpan Timeout,
-    string? Assembly = null,
-    string? EditableProject = null) : AlvorSenseCommand
+    TimeSpan Timeout) : AlvorSenseCommand
 {
+    /// <summary>Gets the prebuilt managed assembly to run, or <see langword="null" /> for a project.</summary>
+    public string? Assembly { get; init; }
+
+    /// <summary>Gets the project to build into an immutable Source Update launch, or <see langword="null" />.</summary>
+    public string? EditableProject { get; init; }
+
+    /// <summary>Gets command-line arguments forwarded to the target process.</summary>
+    public IReadOnlyList<string> Arguments { get; init; } = [];
+
+    /// <summary>Gets whether real audio output was explicitly enabled for the target process.</summary>
+    public bool AllowAudio { get; init; }
+
     /// <summary>Creates the persistent session manifest used by the host process.</summary>
     internal AlvorSenseSessionManifest ToManifest() =>
         new(
             Id,
             Project,
             WorkingDirectory,
-            new Dictionary<string, string>(Environment))
+            Environment.ToDictionary())
         {
             Assembly = Assembly,
             EditableProject = EditableProject,
+            Arguments = [.. Arguments],
+            AllowAudio = AllowAudio
         };
 }

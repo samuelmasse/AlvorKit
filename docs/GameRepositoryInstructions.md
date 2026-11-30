@@ -140,6 +140,11 @@ must not reference UI, GL, frontend, menu, audio, or windowing. Frontend may
 use `AlvorKit.Engine.Frontend`. Menus participate through `AlvorKit.Engine.States`;
 executables start the desktop host through `AlvorKit.Engine.Loop`.
 
-When AlvorSense applies, run it from the game root with `--workdir .` so ignored
-artifacts stay in the game. It cannot drive real desktop windows or OS-level
-focus/input; verify those manually or with purpose-built tooling.
+For background agent work, launch interactive game and development clients
+through AlvorSense (forwarding target CLI arguments with `--arg` or `--`) or
+with `ALVORKIT_WINDOWING_AGENT=1` and `ALVORKIT_AUDIO_SILENT=1` set rather than
+starting unisolated desktop processes directly, and pass `--allow-audio` only
+when explicitly requested by the user. When AlvorSense applies, run it from the
+game root with `--workdir .` so ignored artifacts stay in the game. It cannot
+drive real desktop windows or OS-level focus/input; verify those manually or
+with purpose-built tooling.

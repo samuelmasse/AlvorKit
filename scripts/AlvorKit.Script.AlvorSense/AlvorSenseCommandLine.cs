@@ -12,15 +12,18 @@ internal static class AlvorSenseCommandLine
         if (args.Length == 0)
             throw new ArgumentException("A command is required.");
 
-        var helpArgs = AlvorSenseCommandLineHelp.Args(args);
-        if (helpArgs is not null)
+        var (scriptArgs, targetArgs) = AlvorSenseStartArguments.Split(args);
+        var helpArgs = AlvorSenseCommandLineHelp.Args(scriptArgs);
+
+        if (helpArgs != null)
             return new AlvorSenseHelpCommand(helpArgs);
 
-        var context = new AlvorSenseParseContext(args, input, Directory.GetCurrentDirectory());
-        var result = AlvorSenseCommandTree.Create(context).Parse(args);
+        var context = new AlvorSenseParseContext(scriptArgs, targetArgs, input, Directory.GetCurrentDirectory());
+        var result = AlvorSenseCommandTree.Create(context).Parse(scriptArgs);
         AlvorSenseCommandLineErrors.ThrowIfErrors(result);
 
         var exitCode = result.Invoke(AlvorSenseCommandTree.SilentInvocation());
+
         if (exitCode != 0)
             throw new ArgumentException($"Command exited with code {exitCode}.");
 

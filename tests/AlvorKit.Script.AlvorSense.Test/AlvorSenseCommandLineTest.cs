@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Tests command parsing for the persistent AlvorSense session script.</summary>
 [TestClass]
-public sealed class AlvorSenseCommandLineTest
+public class AlvorSenseCommandLineTest
 {
     /// <summary>Start commands parse required values, optional values, timeout, and repeated environment variables.</summary>
     [TestMethod]
@@ -19,6 +19,7 @@ public sealed class AlvorSenseCommandLineTest
                 "C:/repo",
                 "--env",
                 "A=B",
+                "--env=C=D",
                 "--env",
                 "ALVORSENSE_DEMO_RESULT_PATH=out/result.json",
                 "--timeout",
@@ -31,9 +32,12 @@ public sealed class AlvorSenseCommandLineTest
         Assert.IsNull(command.Assembly);
         Assert.AreEqual("C:/repo", command.WorkingDirectory);
         Assert.AreEqual(TimeSpan.FromSeconds(4.5), command.Timeout);
+        Assert.AreEqual(3, command.Environment.Count);
         Assert.AreEqual("B", command.Environment["A"]);
+        Assert.AreEqual("D", command.Environment["C"]);
         Assert.AreEqual("out/result.json", command.Environment["ALVORSENSE_DEMO_RESULT_PATH"]);
-        Assert.AreEqual("1", command.Environment["ALVORKIT_AUDIO_SILENT"]);
+        Assert.AreEqual(0, command.Arguments.Count);
+        Assert.IsFalse(command.AllowAudio);
     }
 
     /// <summary>Start commands can launch one prebuilt managed assembly without a project build.</summary>
@@ -107,7 +111,7 @@ public sealed class AlvorSenseCommandLineTest
                 new StringReader("")));
     }
 
-    /// <summary>Start commands choose defaults and silence target audio when optional values are omitted.</summary>
+    /// <summary>Start commands choose defaults and keep target audio silent when optional values are omitted.</summary>
     [TestMethod]
     public void Parse_StartCommandWithDefaults_ReturnsDerivedValues()
     {
@@ -118,19 +122,82 @@ public sealed class AlvorSenseCommandLineTest
         StringAssert.StartsWith(command.Id, "Game-");
         Assert.AreEqual(Directory.GetCurrentDirectory(), command.WorkingDirectory);
         Assert.AreEqual(TimeSpan.FromSeconds(30), command.Timeout);
-        Assert.AreEqual(1, command.Environment.Count);
-        Assert.AreEqual("1", command.Environment["ALVORKIT_AUDIO_SILENT"]);
+        Assert.AreEqual(0, command.Environment.Count);
+        Assert.AreEqual(0, command.Arguments.Count);
+        Assert.IsFalse(command.AllowAudio);
     }
 
-    /// <summary>Start commands allow explicit environment values to override AlvorSense defaults.</summary>
+    /// <summary>Start commands accept explicit --allow-audio opt-in.</summary>
     [TestMethod]
-    public void Parse_StartCommandWithAudioSilentOverride_ReturnsOverride()
+    public void Parse_StartCommandWithAllowAudio_SetsAllowAudioFlag()
     {
         var command = (AlvorSenseStartCommand)AlvorSenseCommandLine.Parse(
-            ["start", "--project", "demos/Game/Game.csproj", "--env", "ALVORKIT_AUDIO_SILENT=0"],
+            ["start", "--project", "demos/Game/Game.csproj", "--allow-audio"],
             new StringReader(""));
 
-        Assert.AreEqual("0", command.Environment["ALVORKIT_AUDIO_SILENT"]);
+        Assert.IsTrue(command.AllowAudio);
+    }
+
+    /// <summary>Start commands reject --env overrides of AlvorSense-managed isolation variables.</summary>
+    [TestMethod]
+    public void Parse_StartCommandWithManagedIsolationEnv_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
+            ["start", "--project", "demos/Game/Game.csproj", "--env", "ALVORKIT_AUDIO_SILENT=0"],
+            new StringReader("")));
+        Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
+            ["start", "--project", "demos/Game/Game.csproj", "--env=alvorkit_audio_silent=0"],
+            new StringReader("")));
+        Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
+            ["start", "--project", "demos/Game/Game.csproj", "--env", "ALVORKIT_WINDOWING_AGENT=0"],
+            new StringReader("")));
+        Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
+            ["start", "--project", "demos/Game/Game.csproj", "--env=alvorkit_windowing_agent=1"],
+            new StringReader("")));
+    }
+
+    /// <summary>Start commands forward target arguments via --arg and trailing -- without triggering AlvorSense help.</summary>
+    [TestMethod]
+    public void Parse_StartCommandWithForwardedArguments_PreservesOrder()
+    {
+        var command = (AlvorSenseStartCommand)AlvorSenseCommandLine.Parse(
+            [
+                "start",
+                "--project",
+                "demos/Game/Game.csproj",
+                "--arg",
+                "--fast-boot",
+                "--arg=--seed=7",
+                "--arg",
+                "--help",
+                "--",
+                "--verbose",
+                "--help"
+            ],
+            new StringReader(""));
+
+        CollectionAssert.AreEqual(
+            new[] { "--fast-boot", "--seed=7", "--help", "--verbose", "--help" },
+            command.Arguments.ToArray());
+    }
+
+    /// <summary>Start commands reject a trailing --arg option with no value.</summary>
+    [TestMethod]
+    public void Parse_StartCommandWithMissingArgValue_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
+            ["start", "--project", "demos/Game/Game.csproj", "--arg"],
+            new StringReader("")));
+    }
+
+    /// <summary>Empty argument arrays pass through the start argument splitter unchanged.</summary>
+    [TestMethod]
+    public void StartArguments_SplitEmpty_ReturnsEmptyArrays()
+    {
+        var (scriptArgs, targetArgs) = AlvorSenseStartArguments.Split([]);
+
+        Assert.AreEqual(0, scriptArgs.Length);
+        Assert.AreEqual(0, targetArgs.Length);
     }
 
     /// <summary>Send commands read command text from standard input and ignore blanks and comments.</summary>
@@ -293,6 +360,19 @@ public sealed class AlvorSenseCommandLineTest
         StringAssert.Contains(text, "--stderr-tail");
     }
 
+    /// <summary>Generated start help documents forwarded target arguments and opt-in audio.</summary>
+    [TestMethod]
+    public void WriteHelp_ForStartCommand_IncludesArgAndAllowAudio()
+    {
+        var output = new StringWriter();
+
+        AlvorSenseCommandLine.WriteHelp(["start", "--help"], output);
+
+        var text = output.ToString();
+        StringAssert.Contains(text, "--arg");
+        StringAssert.Contains(text, "--allow-audio");
+    }
+
     /// <summary>Missing required values are rejected before filesystem or process work starts.</summary>
     [TestMethod]
     public void Parse_MissingRequiredValue_Throws()
@@ -318,6 +398,9 @@ public sealed class AlvorSenseCommandLineTest
     {
         Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
             ["start", "--project", "game.csproj", "--env", "=value"],
+            new StringReader("")));
+        Assert.ThrowsExactly<ArgumentException>(() => AlvorSenseCommandLine.Parse(
+            ["start", "--project", "game.csproj", "--env", " =value"],
             new StringReader("")));
     }
 
@@ -383,7 +466,11 @@ public sealed class AlvorSenseCommandLineTest
             "game.csproj",
             "C:/repo",
             new Dictionary<string, string> { ["A"] = "B" },
-            TimeSpan.FromSeconds(5));
+            TimeSpan.FromSeconds(5))
+        {
+            Arguments = ["--flag", "value"],
+            AllowAudio = true
+        };
 
         var manifest = command.ToManifest();
 
@@ -393,6 +480,8 @@ public sealed class AlvorSenseCommandLineTest
         Assert.IsNull(manifest.EditableProject);
         Assert.AreEqual("C:/repo", manifest.WorkingDirectory);
         Assert.AreEqual("B", manifest.Environment["A"]);
+        CollectionAssert.AreEqual(new[] { "--flag", "value" }, manifest.Arguments);
+        Assert.IsTrue(manifest.AllowAudio);
         Assert.AreNotSame(command.Environment, manifest.Environment);
     }
 }

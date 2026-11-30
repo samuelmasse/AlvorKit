@@ -226,12 +226,14 @@ background work.
 ## Use The CLI
 
 For agent-led debugging, especially while AlvorSense is driving the same game,
-first read [`AgentLiveDevelopment.md`](AgentLiveDevelopment.md). Initialize a
-`tmp/live/<workspace-id>/` workspace and pass `--workspace` to session-specific
-commands. This pins the exact process identity, records requests and results,
-and confines C# submissions to numbered files beneath the workspace's `lc/` or
-`lp/` directory. The commands below remain valid without recording for direct
-human use.
+first read [`AgentLiveDevelopment.md`](AgentLiveDevelopment.md). Launch the
+development client through AlvorSense (forwarding any target flags with `--arg`
+or `--`) so background agent sessions stay isolated from desktop focus, cursor
+capture, and audio. Initialize a `tmp/live/<workspace-id>/` workspace and pass
+`--workspace` to session-specific commands. This pins the exact process
+identity, records requests and results, and confines C# submissions to numbered
+files beneath the workspace's `lc/` or `lp/` directory. The commands below
+remain valid without recording for direct human use.
 
 List running targets:
 
@@ -287,10 +289,12 @@ screenshot out\live-window.png
 
 `puppet` runs the entire batch under a short exclusive input reservation. It
 clears pre-existing held input, suppresses and quarantines native keyboard,
-pointer, close, and text callbacks, executes the ordered synthetic frames,
-releases all synthetic held inputs, and resumes native input at a clean poll
-boundary. Resize and move callbacks remain live so drawable-size state cannot
-become stale.
+pointer, close, and text callbacks, isolates cursor mode, pointer position,
+cursor shape, visibility, window state, clipboard, title, icon, and gamepad
+queries from the native window and desktop cursor, executes the ordered
+synthetic frames, releases all synthetic held inputs, and resumes native input
+at a clean poll boundary. Resize and move callbacks remain live so
+drawable-size state cannot become stale.
 
 Screenshots are read after game drawing and before buffer swap. PNG bytes cross
 the authenticated loopback connection and the CLI writes them using the path

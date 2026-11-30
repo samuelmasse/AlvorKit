@@ -105,15 +105,30 @@ switch only the host wrapper, not add demo-specific agent code.
 
 ## Start A Session
 
-Start launches the target project, sets `ALVORKIT_WINDOWING_AGENT=1` and
+Start launches the target project, enforces `ALVORKIT_WINDOWING_AGENT=1` and
 `ALVORKIT_AUDIO_SILENT=1` for the target process, waits until the game prints
 its generated command usage, and then writes JSON containing the session id,
 session directory, ready flag, and host process id.
+
+For background agent work, launch interactive AlvorKit games and development
+clients through AlvorSense (or with `ALVORKIT_WINDOWING_AGENT=1` and
+`ALVORKIT_AUDIO_SILENT=1` set) rather than running an unisolated desktop
+process directly. An unisolated process can still claim cursor capture, warp
+the desktop pointer, or open hardware audio even when started from a hidden
+shell.
 
 ```powershell
 dotnet run --project scripts\AlvorKit.Script.AlvorSense -- start --id demo `
     --project demos\AlvorKit.Script.AlvorSense.Demo\AlvorKit.Script.AlvorSense.Demo.csproj `
     --env ALVORSENSE_DEMO_RESULT_PATH=out\alvorsense-sessions\demo\result.json
+```
+
+Forward command-line arguments to the target game with repeated `--arg <value>`
+options or after a trailing `--` separator:
+
+```powershell
+dotnet run --project scripts\AlvorKit.Script.AlvorSense -- start --id demo `
+    --project path\to\Game.csproj -- --example-flag --seed 42
 ```
 
 Prefer passing `--id` even for quick exploration. A stable id makes follow-up
@@ -131,13 +146,20 @@ Useful options:
 - `--workdir <dir>` sets the target working directory. The default is the
   current directory.
 - `--env NAME=VALUE` passes an extra environment variable to the target. Repeat
-  it for multiple variables.
+  it for multiple variables. `ALVORKIT_WINDOWING_AGENT` and
+  `ALVORKIT_AUDIO_SILENT` are managed by AlvorSense and rejected if passed via
+  `--env`.
+- `--arg <value>` or `-- <target-args...>` forwards command-line arguments to
+  the target process in order.
+- `--allow-audio` opts the target into real audio output instead of silencing
+  AlvorKit audio. Use this only when explicitly requested by the user.
 - `--timeout <seconds>` controls startup, send, or stop waits. The default is
   30 seconds.
 
 AlvorSense silences AlvorKit miniaudio output by default so agent-driven game
-runs do not play through the user's speakers. To intentionally hear a target
-during an audio debugging run, pass `--env ALVORKIT_AUDIO_SILENT=0` on `start`.
+runs do not play through the user's speakers. Keep audio silent in background
+agent sessions unless the user explicitly asks to hear the target, in which
+case pass `--allow-audio` on `start`.
 
 For high-DPI visual matching, pass
 `--env ALVORKIT_WINDOWING_AGENT_MONITOR_SCALE=2` or another positive scale.

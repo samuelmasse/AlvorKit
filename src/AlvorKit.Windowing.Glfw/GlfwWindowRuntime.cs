@@ -2,23 +2,54 @@ namespace AlvorKit;
 
 /// <summary>Owns direct GLFW operations for a wrapped window while <see cref="GlfwWindowHost"/> exposes the public contract.</summary>
 [ExcludeFromCodeCoverage]
-internal sealed class GlfwWindowRuntime
+internal class GlfwWindowRuntime
 {
     private readonly Glfw glfw;
     private readonly GlfwWindow window;
     private readonly GlfwWindowPump pump;
     private readonly GlfwWindowMode mode;
     private readonly GlfwWindowSizes sizes;
-    private readonly GlfwCursorModes cursorModes = new();
-    private readonly GlfwCursorShapes cursorShapes;
+    private readonly GlfwWindowCursor cursor;
     private string title = string.Empty;
-    private CursorShape cursorShape;
-    private CursorMode cursorMode;
-    private bool isFocused;
-    private bool isVisible;
-    private bool isVSyncEnabled;
-    private readonly bool rawMouseMotionSupported;
-    private bool disposed;
+    private WindowFlags flags;
+
+    /// <summary>Gets the GLFW API supplied to this runtime.</summary>
+    internal Glfw Glfw => glfw;
+    /// <summary>Gets the GLFW window handle supplied to this runtime.</summary>
+    internal GlfwWindow Window => window;
+    /// <summary>Gets whether GLFW reports the window should close.</summary>
+    internal bool IsExiting => glfw.WindowShouldClose(window);
+    /// <summary>Gets whether GLFW reports the window is focused.</summary>
+    internal bool IsFocused => flags.IsFocused;
+    /// <summary>Gets whether the runtime has placed the window in fullscreen mode.</summary>
+    internal bool IsFullscreen => mode.IsFullscreen;
+    /// <summary>Gets the current monitor work area size in drawable pixels.</summary>
+    internal Vec2u MonitorSize => sizes.MonitorWorkareaSize;
+    /// <summary>Gets the window horizontal content scale.</summary>
+    internal float MonitorScale => sizes.MonitorContentScale;
+
+    /// <summary>Gets or sets whether the GLFW window is visible.</summary>
+    internal bool IsVisible { get => flags.IsVisible; set => SetVisible(value); }
+    /// <summary>Gets or sets the drawable client size.</summary>
+    internal Vec2u ClientSize { get => sizes.FramebufferSize; set => sizes.Set(value); }
+    /// <summary>Gets or sets the GLFW cursor position in drawable framebuffer coordinates.</summary>
+    internal Vec2 MousePosition { get => GetMousePosition(); set => SetMousePosition(value); }
+    /// <summary>Gets or sets the AlvorKit window state represented by GLFW calls.</summary>
+    internal WindowState WindowState { get => mode.Current; set => mode.Set(value); }
+    /// <summary>Gets or sets the AlvorKit cursor mode represented by GLFW input mode.</summary>
+    internal CursorMode CursorMode { get => cursor.Mode; set => cursor.SetMode(value, flags.IsFocused); }
+    /// <summary>Gets or sets the last requested visual cursor shape represented by a GLFW cursor handle.</summary>
+    internal CursorShape CursorShape { get => cursor.Shape; set => cursor.SetShape(value); }
+    /// <summary>Gets or sets the last requested swap interval state.</summary>
+    internal bool IsVSyncEnabled { get => flags.IsVSyncEnabled; set => SetVSync(value); }
+    /// <summary>Gets or sets the last requested window title.</summary>
+    internal string Title { get => title; set => SetTitle(value); }
+    /// <summary>Gets or sets the GLFW clipboard text for this window.</summary>
+    internal string Clipboard
+    {
+        get { glfw.GetClipboardString(window, out var value); return value ?? string.Empty; }
+        set => glfw.SetClipboardString(window, value);
+    }
 
     /// <summary>Creates a runtime bridge for a GLFW API instance and window handle supplied by the caller.</summary>
     internal GlfwWindowRuntime(Glfw glfw, GlfwWindow window)
@@ -28,68 +59,10 @@ internal sealed class GlfwWindowRuntime
         pump = new(glfw, window);
         mode = new(glfw, window);
         sizes = new(glfw, window);
-        cursorShapes = new(glfw);
-        cursorMode = cursorModes.FromGlfw((GlfwCursorMode)glfw.GetInputMode(window, GlfwInputMode.Cursor));
-        isFocused = glfw.GetWindowAttrib(window, GlfwWindowHint.Focused) != 0;
-        isVisible = glfw.GetWindowAttrib(window, GlfwWindowHint.Visible) != 0;
-        rawMouseMotionSupported = glfw.RawMouseMotionSupported();
+        cursor = new(glfw, window);
+        flags.IsFocused = glfw.GetWindowAttrib(window, GlfwWindowHint.Focused) != 0;
+        flags.IsVisible = glfw.GetWindowAttrib(window, GlfwWindowHint.Visible) != 0;
     }
-
-    /// <summary>Gets the GLFW API supplied to this runtime.</summary>
-    internal Glfw Glfw => glfw;
-
-    /// <summary>Gets the GLFW window handle supplied to this runtime.</summary>
-    internal GlfwWindow Window => window;
-
-    /// <summary>Gets whether GLFW reports the window should close.</summary>
-    internal bool IsExiting => glfw.WindowShouldClose(window);
-
-    /// <summary>Gets whether GLFW reports the window is focused.</summary>
-    internal bool IsFocused => isFocused;
-
-    /// <summary>Gets whether the runtime has placed the window in fullscreen mode.</summary>
-    internal bool IsFullscreen => mode.IsFullscreen;
-
-    /// <summary>Gets or sets whether the GLFW window is visible.</summary>
-    internal bool IsVisible { get => isVisible; set => SetVisible(value); }
-
-    /// <summary>Gets or sets the drawable client size.</summary>
-    internal Vec2u ClientSize { get => sizes.FramebufferSize; set => sizes.Set(value); }
-
-    /// <summary>Gets the current monitor work area size in drawable pixels.</summary>
-    internal Vec2u MonitorSize => sizes.MonitorWorkareaSize;
-
-    /// <summary>Gets the window horizontal content scale.</summary>
-    internal float MonitorScale => sizes.MonitorContentScale;
-
-    /// <summary>Gets or sets the GLFW cursor position in drawable framebuffer coordinates.</summary>
-    internal Vec2 MousePosition { get => GetMousePosition(); set => SetMousePosition(value); }
-
-    /// <summary>Gets or sets the AlvorKit window state represented by GLFW calls.</summary>
-    internal WindowState WindowState { get => mode.Current; set => mode.Set(value); }
-
-    /// <summary>Gets or sets the AlvorKit cursor mode represented by GLFW input mode.</summary>
-    internal CursorMode CursorMode
-    {
-        get => cursorMode;
-        set => SetCursorMode(value);
-    }
-
-    /// <summary>Gets or sets the last requested visual cursor shape represented by a GLFW cursor handle.</summary>
-    internal CursorShape CursorShape
-    {
-        get => cursorShape;
-        set => SetCursorShape(value);
-    }
-
-    /// <summary>Gets or sets the last requested swap interval state.</summary>
-    internal bool IsVSyncEnabled { get => isVSyncEnabled; set => SetVSync(value); }
-
-    /// <summary>Gets or sets the last requested window title.</summary>
-    internal string Title { get => title; set => SetTitle(value); }
-
-    /// <summary>Gets or sets the GLFW clipboard text for this window.</summary>
-    internal string Clipboard { get { glfw.GetClipboardString(window, out var value); return value ?? string.Empty; } set => glfw.SetClipboardString(window, value); }
 
     /// <summary>Marks the GLFW window for closing.</summary>
     internal void Close() => glfw.SetWindowShouldClose(window, true);
@@ -104,10 +77,12 @@ internal sealed class GlfwWindowRuntime
     internal bool TryGetGamepad(int index, out GamepadState state)
     {
         state = default;
+
         if ((uint)index > (uint)GlfwJoystick.Last || !glfw.GetGamepadState(index, out var gamepad))
             return false;
 
         var buttons = GamepadButtons.None;
+
         for (var i = 0; i <= (int)GlfwGamepadButton.Last; i++)
         {
             if (gamepad.Buttons[i] != 0)
@@ -145,12 +120,11 @@ internal sealed class GlfwWindowRuntime
     /// <summary>Releases standard cursor handles created by this runtime.</summary>
     internal void Dispose()
     {
-        if (disposed)
+        if (flags.Disposed)
             return;
 
-        disposed = true;
-        glfw.SetCursor(window, default);
-        cursorShapes.Destroy();
+        flags.Disposed = true;
+        cursor.Dispose();
     }
 
     /// <summary>Runs the GLFW polling loop and forwards update and render frames.</summary>
@@ -164,8 +138,12 @@ internal sealed class GlfwWindowRuntime
     /// <summary>Clears a native close request that was discarded during an exclusive reservation.</summary>
     internal void CancelClose() => glfw.SetWindowShouldClose(window, false);
 
-    /// <summary>Accepts a GLFW focus callback and updates the cached observed focus state.</summary>
-    internal void AcceptFocus(bool value) => isFocused = value;
+    /// <summary>Accepts a GLFW focus callback, updates cached focus state, and reconciles cursor capture.</summary>
+    internal void AcceptFocus(bool value)
+    {
+        flags.IsFocused = value;
+        cursor.SyncFocus(value);
+    }
 
     /// <summary>Accepts a GLFW iconify callback and updates the cached observed window state.</summary>
     internal void AcceptIconify(bool value) => mode.AcceptIconify(value);
@@ -183,58 +161,42 @@ internal sealed class GlfwWindowRuntime
         return sizes.WindowToFramebuffer(new((float)x, (float)y));
     }
 
-    /// <summary>Converts a drawable framebuffer position and moves the GLFW cursor to the corresponding window position.</summary>
+    /// <summary>Moves the GLFW cursor to the corresponding window position when the window is focused.</summary>
     private void SetMousePosition(Vec2 value)
     {
+        if (!flags.IsFocused)
+            return;
+
         var position = sizes.FramebufferToWindow(value);
         glfw.SetCursorPos(window, position.X, position.Y);
-    }
-
-    /// <summary>Applies cursor mode and raw mouse motion state for mouselook-style capture.</summary>
-    private void SetCursorMode(CursorMode value)
-    {
-        if (cursorMode == value)
-            return;
-
-        glfw.SetInputMode(window, GlfwInputMode.Cursor, cursorModes.ToGlfw(value));
-        if (rawMouseMotionSupported)
-            glfw.SetInputMode(window, GlfwInputMode.RawMouseMotion, value == CursorMode.Disabled);
-
-        cursorMode = value;
-    }
-
-    /// <summary>Applies a platform standard cursor shape through GLFW.</summary>
-    private void SetCursorShape(CursorShape value)
-    {
-        if (value == cursorShape)
-            return;
-
-        var cursor = cursorShapes.Get(value);
-        glfw.SetCursor(window, cursor);
-        cursorShape = value;
     }
 
     /// <summary>Applies the requested visibility through GLFW show and hide calls.</summary>
     private void SetVisible(bool value)
     {
-        if (isVisible == value)
+        if (flags.IsVisible == value)
             return;
 
         if (value)
             glfw.ShowWindow(window);
-        else glfw.HideWindow(window);
+        else
+        {
+            glfw.HideWindow(window);
+            flags.IsFocused = false;
+            cursor.SyncFocus(false);
+        }
 
-        isVisible = value;
+        flags.IsVisible = value;
     }
 
     /// <summary>Applies the requested swap interval when it differs from the cached requested state.</summary>
     private void SetVSync(bool value)
     {
-        if (isVSyncEnabled == value)
+        if (flags.IsVSyncEnabled == value)
             return;
 
         glfw.SwapInterval(value ? 1 : 0);
-        isVSyncEnabled = value;
+        flags.IsVSyncEnabled = value;
     }
 
     /// <summary>Applies the requested title when it differs from the cached requested title.</summary>
@@ -245,5 +207,13 @@ internal sealed class GlfwWindowRuntime
 
         glfw.SetWindowTitle(window, value);
         title = value;
+    }
+
+    private struct WindowFlags
+    {
+        public bool IsFocused;
+        public bool IsVisible;
+        public bool IsVSyncEnabled;
+        public bool Disposed;
     }
 }

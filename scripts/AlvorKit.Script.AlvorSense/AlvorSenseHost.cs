@@ -3,7 +3,7 @@ namespace AlvorKit;
 /// <summary>Runs the background request loop for one persistent agent-controlled game session.</summary>
 /// <param name="sessionDir">Session directory containing the manifest, request mailbox, and logs.</param>
 [ExcludeFromCodeCoverage(Justification = "Coordinates a persistent external game process and filesystem mailbox.")]
-internal sealed class AlvorSenseHost(string sessionDir)
+internal class AlvorSenseHost(string sessionDir)
 {
     /// <summary>Prefix written by the in-process command runner for recoverable command errors.</summary>
     private const string CommandErrorPrefix = "ALVORSENSE_COMMAND_ERROR ";
@@ -15,8 +15,12 @@ internal sealed class AlvorSenseHost(string sessionDir)
     internal int Run()
     {
         using var target = AlvorSenseTarget.Start(sessionDir, manifest);
+
         if (!target.WaitForReady(TimeSpan.FromSeconds(30)))
+        {
+            target.Kill();
             return 1;
+        }
 
         AlvorSenseJson.Save(AlvorSensePaths.Ready(sessionDir), new { processId = Environment.ProcessId });
 

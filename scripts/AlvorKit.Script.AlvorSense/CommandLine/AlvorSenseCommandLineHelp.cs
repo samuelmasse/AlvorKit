@@ -25,7 +25,7 @@ internal static class AlvorSenseCommandLineHelp
     /// <param name="output">Output stream receiving generated help text.</param>
     internal static void Write(string[] args, TextWriter output)
     {
-        var context = new AlvorSenseParseContext(args, TextReader.Null, Directory.GetCurrentDirectory());
+        var context = new AlvorSenseParseContext(args, [], TextReader.Null, Directory.GetCurrentDirectory());
         var result = AlvorSenseCommandTree.Create(context).Parse(args);
         var exitCode = result.Invoke(new()
         {

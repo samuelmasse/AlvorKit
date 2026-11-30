@@ -1,13 +1,23 @@
 namespace AlvorKit;
 
 /// <summary>Holds command-line parse inputs and the command selected by invocation.</summary>
-/// <param name="args">Original command-line arguments, preserved for special send command sources.</param>
+/// <param name="args">Command-line arguments for AlvorSense parsing.</param>
+/// <param name="targetArgs">Target arguments extracted for start commands.</param>
 /// <param name="input">Standard input used by send commands when no explicit source is supplied.</param>
 /// <param name="currentDirectory">Current directory used for command defaults.</param>
-internal sealed class AlvorSenseParseContext(string[] args, TextReader input, string currentDirectory)
+internal class AlvorSenseParseContext(
+    string[] args,
+    string[] targetArgs,
+    TextReader input,
+    string currentDirectory)
 {
-    /// <summary>Gets the original command-line arguments.</summary>
+    private AlvorSenseCommand? command;
+
+    /// <summary>Gets the command-line arguments being parsed by AlvorSense.</summary>
     internal string[] Args => args;
+
+    /// <summary>Gets target arguments forwarded by a start command.</summary>
+    internal string[] TargetArgs => targetArgs;
 
     /// <summary>Gets the standard input stream available to send commands.</summary>
     internal TextReader Input => input;
@@ -16,10 +26,10 @@ internal sealed class AlvorSenseParseContext(string[] args, TextReader input, st
     internal string CurrentDirectory => currentDirectory;
 
     /// <summary>Gets or sets the command selected by the invoked command-line action.</summary>
-    internal AlvorSenseCommand? Command { get; set; }
+    internal AlvorSenseCommand? Command { get => command; set => command = value; }
 
     /// <summary>Returns the selected command or fails if no command action ran.</summary>
     /// <returns>The parsed AlvorSense command.</returns>
     internal AlvorSenseCommand TakeCommand() =>
-        Command ?? throw new ArgumentException("A command is required.");
+        command ?? throw new ArgumentException("A command is required.");
 }
