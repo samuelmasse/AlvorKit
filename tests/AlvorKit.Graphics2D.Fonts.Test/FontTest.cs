@@ -4,29 +4,25 @@ namespace AlvorKit;
 [TestClass]
 public class FontTest
 {
-    /// <summary>Font disposal releases its face while its atlas remains alive until the GL layer is disposed.</summary>
+    /// <summary>Font disposal releases its FreeType face and atlas textures.</summary>
     [TestMethod]
-    public void Dispose_ReleasesFaceAndLeavesAtlasToLayer()
+    public void Dispose_ReleasesFaceAndAtlases()
     {
-        var (backend, driver, _, context) = FontsTestHarness.CreateContext();
+        var (backend, driver, batch, context) = FontsTestHarness.CreateContext();
         var font = new Font(context, "Inter.ttf");
-        var texture = font.Textures[0].Id.Handle;
-        var deletedBeforeDispose = backend.Deleted.Count;
+        var atlasTexture = (FontsTestTexture)font.Textures[0].Backend;
 
         font.Dispose();
 
         Assert.AreEqual(1, driver.DoneFaceCount);
         Assert.AreEqual(0, driver.DoneFreeTypeCount);
-        Assert.AreEqual(deletedBeforeDispose, backend.Deleted.Count);
+        Assert.IsTrue(atlasTexture.IsDisposed);
 
         context.Dispose();
 
-        Assert.AreEqual(deletedBeforeDispose, backend.Deleted.Count);
-
-        context.GL.Dispose();
-
         Assert.AreEqual(1, driver.DoneFreeTypeCount);
-        CollectionAssert.Contains(backend.Deleted, texture);
+        Assert.IsTrue(backend.Disposed.Count >= 2);
+        batch.Dispose();
         driver.Dispose();
     }
 
@@ -131,7 +127,7 @@ public class FontTest
             font.Pack();
             font.ForcePack();
 
-            Assert.AreEqual(0, backend.DrawElementsCalls);
+            Assert.AreEqual(0, backend.CopyRegionCalls);
         }
         finally
         {

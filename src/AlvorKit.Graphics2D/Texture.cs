@@ -1,86 +1,91 @@
 namespace AlvorKit;
 
-/// <summary>Owns a tracked OpenGL texture and exposes strict bind helpers for a single target.</summary>
-/// <param name="gl">The strict OpenGL layer that owns the texture handle.</param>
-/// <param name="size">The logical pixel size associated with the texture.</param>
-/// <param name="target">The OpenGL texture target used by this texture handle.</param>
-public class Texture(GlLayer gl, Vec2u size, GlTextureTarget target) : IDisposable
+/// <summary>Owns an API-agnostic two-dimensional RGBA8 texture backed by an <see cref="IGraphics2DBackend"/>.</summary>
+public class Texture : IDisposable
 {
-    /// <summary>The strict OpenGL command surface that owns this texture.</summary>
-    protected readonly GlLayer gl = gl;
+    private readonly ITextureBackend backend;
+    private TextureFilter minFilter = TextureFilter.Linear;
+    private TextureFilter magFilter = TextureFilter.Linear;
+    private TextureWrap wrapS = TextureWrap.ClampToEdge;
+    private TextureWrap wrapT = TextureWrap.ClampToEdge;
 
-    /// <summary>The texture handle tracked by <see cref="GlLayer"/>.</summary>
-    protected readonly GlTextureHandle id = gl.GenTexture();
+    /// <summary>Gets the backend texture handle owned by this instance.</summary>
+    public ITextureBackend Backend => backend;
 
-    /// <summary>The texture target used for binds, uploads, parameters, and mipmap generation.</summary>
-    protected readonly GlTextureTarget target = target;
+    /// <summary>Gets the logical pixel dimensions of this texture.</summary>
+    public Vec2u Size => backend.Size;
 
-    /// <summary>The logical pixel size associated with this texture.</summary>
-    protected Vec2u size = size;
-
-    /// <summary>Gets the OpenGL texture handle.</summary>
-    public GlTextureHandle Id => id;
-
-    /// <summary>Gets the logical pixel size associated with the texture.</summary>
-    public Vec2u Size => size;
-
-    /// <summary>Gets the OpenGL target used for this texture handle.</summary>
-    public GlTextureTarget Target => target;
-
-    /// <summary>Sets the minification filter for this texture.</summary>
-    public GlTextureMinFilter MinFilter { set => TexParameter(GlTextureParameterName.TextureMinFilter, (int)value); }
-
-    /// <summary>Sets the magnification filter for this texture.</summary>
-    public GlTextureMagFilter MagFilter { set => TexParameter(GlTextureParameterName.TextureMagFilter, (int)value); }
-
-    /// <summary>Sets the horizontal wrap mode for this texture.</summary>
-    public GlTextureWrapMode WrapS { set => TexParameter(GlTextureParameterName.TextureWrapS, (int)value); }
-
-    /// <summary>Sets the vertical wrap mode for this texture.</summary>
-    public GlTextureWrapMode WrapT { set => TexParameter(GlTextureParameterName.TextureWrapT, (int)value); }
-
-    /// <summary>Binds this texture to the requested texture unit.</summary>
-    /// <param name="unit">The texture unit that should receive the texture binding.</param>
-    public void Bind(GlTextureUnit unit)
+    /// <summary>Gets or sets the minification filter mode.</summary>
+    public TextureFilter MinFilter
     {
-        gl.ActiveTexture(unit);
-        gl.BindTexture(target, id);
-        gl.ResetActiveTexture();
+        get => minFilter;
+        set
+        {
+            minFilter = value;
+            ApplySampling();
+        }
     }
 
-    /// <summary>Binds this texture to texture unit zero.</summary>
-    public void Bind() => Bind(GlTextureUnit.Texture0);
-
-    /// <summary>Unbinds this texture from the requested texture unit.</summary>
-    /// <param name="unit">The texture unit whose binding should be released.</param>
-    public void Unbind(GlTextureUnit unit)
+    /// <summary>Gets or sets the magnification filter mode.</summary>
+    public TextureFilter MagFilter
     {
-        gl.ActiveTexture(unit);
-        gl.UnbindTexture(target);
-        gl.ResetActiveTexture();
+        get => magFilter;
+        set
+        {
+            magFilter = value;
+            ApplySampling();
+        }
     }
 
-    /// <summary>Unbinds this texture from texture unit zero.</summary>
-    public void Unbind() => Unbind(GlTextureUnit.Texture0);
-
-    /// <summary>Sets one integer texture parameter while preserving the layer's strict binding discipline.</summary>
-    /// <param name="name">The texture parameter to set.</param>
-    /// <param name="value">The raw OpenGL parameter value.</param>
-    public void TexParameter(GlTextureParameterName name, int value)
+    /// <summary>Gets or sets the horizontal coordinate wrap mode.</summary>
+    public TextureWrap WrapS
     {
-        Bind();
-        gl.TexParameteri(target, name, value);
-        Unbind();
+        get => wrapS;
+        set
+        {
+            wrapS = value;
+            ApplySampling();
+        }
     }
 
-    /// <summary>Generates mipmaps for the texture while preserving strict texture binding state.</summary>
-    public void GenerateMipmap()
+    /// <summary>Gets or sets the vertical coordinate wrap mode.</summary>
+    public TextureWrap WrapT
     {
-        Bind();
-        gl.GenerateMipmap(target);
-        Unbind();
+        get => wrapT;
+        set
+        {
+            wrapT = value;
+            ApplySampling();
+        }
     }
 
-    /// <summary>Deletes the tracked texture handle.</summary>
-    public void Dispose() => gl.DeleteTexture(id);
+    /// <summary>Creates an empty texture from an existing backend texture resource.</summary>
+    public Texture(ITextureBackend backend)
+    {
+        this.backend = backend;
+        ApplySampling();
+    }
+
+    /// <summary>Creates an empty RGBA8 texture using the supplied graphics backend.</summary>
+    public Texture(IGraphics2DBackend graphics, Vec2u size) : this(graphics.CreateTexture(size)) { }
+
+    /// <summary>Uploads tightly packed top-down RGBA8 pixels into a sub-rectangle of level zero.</summary>
+    public void UploadRegion(Vec2u origin, Vec2u size, ReadOnlySpan<Vec4u8> pixels) =>
+        UploadRegion(origin, size, MemoryMarshal.AsBytes(pixels));
+
+    /// <summary>Uploads tightly packed top-down RGBA8 pixel bytes into a sub-rectangle of level zero.</summary>
+    public void UploadRegion(Vec2u origin, Vec2u size, ReadOnlySpan<byte> rgbaBytes)
+    {
+        var expectedBytes = (long)size.X * size.Y * 4L;
+
+        if (rgbaBytes.Length != expectedBytes)
+            throw new ArgumentException("Pixel byte count does not match the upload region size.", nameof(rgbaBytes));
+
+        backend.UploadRegion(origin, size, rgbaBytes);
+    }
+
+    /// <summary>Releases the backend texture resource.</summary>
+    public void Dispose() => backend.Dispose();
+
+    private void ApplySampling() => backend.SetSampling(minFilter, magFilter, wrapS, wrapT);
 }

@@ -30,15 +30,15 @@ public class BlendStyle
     /// <summary>Gets the regular text font face, for collaborators that measure text.</summary>
     public Font TextFont => font;
 
-    /// <summary>Creates toolkit recipes using the supplied fonts and the chosen control-texture owner.</summary>
-    internal BlendStyle(UiRuntime ui, BlendFonts fonts, GlLayer gl, BlendPalette palette, BlendMetrics metrics)
+    /// <summary>Creates toolkit recipes using the supplied fonts and the chosen graphics backend.</summary>
+    internal BlendStyle(UiRuntime ui, BlendFonts fonts, IGraphics2DBackend graphics, BlendPalette palette, BlendMetrics metrics)
     {
         this.palette = palette;
         this.metrics = metrics;
         font = fonts.Regular;
         layout = new(this);
         typography = new(this, font, fonts.SemiBold);
-        controls = new(this, font, gl, ui.Scale, ui.Keyboard);
+        controls = new(this, font, graphics, ui.Scale, ui.Keyboard);
         surfaces = new(this);
     }
 

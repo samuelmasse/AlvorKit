@@ -4,8 +4,7 @@ namespace AlvorKit;
 internal class UiTestHarness : IDisposable
 {
     private readonly FakeWindowHost host = new();
-    private readonly UiTestGl backend = new();
-    private readonly GlLayer gl;
+    private readonly UiTestGraphics backend = new();
     private readonly SpriteBatch batch;
     private readonly WindowLoop window;
     private readonly Mouse mouse;
@@ -13,8 +12,7 @@ internal class UiTestHarness : IDisposable
     private readonly UiRuntime runtime;
 
     internal FakeWindowHost Host => host;
-    internal UiTestGl Backend => backend;
-    internal GlLayer Gl => gl;
+    internal UiTestGraphics Backend => backend;
     internal SpriteBatch Batch => batch;
     internal WindowLoop Window => window;
     internal Mouse Mouse => mouse;
@@ -32,8 +30,7 @@ internal class UiTestHarness : IDisposable
         window = new(Host);
         mouse = new(Window);
         keyboard = new(Window);
-        gl = new(Backend);
-        batch = new(Gl);
+        batch = new(Backend);
         runtime = new(new WindowCanvas(Window), Keyboard, Mouse, Batch.Writer, 1f);
         Window.Update += Runtime.Update;
     }
@@ -64,6 +61,6 @@ internal class UiTestHarness : IDisposable
         Window.Update -= Runtime.Update;
         Runtime.Dispose();
         Batch.Dispose();
-        Gl.Dispose();
+        Backend.Dispose();
     }
 }

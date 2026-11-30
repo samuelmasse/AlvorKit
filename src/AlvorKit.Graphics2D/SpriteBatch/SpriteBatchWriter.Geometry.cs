@@ -57,9 +57,9 @@ public partial class SpriteBatchWriter
         vertices.Add(texture, new SpriteBatchVertex(pos4, color, TexCoord(texture, texCoords.BottomRight)));
     }
 
-    /// <summary>Converts a texture-space pixel coordinate into a normalized sampler coordinate.</summary>
+    /// <summary>Converts a top-left texture-space pixel coordinate into a normalized sampler coordinate.</summary>
     private static Vec2 TexCoord(Texture texture, Vec2 position) =>
-        (position.X / texture.Size.X, 1f - (position.Y / texture.Size.Y));
+        (position.X / texture.Size.X, position.Y / texture.Size.Y);
 
     /// <summary>Normalizes a canvas pixel coordinate into clip space.</summary>
     private Vec2 NormalizePosition(Vec2 position)

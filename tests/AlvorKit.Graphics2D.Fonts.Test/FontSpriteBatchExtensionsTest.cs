@@ -93,14 +93,14 @@ public sealed class FontSpriteBatchExtensionsTest
             batch.Writer.Write(fontSize, "A", (20f, 30f), color);
             batch.End();
 
-            Assert.AreEqual(1, backend.DrawElementsCalls);
-            Assert.AreEqual(36, backend.LastVertexFloats.Length);
-            Assert.AreEqual(-0.6f, backend.LastVertexFloats[0], 0.0001f);
-            Assert.AreEqual(0.46f, backend.LastVertexFloats[1], 0.0001f);
-            Assert.AreEqual(0.1f, backend.LastVertexFloats[2], 0.0001f);
-            Assert.AreEqual(0.2f, backend.LastVertexFloats[3], 0.0001f);
-            Assert.AreEqual(0.3f, backend.LastVertexFloats[4], 0.0001f);
-            Assert.AreEqual(0.4f, backend.LastVertexFloats[5], 0.0001f);
+            Assert.AreEqual(1, backend.FlushCalls);
+            Assert.AreEqual(4, backend.LastVertices.Length);
+            Assert.AreEqual(-0.6f, backend.LastVertices[0].Position.X, 0.0001f);
+            Assert.AreEqual(0.46f, backend.LastVertices[0].Position.Y, 0.0001f);
+            Assert.AreEqual(0.1f, backend.LastVertices[0].Color.X, 0.0001f);
+            Assert.AreEqual(0.2f, backend.LastVertices[0].Color.Y, 0.0001f);
+            Assert.AreEqual(0.3f, backend.LastVertices[0].Color.Z, 0.0001f);
+            Assert.AreEqual(0.4f, backend.LastVertices[0].Color.W, 0.0001f);
         }
         finally
         {

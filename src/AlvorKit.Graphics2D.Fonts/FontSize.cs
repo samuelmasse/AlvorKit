@@ -97,10 +97,11 @@ public unsafe class FontSize
         return atlases.FindFitting(glyph).Add(glyph, pixels);
     }
 
-    /// <summary>Reads a FreeType bitmap into bottom-up RGBA coverage pixels.</summary>
+    /// <summary>Reads a FreeType bitmap into top-down RGBA coverage pixels.</summary>
     private static Vec4u8[] ReadPixels(FtBitmap bitmap, int width, int height)
     {
         var pixels = new Vec4u8[width * height];
+
         if (bitmap.Buffer == 0)
             return pixels;
 
@@ -125,26 +126,28 @@ public unsafe class FontSize
         for (var y = 0; y < height; y++)
         {
             var row = RowPointer(bitmap, y, height);
+
             for (var x = 0; x < width; x++)
             {
                 var value = Marshal.ReadByte(row, x);
-                pixels[((height - y - 1) * width) + x] = (byte.MaxValue, byte.MaxValue, byte.MaxValue, value);
+                pixels[(y * width) + x] = (byte.MaxValue, byte.MaxValue, byte.MaxValue, value);
             }
         }
     }
 
-    /// <summary>Expands MSB-first packed monochrome rows into byte coverage pixels.</summary>
+    /// <summary>Expands MSB-first packed monochrome rows into top-down byte coverage pixels.</summary>
     private static void ReadMonochromePixels(FtBitmap bitmap, int width, int height, Span<Vec4u8> pixels)
     {
         for (var y = 0; y < height; y++)
         {
             var row = RowPointer(bitmap, y, height);
+
             for (var x = 0; x < width; x++)
             {
                 var source = Marshal.ReadByte(row, x >> 3);
                 var mask = 0b1000_0000 >> (x & 0b111);
                 var value = (source & mask) != 0 ? byte.MaxValue : byte.MinValue;
-                pixels[((height - y - 1) * width) + x] = (byte.MaxValue, byte.MaxValue, byte.MaxValue, value);
+                pixels[(y * width) + x] = (byte.MaxValue, byte.MaxValue, byte.MaxValue, value);
             }
         }
     }

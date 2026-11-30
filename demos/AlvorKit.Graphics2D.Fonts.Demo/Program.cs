@@ -31,8 +31,9 @@ glfw.MakeContextCurrent(window);
 glfw.SwapInterval(0);
 
 var gl = new GlLayer(new GlBackend(glfw.GetProcAddress));
-var sprites = new SpriteBatch(gl);
-var context = new FontContext(gl, new FtBackend(), sprites);
+var graphics = new OpenGLGraphics2DBackend(gl);
+var sprites = new SpriteBatch(graphics);
+var context = new FontContext(graphics, new FtBackend());
 var font = new Font(context, fontPath);
 
 var freeText = new List<string> { string.Empty };
@@ -57,17 +58,12 @@ void RenderFrame(int framebufferWidth, int framebufferHeight)
     gl.ClearColor(0.2f, 0.05f, 0.3f, 0f);
     gl.Clear(GlClearBufferMask.ColorBufferBit);
     gl.ResetClearColor();
-
-    gl.Enable(GlEnableCap.Blend);
-    gl.BlendFunc(GlBlendingFactor.SrcAlpha, GlBlendingFactor.OneMinusSrcAlpha);
+    gl.ResetViewport();
 
     sprites.Begin(clientSize);
     Draw(clientSize);
     sprites.End();
 
-    gl.Disable(GlEnableCap.Blend);
-    gl.ResetBlendFunc();
-    gl.ResetViewport();
     glfw.SwapBuffers(window);
 }
 
@@ -193,6 +189,7 @@ while (!glfw.WindowShouldClose(window))
 font.Dispose();
 context.Dispose();
 sprites.Dispose();
+graphics.Dispose();
 gl.Dispose();
 glfw.DestroyWindow(window);
 glfw.Terminate();

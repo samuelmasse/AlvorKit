@@ -26,13 +26,14 @@ public class BlendUi
     /// <summary>Gets the mouse-following tooltip builder.</summary>
     public BlendTooltipMenu Tooltip => tooltip;
 
-    /// <summary>Creates a toolkit with the default appearance and control textures owned by <paramref name="gl"/>.</summary>
-    public BlendUi(UiRuntime ui, BlendFonts fonts, GlLayer gl) : this(ui, fonts, gl, BlendPalette.Default, new BlendMetrics()) { }
+    /// <summary>Creates a toolkit with the default appearance and control textures created by <paramref name="graphics"/>.</summary>
+    public BlendUi(UiRuntime ui, BlendFonts fonts, IGraphics2DBackend graphics)
+        : this(ui, fonts, graphics, BlendPalette.Default, new BlendMetrics()) { }
 
     /// <summary>Creates a toolkit sharing the supplied appearance across its style and builders.</summary>
-    public BlendUi(UiRuntime ui, BlendFonts fonts, GlLayer gl, BlendPalette palette, BlendMetrics metrics)
+    public BlendUi(UiRuntime ui, BlendFonts fonts, IGraphics2DBackend graphics, BlendPalette palette, BlendMetrics metrics)
     {
-        s = new(ui, fonts, gl, palette, metrics);
+        s = new(ui, fonts, graphics, palette, metrics);
         scrollView = new(s);
         fields = new(s, ui.Scale, ui.Sprites, ui.Mouse, ui.Keyboard);
         dropdown = new(ui.Keyboard, s);

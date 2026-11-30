@@ -35,18 +35,19 @@ gl.GetString(GlStringName.Version, out var version);
 gl.GetString(GlStringName.ShadingLanguageVersion, out var glsl);
 log.Info("OpenGL {0} (GLSL {1}) - Esc exits. G/O/T/Y/C toggle draw modes; arrows rotate; H/V flip; F11 fullscreen.", version, glsl);
 
-var sprites = new SpriteBatch(gl);
-var texture = new Texture2D(gl, (SmallTextureSize, SmallTextureSize))
+var graphics = new OpenGLGraphics2DBackend(gl);
+var sprites = new SpriteBatch(graphics);
+var texture = new Texture2D(graphics, (SmallTextureSize, SmallTextureSize))
 {
     PixelsMipmap = Noise.Generate(SmallTextureSize),
-    MinFilter = GlTextureMinFilter.LinearMipmapLinear,
-    MagFilter = GlTextureMagFilter.Linear
+    MinFilter = TextureFilter.LinearMipmapLinear,
+    MagFilter = TextureFilter.Linear
 };
-var bigTexture = new Texture2D(gl, (BigTextureSize, BigTextureSize))
+var bigTexture = new Texture2D(graphics, (BigTextureSize, BigTextureSize))
 {
     PixelsMipmap = Noise.Generate(BigTextureSize),
-    MinFilter = GlTextureMinFilter.LinearMipmapLinear,
-    MagFilter = GlTextureMagFilter.Linear
+    MinFilter = TextureFilter.LinearMipmapLinear,
+    MagFilter = TextureFilter.Linear
 };
 
 var rotation = SpriteBatchRotation.None;
@@ -77,17 +78,13 @@ void RenderFrame(int framebufferWidth, int framebufferHeight)
     gl.Viewport(0, 0, framebufferWidth, framebufferHeight);
     gl.ClearColor(0.2f, 0.5f, 0.1f, 1f);
     gl.Clear(GlClearBufferMask.ColorBufferBit);
-    gl.Enable(GlEnableCap.Blend);
-    gl.BlendFunc(GlBlendingFactor.SrcAlpha, GlBlendingFactor.OneMinusSrcAlpha);
+    gl.ResetClearColor();
+    gl.ResetViewport();
 
     sprites.Begin(canvasSize);
     DrawSprites(canvasSize, mousePosition);
     sprites.End();
 
-    gl.ResetBlendFunc();
-    gl.Disable(GlEnableCap.Blend);
-    gl.ResetClearColor();
-    gl.ResetViewport();
     glfw.SwapBuffers(window);
 }
 
@@ -254,6 +251,7 @@ while (!glfw.WindowShouldClose(window))
 bigTexture.Dispose();
 texture.Dispose();
 sprites.Dispose();
+graphics.Dispose();
 gl.Dispose();
 glfw.DestroyWindow(window);
 glfw.Terminate();

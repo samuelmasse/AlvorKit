@@ -1,12 +1,9 @@
 namespace AlvorKit;
 
-/// <summary>Owns the reusable index buffer that expands quads into indexed triangles.</summary>
+/// <summary>Owns the reusable OpenGL index buffer that expands quads into indexed triangles.</summary>
 internal class QuadIndexBuffer(GlLayer gl) : IDisposable
 {
-    /// <summary>The tracked element-array buffer handle.</summary>
     private readonly GlBufferHandle id = gl.GenBuffer();
-
-    /// <summary>The vertex capacity represented by the current index data.</summary>
     private int capacity;
 
     /// <summary>Gets the tracked element-array buffer handle.</summary>
@@ -15,17 +12,13 @@ internal class QuadIndexBuffer(GlLayer gl) : IDisposable
     /// <summary>Gets the vertex capacity represented by the current index data.</summary>
     internal int Capacity => capacity;
 
-    /// <summary>
-    /// Ensures enough indices exist for the requested quad vertex count.
-    /// The managed array allocation occurs only when capacity grows.
-    /// </summary>
-    /// <param name="quadVertexCount">The number of quad vertices that may be drawn.</param>
+    /// <summary>Ensures enough indices exist for the requested quad vertex count.</summary>
     internal void EnsureCapacity(int quadVertexCount)
     {
         if (quadVertexCount <= capacity)
             return;
 
-        var newCapacity = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)quadVertexCount + 1u);
+        var newCapacity = (int)BitOperations.RoundUpToPowerOf2((uint)quadVertexCount + 1u);
         var indexCount = newCapacity / 4 * 6;
         var indexValues = new uint[indexCount];
         uint vertexIndex = 0;

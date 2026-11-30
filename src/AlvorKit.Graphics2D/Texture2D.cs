@@ -1,55 +1,36 @@
 namespace AlvorKit;
 
-/// <summary>Owns a two-dimensional RGBA texture and uploads pixel spans into level zero.</summary>
+/// <summary>Owns a two-dimensional RGBA8 texture and uploads top-down pixel spans into level zero.</summary>
 public class Texture2D : Texture
 {
-    /// <summary>Creates a texture using <see cref="GlTextureTarget.Texture2D"/>.</summary>
-    public Texture2D(GlLayer gl, Vec2u size) : base(gl, size, GlTextureTarget.Texture2D) { }
+    /// <summary>Creates a two-dimensional texture using the supplied graphics backend.</summary>
+    public Texture2D(IGraphics2DBackend graphics, Vec2u size) : base(graphics, size) { }
 
-    /// <summary>Creates a texture using the supplied two-dimensional target.</summary>
-    public Texture2D(GlLayer gl, Vec2u size, GlTextureTarget target) : base(gl, size, target) { }
+    /// <summary>Creates a two-dimensional texture wrapping an existing backend texture.</summary>
+    public Texture2D(ITextureBackend backend) : base(backend) { }
 
-    /// <summary>Uploads RGBA8 pixels into texture level zero.</summary>
-    public ReadOnlySpan<Vec4u8> Pixels { set => TexImage2D(value); }
+    /// <summary>Uploads top-down RGBA8 pixels into texture level zero.</summary>
+    public ReadOnlySpan<Vec4u8> Pixels { set => SetPixels(value); }
 
-    /// <summary>Uploads RGBA8 pixels into texture level zero and regenerates mipmaps.</summary>
-    public ReadOnlySpan<Vec4u8> PixelsMipmap
-    {
-        set
-        {
-            TexImage2D(value);
-            GenerateMipmap();
-        }
-    }
+    /// <summary>Uploads top-down RGBA8 pixels into texture level zero and generates mipmaps.</summary>
+    public ReadOnlySpan<Vec4u8> PixelsMipmap { set => SetPixelsMipmap(value); }
 
-    /// <summary>Uploads unmanaged pixel data into texture level zero as tightly packed RGBA unsigned bytes.</summary>
-    /// <typeparam name="T">The unmanaged pixel element type whose byte layout must match RGBA unsigned-byte data.</typeparam>
-    /// <param name="pixels">The caller-owned pixel span to upload for the duration of the call.</param>
-    /// <exception cref="ArgumentException">Thrown when the span byte count does not match the texture size.</exception>
-    public void TexImage2D<T>(ReadOnlySpan<T> pixels)
-        where T : unmanaged
+    /// <summary>Uploads unmanaged top-down pixel data into level zero as tightly packed RGBA8 bytes.</summary>
+    public void SetPixels<T>(ReadOnlySpan<T> pixels) where T : unmanaged => UploadPixels(pixels, false);
+
+    /// <summary>Uploads unmanaged top-down pixel data into level zero and generates mipmaps.</summary>
+    public void SetPixelsMipmap<T>(ReadOnlySpan<T> pixels) where T : unmanaged => UploadPixels(pixels, true);
+
+    private void UploadPixels<T>(ReadOnlySpan<T> pixels, bool generateMipmaps) where T : unmanaged
     {
         const int bytesPerPixel = 4;
 
-        var width = ((int)size.X);
-        var height = ((int)size.Y);
         var pixelBytes = MemoryMarshal.AsBytes(pixels);
-        var expectedBytes = (long)width * height * bytesPerPixel;
+        var expectedBytes = (long)Size.X * Size.Y * bytesPerPixel;
+
         if (pixelBytes.Length != expectedBytes)
             throw new ArgumentException("Pixel byte count does not match the texture size.", nameof(pixels));
 
-        gl.ActiveTexture(GlTextureUnit.Texture0);
-        gl.BindTexture(target, id);
-        gl.TexImage2D(
-            target,
-            0,
-            GlInternalFormat.Rgba8,
-            size,
-            0,
-            GlPixelFormat.Rgba,
-            GlPixelType.UnsignedByte,
-            pixelBytes);
-        gl.UnbindTexture(target);
-        gl.ResetActiveTexture();
+        Backend.Upload(pixelBytes, generateMipmaps);
     }
 }

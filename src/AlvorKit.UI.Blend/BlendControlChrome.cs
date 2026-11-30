@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Generates reusable rounded control edge textures for the Blend style.</summary>
-public class BlendControlChrome(GlLayer gl, UiScale scale)
+public class BlendControlChrome(IGraphics2DBackend graphics, UiScale scale)
 {
     private const int CoverageSamples = 64;
     private readonly Dictionary<BlendControlCapKey, Texture2D> caps = [];
@@ -58,13 +58,13 @@ public class BlendControlChrome(GlLayer gl, UiScale scale)
             }
         }
 
-        var texture = new Texture2D(gl, ((uint)key.RadiusPixels, (uint)key.HeightPixels))
+        var texture = new Texture2D(graphics, ((uint)key.RadiusPixels, (uint)key.HeightPixels))
         {
             Pixels = pixels,
-            MinFilter = GlTextureMinFilter.Nearest,
-            MagFilter = GlTextureMagFilter.Nearest,
-            WrapS = GlTextureWrapMode.ClampToEdge,
-            WrapT = GlTextureWrapMode.ClampToEdge,
+            MinFilter = TextureFilter.Nearest,
+            MagFilter = TextureFilter.Nearest,
+            WrapS = TextureWrap.ClampToEdge,
+            WrapT = TextureWrap.ClampToEdge,
         };
         return texture;
     }

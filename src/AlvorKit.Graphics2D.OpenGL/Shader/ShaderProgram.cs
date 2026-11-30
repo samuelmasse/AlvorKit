@@ -3,10 +3,7 @@ namespace AlvorKit;
 /// <summary>Owns a linked OpenGL shader program.</summary>
 public class ShaderProgram : IDisposable
 {
-    /// <summary>The strict OpenGL command surface that owns the program.</summary>
     private readonly GlLayer gl;
-
-    /// <summary>The tracked program handle.</summary>
     private readonly GlProgramHandle id;
 
     /// <summary>Gets the tracked program handle.</summary>

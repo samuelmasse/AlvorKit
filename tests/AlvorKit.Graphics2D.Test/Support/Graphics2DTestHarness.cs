@@ -9,4 +9,11 @@ internal static class Graphics2DTestHarness
         var backend = new Graphics2DTestGl();
         return (backend, new GlLayer(backend));
     }
+
+    /// <summary>Creates an OpenGL two-dimensional graphics backend over a recording GL layer.</summary>
+    internal static (Graphics2DTestGl GlBackend, GlLayer Layer, OpenGLGraphics2DBackend Graphics) CreateOpenGLBackend()
+    {
+        var (backend, gl) = CreateLayer();
+        return (backend, gl, new OpenGLGraphics2DBackend(gl, string.Empty, string.Empty));
+    }
 }

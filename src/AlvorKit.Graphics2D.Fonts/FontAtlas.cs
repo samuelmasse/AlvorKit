@@ -1,44 +1,15 @@
 namespace AlvorKit;
 
-/// <summary>Packs glyph bitmaps into one atlas texture and can repack them through a sprite batch.</summary>
+/// <summary>Packs glyph bitmaps into one atlas texture and repacks them through backend texture copies.</summary>
 internal partial class FontAtlas : IDisposable
 {
-    /// <summary>The strict OpenGL layer used for atlas uploads and repacking.</summary>
-    private readonly GlLayer gl;
-
-    /// <summary>The sprite batch used to copy glyph rectangles during repacking.</summary>
-    private readonly SpriteBatch batch;
-
-    /// <summary>The framebuffer and scratch tablet used while repacking.</summary>
-    private readonly FontBuffer buffer;
-
-    /// <summary>The glyph slots currently assigned to this atlas.</summary>
+    private readonly FontContext context;
     private readonly List<FontGlyphSlot> slots = [];
-
-    /// <summary>The atlas tablet holding current glyph pixels.</summary>
     private FontTablet tablet;
-
-    /// <summary>The skyline height used for each atlas x coordinate.</summary>
     private int[] used;
-
-    /// <summary>The next preferred x coordinate for placement.</summary>
     private int cursor;
-
-    /// <summary>Whether this atlas has already been repacked since the last glyph add.</summary>
     private bool packed;
-
-    /// <summary>Whether a previous fitting attempt failed for this atlas.</summary>
     private bool full;
-
-    /// <summary>Creates an empty atlas.</summary>
-    internal FontAtlas(GlLayer gl, SpriteBatch batch, FontBuffer buffer, GlTextureMagFilter magFilter)
-    {
-        this.gl = gl;
-        this.batch = batch;
-        this.buffer = buffer;
-        tablet = new FontTablet(gl, magFilter);
-        used = new int[tablet.Size];
-    }
 
     /// <summary>Gets the atlas tablet holding current glyph pixels.</summary>
     internal FontTablet Tablet => tablet;
@@ -49,14 +20,22 @@ internal partial class FontAtlas : IDisposable
     /// <summary>Gets a mutable reference tracking whether a previous fitting attempt failed.</summary>
     internal ref bool Full => ref full;
 
+    /// <summary>Creates an empty atlas.</summary>
+    internal FontAtlas(FontContext context, TextureFilter magFilter)
+    {
+        this.context = context;
+        tablet = new FontTablet(context.Graphics, magFilter);
+        used = new int[tablet.Size];
+    }
+
     /// <summary>Checks whether the glyph fits in the atlas using the current skyline.</summary>
     internal bool Fits(FontGlyph glyph)
     {
         var (_, y) = NextSlot(glyph);
-        return y + ((int)glyph.Box.Y) <= tablet.Size;
+        return y + (int)glyph.Box.Y <= tablet.Size;
     }
 
-    /// <summary>Adds one rendered glyph bitmap to the atlas.</summary>
+    /// <summary>Adds one rendered top-down glyph bitmap to the atlas.</summary>
     internal FontGlyphSlot Add(FontGlyph glyph, ReadOnlySpan<Vec4u8> pixels)
     {
         var (x, y) = NextSlot(glyph);
@@ -64,7 +43,7 @@ internal partial class FontAtlas : IDisposable
         Advance(glyph, x, y);
         packed = false;
 
-        var slot = new FontGlyphSlot(glyph, tablet.Texture, (((uint)x), ((uint)y)));
+        var slot = new FontGlyphSlot(glyph, tablet.Texture, ((uint)x, (uint)y));
         slots.Add(slot);
         return slot;
     }

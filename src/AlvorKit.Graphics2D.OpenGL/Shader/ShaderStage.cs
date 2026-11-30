@@ -3,10 +3,7 @@ namespace AlvorKit;
 /// <summary>Owns a compiled OpenGL shader stage.</summary>
 public class ShaderStage : IDisposable
 {
-    /// <summary>The strict OpenGL command surface that owns the shader.</summary>
     private readonly GlLayer gl;
-
-    /// <summary>The tracked shader handle.</summary>
     private readonly GlShaderHandle id;
 
     /// <summary>Gets the tracked shader handle.</summary>

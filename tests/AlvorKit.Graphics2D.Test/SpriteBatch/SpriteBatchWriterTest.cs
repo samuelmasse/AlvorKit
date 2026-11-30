@@ -16,10 +16,10 @@ public sealed class SpriteBatchWriterTest
         Assert.AreEqual(4, fixture.Vertices.VertexCount);
         Assert.AreEqual(1, fixture.Vertices.Sections.Length);
         Assert.AreSame(fixture.Texture, fixture.Vertices.SectionTextures(0)[0]);
-        AssertVertex(fixture.Vertices.Vertices[0], (-0.8f, 0.8f), (0.25f, 0.75f));
-        AssertVertex(fixture.Vertices.Vertices[1], (-0.4f, 0.8f), (0.75f, 0.75f));
-        AssertVertex(fixture.Vertices.Vertices[2], (-0.8f, 0.4f), (0.25f, 0.25f));
-        AssertVertex(fixture.Vertices.Vertices[3], (-0.4f, 0.4f), (0.75f, 0.25f));
+        AssertVertex(fixture.Vertices.Vertices[0], (-0.8f, 0.8f), (0.25f, 0.25f));
+        AssertVertex(fixture.Vertices.Vertices[1], (-0.4f, 0.8f), (0.75f, 0.25f));
+        AssertVertex(fixture.Vertices.Vertices[2], (-0.8f, 0.4f), (0.25f, 0.75f));
+        AssertVertex(fixture.Vertices.Vertices[3], (-0.4f, 0.4f), (0.75f, 0.75f));
     }
 
     /// <summary>Clipping outside the draw rectangle skips vertex generation.</summary>
@@ -52,10 +52,10 @@ public sealed class SpriteBatchWriterTest
             SpriteBatchRotation.None,
             SpriteBatchFlip.Horizontal);
 
-        AssertVertex(fixture.Vertices.Vertices[0], (-1f, 1f), (1f, 1f));
-        AssertVertex(fixture.Vertices.Vertices[1], (-0.6f, 1f), (0.5f, 1f));
-        AssertVertex(fixture.Vertices.Vertices[2], (-1f, 0.2f), (1f, 0f));
-        AssertVertex(fixture.Vertices.Vertices[3], (-0.6f, 0.2f), (0.5f, 0f));
+        AssertVertex(fixture.Vertices.Vertices[0], (-1f, 1f), (1f, 0f));
+        AssertVertex(fixture.Vertices.Vertices[1], (-0.6f, 1f), (0.5f, 0f));
+        AssertVertex(fixture.Vertices.Vertices[2], (-1f, 0.2f), (1f, 1f));
+        AssertVertex(fixture.Vertices.Vertices[3], (-0.6f, 0.2f), (0.5f, 1f));
     }
 
     /// <summary>Right-angle rotation preserves texture-coordinate corner mapping.</summary>
@@ -74,10 +74,10 @@ public sealed class SpriteBatchWriterTest
             SpriteBatchRotation.Clockwise90,
             SpriteBatchFlip.None);
 
-        AssertVertex(fixture.Vertices.Vertices[0], (-1f, 1f), (0f, 0f));
-        AssertVertex(fixture.Vertices.Vertices[1], (-0.2f, 1f), (0f, 1f));
-        AssertVertex(fixture.Vertices.Vertices[2], (-1f, 0.2f), (1f, 0f));
-        AssertVertex(fixture.Vertices.Vertices[3], (-0.2f, 0.2f), (1f, 1f));
+        AssertVertex(fixture.Vertices.Vertices[0], (-1f, 1f), (0f, 1f));
+        AssertVertex(fixture.Vertices.Vertices[1], (-0.2f, 1f), (0f, 0f));
+        AssertVertex(fixture.Vertices.Vertices[2], (-1f, 0.2f), (1f, 1f));
+        AssertVertex(fixture.Vertices.Vertices[3], (-0.2f, 0.2f), (1f, 0f));
     }
 
     /// <summary>Zero or negative destination and source sizes skip vertex generation.</summary>
@@ -252,8 +252,8 @@ public sealed class SpriteBatchWriterTest
     /// <summary>Creates a writer with a 100 by 100 canvas and a 40 by 40 texture.</summary>
     private static WriterFixture CreateWriter()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        var texture = new Texture(gl, (40u, 40u), GlTextureTarget.Texture2D);
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        var texture = new Texture(graphics, (40u, 40u));
         var canvas = new SpriteBatchCanvas { Size = (100f, 100f) };
         var vertices = new SpriteBatchVertices(16);
         return new WriterFixture(texture, vertices, new SpriteBatchWriter(texture, canvas, vertices));

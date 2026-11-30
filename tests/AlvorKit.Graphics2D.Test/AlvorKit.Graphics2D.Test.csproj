@@ -2,6 +2,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\AlvorKit.Maths\AlvorKit.Maths.csproj" />
-        <ProjectReference Include="..\..\src\AlvorKit.Graphics2D\AlvorKit.Graphics2D.csproj" />
+        <ProjectReference Include="..\..\src\AlvorKit.Graphics2D.OpenGL\AlvorKit.Graphics2D.OpenGL.csproj" />
     </ItemGroup>
 </Project>

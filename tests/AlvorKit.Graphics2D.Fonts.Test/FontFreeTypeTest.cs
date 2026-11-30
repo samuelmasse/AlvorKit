@@ -8,9 +8,8 @@ public sealed class FontFreeTypeTest
     [TestMethod]
     public void Font_WithInterFont_LoadsGlyphFromFileAndCopiedMemory()
     {
-        var (_, gl) = FontsTestHarness.CreateLayer();
-        using var batch = new SpriteBatch(gl);
-        using var context = new FontContext(gl, new FtBackend(), batch);
+        using var graphics = new FontsTestGraphics();
+        using var context = new FontContext(graphics, new FtBackend());
         var fontBytes = File.ReadAllBytes(InterFontPath());
 
         using var fileFont = new Font(context, InterFontPath());
@@ -30,9 +29,8 @@ public sealed class FontFreeTypeTest
     [TestMethod]
     public void Font_WhenFreeTypeCallFails_ThrowsFontException()
     {
-        var (_, gl) = FontsTestHarness.CreateLayer();
-        using var batch = new SpriteBatch(gl);
-        using var context = new FontContext(gl, new FtBackend(), batch);
+        using var graphics = new FontsTestGraphics();
+        using var context = new FontContext(graphics, new FtBackend());
 
         var exception = Assert.ThrowsException<FontException>(() => new Font(context, MissingFontPath()));
 

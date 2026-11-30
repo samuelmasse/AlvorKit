@@ -71,7 +71,8 @@ log.Info("Line case board is numbered left-to-right, top-to-bottom.");
 log.Info("Dotted white center and pale rails show the expected line lane; colored fill is SpriteBatchWriter.DrawLine output.");
 PrintCaseLegend();
 
-var sprites = new SpriteBatch(gl);
+var graphics = new OpenGLGraphics2DBackend(gl);
+var sprites = new SpriteBatch(graphics);
 
 // Draws one deterministic frame from the current framebuffer size.
 void RenderFrame(int framebufferWidth, int framebufferHeight)
@@ -83,17 +84,13 @@ void RenderFrame(int framebufferWidth, int framebufferHeight)
     gl.Viewport(0, 0, framebufferWidth, framebufferHeight);
     gl.ClearColor(0.055f, 0.065f, 0.08f, 1f);
     gl.Clear(GlClearBufferMask.ColorBufferBit);
-    gl.Enable(GlEnableCap.Blend);
-    gl.BlendFunc(GlBlendingFactor.SrcAlpha, GlBlendingFactor.OneMinusSrcAlpha);
+    gl.ResetClearColor();
+    gl.ResetViewport();
 
     sprites.Begin(canvasSize);
     DrawLineCaseBoard(canvasSize);
     sprites.End();
 
-    gl.ResetBlendFunc();
-    gl.Disable(GlEnableCap.Blend);
-    gl.ResetClearColor();
-    gl.ResetViewport();
     glfw.SwapBuffers(window);
 }
 
@@ -352,6 +349,7 @@ while (!glfw.WindowShouldClose(window))
 }
 
 sprites.Dispose();
+graphics.Dispose();
 gl.Dispose();
 glfw.DestroyWindow(window);
 glfw.Terminate();

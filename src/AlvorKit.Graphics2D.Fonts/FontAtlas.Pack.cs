@@ -12,22 +12,30 @@ internal partial class FontAtlas
             return;
 
         var ordered = OrderedSlots();
-        batch.Begin(buffer.Tablet.Texture.Size);
-        used = new int[buffer.Tablet.Size];
+        var scratch = context.ScratchTablet;
+        var regions = new List<TextureCopyRegion>(ordered.Count);
+        used = new int[scratch.Size];
         cursor = 0;
 
         foreach (var slot in ordered)
         {
             var (x, y) = NextSlot(slot.Glyph);
-            batch.Writer.Draw(tablet.Texture, (x, y), slot.Glyph.Box, slot.Position, slot.Glyph.Box);
+            Vec2u destination = ((uint)x, (uint)y);
+
+            if (slot.Glyph.Box.X > 0 && slot.Glyph.Box.Y > 0)
+                regions.Add(new(slot.Position, destination, slot.Glyph.Box));
+
             Advance(slot.Glyph, x, y);
-            slot.Texture = buffer.Tablet.Texture;
-            slot.Position = (((uint)x), ((uint)y));
+            slot.Texture = scratch.Texture;
+            slot.Position = destination;
         }
 
-        RenderRepackedAtlas();
-        buffer.Tablet.SetMagFilter(tablet.MagFilter);
-        (tablet, buffer.Tablet) = (buffer.Tablet, tablet);
+        if (regions.Count == 0)
+            return;
+
+        context.Graphics.CopyTextureRegions(tablet.Texture.Backend, scratch.Texture.Backend, CollectionsMarshal.AsSpan(regions));
+        scratch.SetMagFilter(tablet.MagFilter);
+        (tablet, context.ScratchTablet) = (scratch, tablet);
     }
 
     /// <summary>Checks whether the descending-height layout fits without changing current placement.</summary>
@@ -39,11 +47,13 @@ internal partial class FontAtlas
         cursor = 0;
 
         var canPack = true;
+
         foreach (var slot in OrderedSlots())
         {
             var (x, y) = NextSlot(slot.Glyph);
             Advance(slot.Glyph, x, y);
-            if (y + ((int)slot.Glyph.Box.Y) <= tablet.Size)
+
+            if (y + (int)slot.Glyph.Box.Y <= tablet.Size)
                 continue;
 
             canPack = false;
@@ -53,22 +63,6 @@ internal partial class FontAtlas
         cursor = previousCursor;
         used = previousUsed;
         return canPack;
-    }
-
-    /// <summary>Renders the queued repack sprite batch into the scratch atlas texture.</summary>
-    private void RenderRepackedAtlas()
-    {
-        gl.BindFramebuffer(GlFramebufferTarget.Framebuffer, buffer.Framebuffer);
-        gl.FramebufferTexture(GlFramebufferTarget.Framebuffer, GlFramebufferAttachment.ColorAttachment0, buffer.Tablet.Texture.Id, 0);
-        gl.DrawBuffer(GlDrawBufferMode.ColorAttachment0);
-        gl.Viewport(buffer.Tablet.Texture.Size);
-        gl.ClearColor(0f, 0f, 0f, 0f);
-        gl.Clear(GlClearBufferMask.ColorBufferBit);
-        gl.ResetClearColor();
-        batch.End();
-        gl.ResetViewport();
-        gl.ResetDrawBuffers();
-        gl.UnbindFramebuffer(GlFramebufferTarget.Framebuffer);
     }
 
     /// <summary>Copies slots into descending glyph-height order.</summary>

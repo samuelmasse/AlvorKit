@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Builds the GLSL source used by the default sprite batch shader.</summary>
+/// <summary>Builds the GLSL source used by the default OpenGL sprite batch shader.</summary>
 internal static class SpriteBatchShaderSource
 {
     /// <summary>Returns the default vertex shader source.</summary>
@@ -21,7 +21,7 @@ internal static class SpriteBatchShaderSource
             fragColor = inColor;
             fragTexCoord = inTexCoord;
             fragTexIndex = inTexIndex;
-            gl_Position = vec4(inPosition, -1, 1);
+            gl_Position = vec4(inPosition, 0, 1);
         }
         """;
 

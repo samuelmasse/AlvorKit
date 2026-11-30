@@ -1,50 +1,52 @@
 namespace AlvorKit;
 
-/// <summary>Tests texture ownership and strict bind behavior.</summary>
+/// <summary>Tests texture ownership, pixel upload validation, and OpenGL backend interop.</summary>
 [TestClass]
-public sealed class TextureTest
+public class TextureTest
 {
-    /// <summary>Texture construction stores the generated handle, size, and target.</summary>
+    /// <summary>Texture construction stores the backend handle and size.</summary>
     [TestMethod]
     public void Constructor_SetsProperties()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture(gl, (12u, 24u), GlTextureTarget.Texture2D);
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture(graphics, (12u, 24u));
 
-        Assert.AreNotEqual(default, texture.Id);
+        Assert.AreNotEqual(default, texture.GetGlHandle());
         Assert.AreEqual(new Vec2u(12u, 24u), texture.Size);
-        Assert.AreEqual(GlTextureTarget.Texture2D, texture.Target);
+        graphics.Dispose();
     }
 
     /// <summary>Disposing an unbound texture deletes the tracked handle.</summary>
     [TestMethod]
     public void Dispose_WhenUnbound_DeletesTexture()
     {
-        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
-        var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
-        var id = (uint)texture.Id;
+        var (backend, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        var texture = new Texture(graphics, (1u, 1u));
+        var id = (uint)texture.GetGlHandle();
 
         texture.Dispose();
 
         CollectionAssert.Contains(backend.Deleted, id);
+        graphics.Dispose();
     }
 
     /// <summary>Unbinding a texture that was never bound surfaces the layer's strict state error.</summary>
     [TestMethod]
     public void Unbind_WhenNotBound_Throws()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture(graphics, (1u, 1u));
 
         Assert.Throws<GlNotBoundException>(() => texture.Unbind(GlTextureUnit.Texture0));
+        graphics.Dispose();
     }
 
     /// <summary>Binding over an existing live binding surfaces the layer's strict state error.</summary>
     [TestMethod]
     public void Bind_WhenAlreadyBound_Throws()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        var texture = new Texture(graphics, (1u, 1u));
 
         texture.Bind(GlTextureUnit.Texture0);
 
@@ -55,49 +57,55 @@ public sealed class TextureTest
     [TestMethod]
     public void BindAndUnbind_Succeeds()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture(graphics, (1u, 1u));
 
         texture.Bind(GlTextureUnit.Texture0);
         texture.Unbind(GlTextureUnit.Texture0);
+        graphics.Dispose();
     }
 
     /// <summary>Texture2D supports repeated level-zero pixel uploads.</summary>
     [TestMethod]
     public void SetPixels_MultipleTimes_UploadsBothSpans()
     {
-        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture2D(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        var (backend, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture2D(graphics, (1u, 1u));
+        var callsBefore = backend.TexImage2DCalls;
         Vec4u8[] first = [(1, 2, 3, 4)];
         Vec4u8[] second = [(5, 6, 7, 8)];
 
         texture.Pixels = first;
         texture.Pixels = second;
 
-        Assert.AreEqual(2, backend.TexImage2DCalls);
+        Assert.AreEqual(callsBefore + 2, backend.TexImage2DCalls);
         Assert.AreEqual(GlInternalFormat.Rgba8, backend.LastTexImage2DInternalFormat);
+        graphics.Dispose();
     }
 
     /// <summary>Generic byte uploads succeed when the span contains exactly one RGBA8 value per texture pixel.</summary>
     [TestMethod]
-    public void TexImage2D_WithExactByteCount_UploadsPixels()
+    public void SetPixels_WithExactByteCount_UploadsPixels()
     {
-        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture2D(gl, (2u, 1u), GlTextureTarget.Texture2D);
+        var (backend, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture2D(graphics, (2u, 1u));
+        var callsBefore = backend.TexImage2DCalls;
         byte[] pixels = [1, 2, 3, 4, 5, 6, 7, 8];
 
-        texture.TexImage2D(pixels);
+        texture.SetPixels<byte>(pixels);
 
-        Assert.AreEqual(1, backend.TexImage2DCalls);
+        Assert.AreEqual(callsBefore + 1, backend.TexImage2DCalls);
         Assert.AreEqual(GlInternalFormat.Rgba8, backend.LastTexImage2DInternalFormat);
+        graphics.Dispose();
     }
 
     /// <summary>Pixel uploads reject spans whose byte count does not match the texture size.</summary>
     [TestMethod]
     public void SetPixels_WithWrongByteCount_ThrowsBeforeUpload()
     {
-        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture2D(gl, (2u, 1u), GlTextureTarget.Texture2D);
+        var (backend, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture2D(graphics, (2u, 1u));
+        var callsBefore = backend.TexImage2DCalls;
         Vec4u8[] pixels = [(1, 2, 3, 4)];
 
         var exception = Assert.ThrowsException<ArgumentException>(() =>
@@ -106,51 +114,45 @@ public sealed class TextureTest
         });
 
         Assert.AreEqual("pixels", exception.ParamName);
-        Assert.AreEqual(0, backend.TexImage2DCalls);
+        Assert.AreEqual(callsBefore, backend.TexImage2DCalls);
+        graphics.Dispose();
     }
 
     /// <summary>PixelsMipmap uploads pixels and then regenerates texture mipmaps.</summary>
     [TestMethod]
     public void SetPixelsMipmap_UploadsAndGeneratesMipmap()
     {
-        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture2D(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        var (backend, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture2D(graphics, (1u, 1u));
+        var callsBefore = backend.TexImage2DCalls;
         Vec4u8[] pixels = [(0xFF, 0xFF, 0xFF, 0xFF)];
 
         texture.PixelsMipmap = pixels;
 
-        Assert.AreEqual(1, backend.TexImage2DCalls);
+        Assert.AreEqual(callsBefore + 1, backend.TexImage2DCalls);
         Assert.AreEqual(GlInternalFormat.Rgba8, backend.LastTexImage2DInternalFormat);
         Assert.AreEqual(1, backend.GenerateMipmapCalls);
+        graphics.Dispose();
     }
 
-    /// <summary>Texture parameter convenience properties forward to integer texture parameters.</summary>
+    /// <summary>Texture parameter convenience properties update sampling state.</summary>
     [TestMethod]
     public void FilterAndWrapProperties_SetTextureParameters()
     {
-        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
-        using var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D)
+        var (backend, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var texture = new Texture(graphics, (1u, 1u))
         {
-            MinFilter = GlTextureMinFilter.LinearMipmapLinear,
-            MagFilter = GlTextureMagFilter.Linear,
-            WrapS = GlTextureWrapMode.Repeat,
-            WrapT = GlTextureWrapMode.ClampToEdge
+            MinFilter = TextureFilter.LinearMipmapLinear,
+            MagFilter = TextureFilter.Linear,
+            WrapS = TextureWrap.Repeat,
+            WrapT = TextureWrap.ClampToEdge
         };
 
-        Assert.AreEqual(4, backend.TexParameterCalls);
-    }
-
-    /// <summary>Texture2D constructors preserve sizes and targets.</summary>
-    [TestMethod]
-    public void Texture2D_Constructors_SetProperties()
-    {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        using var defaultTarget = new Texture2D(gl, (2u, 2u));
-        using var explicitTarget = new Texture2D(gl, (3u, 3u), GlTextureTarget.TextureRectangle);
-
-        Assert.AreEqual(new Vec2u(2u, 2u), defaultTarget.Size);
-        Assert.AreEqual(GlTextureTarget.Texture2D, defaultTarget.Target);
-        Assert.AreEqual(new Vec2u(3u, 3u), explicitTarget.Size);
-        Assert.AreEqual(GlTextureTarget.TextureRectangle, explicitTarget.Target);
+        Assert.IsTrue(backend.TexParameterCalls >= 4);
+        Assert.AreEqual(TextureFilter.LinearMipmapLinear, texture.MinFilter);
+        Assert.AreEqual(TextureFilter.Linear, texture.MagFilter);
+        Assert.AreEqual(TextureWrap.Repeat, texture.WrapS);
+        Assert.AreEqual(TextureWrap.ClampToEdge, texture.WrapT);
+        graphics.Dispose();
     }
 }

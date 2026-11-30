@@ -22,8 +22,7 @@ public class FontSizeTest
             Assert.AreEqual(Vec2u.Zero, first.Glyph.Box);
             Assert.AreSame(font.Textures[0], first.Texture);
             Assert.AreEqual(1, driver.LoadGlyphCount);
-            Assert.AreEqual(GlInternalFormat.Rgba8, backend.LastTexImage2DInternalFormat);
-            Assert.AreEqual(0, backend.TexSubImage2DCalls);
+            Assert.AreEqual(0, backend.UploadRegionCalls);
         }
         finally
         {
@@ -64,9 +63,9 @@ public class FontSizeTest
         }
     }
 
-    /// <summary>Rendered glyph bytes are converted to bottom-up RGBA coverage and uploaded to the atlas.</summary>
+    /// <summary>Rendered glyph bytes are converted to top-down RGBA coverage and uploaded to the atlas.</summary>
     [TestMethod]
-    public void GlyphSlot_RenderedGlyph_UploadsBottomUpRgbaPixels()
+    public void GlyphSlot_RenderedGlyph_UploadsTopDownRgbaPixels()
     {
         var (backend, driver, batch, context) = FontsTestHarness.CreateContext();
         driver.SetGlyph(new Rune('A'), 2, 2, 1, 3, 6.5f, [1, 2, 3, 4]);
@@ -78,16 +77,16 @@ public class FontSizeTest
             Assert.AreEqual(new Vec2u(2u, 2u), slot.Glyph.Box);
             Assert.AreEqual(new Vec2i(1, 3), slot.Glyph.Bearing);
             Assert.AreEqual(6.5f, slot.Glyph.Advance);
-            Assert.AreEqual((0, 2046, 2, 2), backend.LastTexSubImage);
+            Assert.AreEqual((new Vec2u(0u, 0u), new Vec2u(2u, 2u)), backend.LastUploadRegion);
             CollectionAssert.AreEqual(
                 new byte[]
                 {
-                    255, 255, 255, 3,
-                    255, 255, 255, 4,
                     255, 255, 255, 1,
-                    255, 255, 255, 2
+                    255, 255, 255, 2,
+                    255, 255, 255, 3,
+                    255, 255, 255, 4
                 },
-                backend.LastTexSubImageBytes);
+                backend.LastUploadRegionBytes);
         }
         finally
         {
@@ -97,7 +96,7 @@ public class FontSizeTest
         }
     }
 
-    /// <summary>A packed monochrome glyph expands MSB-first bits into bottom-up RGBA coverage.</summary>
+    /// <summary>A packed monochrome glyph expands MSB-first bits into top-down RGBA coverage.</summary>
     [TestMethod]
     public void GlyphSlot_MonochromeGlyph_ExpandsPackedBits()
     {
@@ -108,11 +107,12 @@ public class FontSizeTest
             using var font = new Font(context, "Unscii8Thin.pcf");
             var slot = font.Size(8).GlyphSlot(new Rune('A'));
             var coverage = new byte[8];
+
             for (var index = 0; index < coverage.Length; index++)
-                coverage[index] = backend.LastTexSubImageBytes[(index * 4) + 3];
+                coverage[index] = backend.LastUploadRegionBytes[(index * 4) + 3];
 
             Assert.AreEqual(new Vec2u(4u, 2u), slot.Glyph.Box);
-            CollectionAssert.AreEqual(new byte[] { 0, 255, 0, 255, 255, 0, 255, 0 }, coverage);
+            CollectionAssert.AreEqual(new byte[] { 255, 0, 255, 0, 0, 255, 0, 255 }, coverage);
         }
         finally
         {
@@ -171,8 +171,7 @@ public class FontSizeTest
             Assert.AreEqual(new Vec2u(7u, 0u), first.Position);
             Assert.AreEqual(new Vec2u(4u, 0u), second.Position);
             Assert.AreEqual(new Vec2u(0u, 0u), third.Position);
-            Assert.AreEqual(1, backend.FramebufferTextureCalls);
-            Assert.AreEqual(1, backend.DrawElementsCalls);
+            Assert.AreEqual(1, backend.CopyRegionCalls);
         }
         finally
         {
@@ -186,25 +185,25 @@ public class FontSizeTest
     [TestMethod]
     public void ForcePack_PreservesEachFontsMagnificationFilter()
     {
-        var (backend, driver, batch, context) = FontsTestHarness.CreateContext();
+        var (_, driver, batch, context) = FontsTestHarness.CreateContext();
         driver.SetGlyph(new Rune('A'), 2, 2);
 
         try
         {
-            using var pixel = new Font(context, new FontOptions { File = "Pixel.ttf", MagFilter = GlTextureMagFilter.Nearest });
+            using var pixel = new Font(context, new FontOptions { File = "Pixel.ttf", MagFilter = TextureFilter.Nearest });
             using var smooth = new Font(context, "Smooth.ttf");
             var pixelGlyph = pixel.Size(9).GlyphSlot(new Rune('A'));
             var smoothGlyph = smooth.Size(9).GlyphSlot(new Rune('A'));
             var firstAtlas = pixelGlyph.Texture;
-            Assert.AreEqual(GlTextureMagFilter.Nearest, backend.MagFilters[firstAtlas.Id]);
-            Assert.AreEqual(GlTextureMagFilter.Linear, backend.MagFilters[smoothGlyph.Texture.Id]);
+            Assert.AreEqual(TextureFilter.Nearest, ((FontsTestTexture)firstAtlas.Backend).MagFilter);
+            Assert.AreEqual(TextureFilter.Linear, ((FontsTestTexture)smoothGlyph.Texture.Backend).MagFilter);
 
             pixel.ForcePack();
             smooth.ForcePack();
 
             Assert.AreSame(firstAtlas, smoothGlyph.Texture);
-            Assert.AreEqual(GlTextureMagFilter.Linear, backend.MagFilters[smoothGlyph.Texture.Id]);
-            Assert.AreEqual(GlTextureMagFilter.Nearest, backend.MagFilters[pixelGlyph.Texture.Id]);
+            Assert.AreEqual(TextureFilter.Linear, ((FontsTestTexture)smoothGlyph.Texture.Backend).MagFilter);
+            Assert.AreEqual(TextureFilter.Nearest, ((FontsTestTexture)pixelGlyph.Texture.Backend).MagFilter);
         }
         finally
         {

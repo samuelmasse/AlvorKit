@@ -16,10 +16,10 @@ public class SpriteBatchTransformTest
             SpriteBatchFlip.Horizontal);
 
         Assert.AreEqual(4, fixture.Vertices.VertexCount);
-        AssertVertex(fixture.Vertices.Vertices[0], (30, 40), (0.7f, 0.7f));
-        AssertVertex(fixture.Vertices.Vertices[1], (30, 80), (0.2f, 0.7f));
-        AssertVertex(fixture.Vertices.Vertices[2], (20, 40), (0.7f, 0.45f));
-        AssertVertex(fixture.Vertices.Vertices[3], (20, 80), (0.2f, 0.45f));
+        AssertVertex(fixture.Vertices.Vertices[0], (30, 40), (0.7f, 0.3f));
+        AssertVertex(fixture.Vertices.Vertices[1], (30, 80), (0.2f, 0.3f));
+        AssertVertex(fixture.Vertices.Vertices[2], (20, 40), (0.7f, 0.55f));
+        AssertVertex(fixture.Vertices.Vertices[3], (20, 80), (0.2f, 0.55f));
     }
 
     /// <summary>Clipping a rotated sprite interpolates the texture mapping along every generated edge.</summary>
@@ -40,7 +40,7 @@ public class SpriteBatchTransformTest
             var localX = ((p.X - 40) + (p.Y - 20)) / MathF.Sqrt(2);
             var localY = (-(p.X - 40) + (p.Y - 20)) / MathF.Sqrt(2);
             Assert.AreEqual(localX / 40, vertex.TexCoord.X, 0.0001f);
-            Assert.AreEqual(1 - localY / 40, vertex.TexCoord.Y, 0.0001f);
+            Assert.AreEqual(localY / 40, vertex.TexCoord.Y, 0.0001f);
         }
     }
 
@@ -85,8 +85,8 @@ public class SpriteBatchTransformTest
     /// <summary>Constructs a writer with real vertex collection and a recording GL layer.</summary>
     private static Fixture Create()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
-        var texture = new Texture(gl, (40u, 40u), GlTextureTarget.Texture2D);
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        var texture = new Texture(graphics, (40u, 40u));
         var vertices = new SpriteBatchVertices(16);
         var canvas = new SpriteBatchCanvas { Size = (100, 100) };
         return new Fixture(texture, vertices, new SpriteBatchWriter(texture, canvas, vertices));

@@ -8,9 +8,9 @@ public sealed class SpriteBatchVerticesTest
     [TestMethod]
     public void Add_OneValue_HasCorrectValue()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
         var vertices = new SpriteBatchVertices(16);
-        using var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        using var texture = new Texture(graphics, (1u, 1u));
 
         vertices.Add(texture, new SpriteBatchVertex { Position = (34f, 354f) });
 
@@ -27,9 +27,9 @@ public sealed class SpriteBatchVerticesTest
     [TestMethod]
     public void Add_OneValueThenReset_HasNoValues()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
         var vertices = new SpriteBatchVertices(16);
-        using var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        using var texture = new Texture(graphics, (1u, 1u));
         vertices.Add(texture, new SpriteBatchVertex { Position = (34f, 354f) });
 
         vertices.Reset();
@@ -42,9 +42,9 @@ public sealed class SpriteBatchVerticesTest
     [TestMethod]
     public void Add_SameValueMultipleTimes_HasCorrectValues()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
         var vertices = new SpriteBatchVertices(16);
-        using var texture = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        using var texture = new Texture(graphics, (1u, 1u));
         var vertex = new SpriteBatchVertex { Position = (34f, 354f) };
 
         for (var i = 0; i < 64; i++)
@@ -63,10 +63,10 @@ public sealed class SpriteBatchVerticesTest
     [TestMethod]
     public void Add_InterleavedTextures_AssignsCorrectSlots()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
         var vertices = new SpriteBatchVertices(16);
-        using var textureA = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
-        using var textureB = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        using var textureA = new Texture(graphics, (1u, 1u));
+        using var textureB = new Texture(graphics, (1u, 1u));
 
         vertices.Add(textureA, new SpriteBatchVertex { Position = Vec2.Zero });
         vertices.Add(textureB, new SpriteBatchVertex { Position = Vec2.One });
@@ -84,11 +84,11 @@ public sealed class SpriteBatchVerticesTest
     [TestMethod]
     public void Add_ExceedingMaxSlots_CreatesNewSection()
     {
-        var (_, gl) = Graphics2DTestHarness.CreateLayer();
+        var (_, _, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
         var vertices = new SpriteBatchVertices(2);
-        using var textureA = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
-        using var textureB = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
-        using var textureC = new Texture(gl, (1u, 1u), GlTextureTarget.Texture2D);
+        using var textureA = new Texture(graphics, (1u, 1u));
+        using var textureB = new Texture(graphics, (1u, 1u));
+        using var textureC = new Texture(graphics, (1u, 1u));
 
         vertices.Add(textureA, new SpriteBatchVertex { Position = Vec2.Zero });
         vertices.Add(textureB, new SpriteBatchVertex { Position = Vec2.One });

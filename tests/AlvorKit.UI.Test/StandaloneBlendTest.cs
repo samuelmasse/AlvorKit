@@ -19,11 +19,11 @@ public class StandaloneBlendTest
     public void Button_ReceivesWindowInputAndSubmitsSpriteDraws()
     {
         using var h = new UiTestHarness();
-        using var context = new FontContext(h.Gl, new FtBackend(), h.Batch);
+        using var context = new FontContext(h.Backend, new FtBackend());
         var fonts = new BlendFonts(options => new Font(context, options));
         using var regular = fonts.Regular;
         using var semiBold = fonts.SemiBold;
-        var blend = new BlendUi(h.Runtime, fonts, h.Gl);
+        var blend = new BlendUi(h.Runtime, fonts, h.Backend);
         var clicks = 0;
         Node(h.Ui, out var button)
             .Mutate(blend.S.Button)

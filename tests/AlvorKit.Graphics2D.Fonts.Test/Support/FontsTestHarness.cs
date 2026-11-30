@@ -1,22 +1,15 @@
 namespace AlvorKit;
 
-/// <summary>Creates shared Graphics2D font test fixtures.</summary>
+/// <summary>Creates shared API-agnostic Graphics2D font test fixtures.</summary>
 internal static class FontsTestHarness
 {
-    /// <summary>Creates a recording backend wrapped in a strict OpenGL layer.</summary>
-    internal static (FontsTestGl Backend, GlLayer Layer) CreateLayer()
+    /// <summary>Creates a complete font context around fake graphics and FreeType backends.</summary>
+    internal static (FontsTestGraphics Backend, FontsTestFt FreeType, SpriteBatch Batch, FontContext Context) CreateContext()
     {
-        var backend = new FontsTestGl();
-        return (backend, new GlLayer(backend));
-    }
-
-    /// <summary>Creates a complete font context around fake OpenGL and FreeType bindings.</summary>
-    internal static (FontsTestGl Backend, FontsTestFt FreeType, SpriteBatch Batch, FontContext Context) CreateContext()
-    {
-        var (backend, gl) = CreateLayer();
+        var backend = new FontsTestGraphics();
         var driver = new FontsTestFt();
-        var batch = new SpriteBatch(gl);
-        var context = new FontContext(gl, driver, batch);
+        var batch = new SpriteBatch(backend);
+        var context = new FontContext(backend, driver);
         return (backend, driver, batch, context);
     }
 }

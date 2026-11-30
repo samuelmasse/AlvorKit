@@ -6,22 +6,8 @@ internal class FontTablet : IDisposable
     /// <summary>The square atlas edge length in pixels.</summary>
     internal const int DefaultSize = 2048;
 
-    /// <summary>The strict OpenGL layer that owns the atlas texture.</summary>
-    private readonly GlLayer gl;
-
-    /// <summary>The atlas texture.</summary>
     private readonly Texture texture;
-
-    private GlTextureMagFilter magFilter;
-
-    /// <summary>Creates an empty RGBA atlas texture.</summary>
-    internal FontTablet(GlLayer gl, GlTextureMagFilter magFilter = GlTextureMagFilter.Linear)
-    {
-        this.gl = gl;
-        this.magFilter = magFilter;
-        texture = new Texture(gl, (DefaultSize, DefaultSize), GlTextureTarget.Texture2D);
-        AllocateTexture();
-    }
+    private TextureFilter magFilter;
 
     /// <summary>Gets the square atlas edge length in pixels.</summary>
     internal int Size => DefaultSize;
@@ -29,46 +15,32 @@ internal class FontTablet : IDisposable
     /// <summary>Gets the atlas texture.</summary>
     internal Texture Texture => texture;
 
-    internal GlTextureMagFilter MagFilter => magFilter;
+    /// <summary>Gets the magnification filter configured for this tablet.</summary>
+    internal TextureFilter MagFilter => magFilter;
 
-    /// <summary>Applies the owning font's filter when the scratch tablet becomes its atlas.</summary>
-    internal void SetMagFilter(GlTextureMagFilter value)
+    /// <summary>Creates an empty RGBA8 atlas texture.</summary>
+    internal FontTablet(IGraphics2DBackend graphics, TextureFilter magFilter)
+    {
+        this.magFilter = magFilter;
+        texture = new Texture(graphics, (DefaultSize, DefaultSize))
+        {
+            MinFilter = TextureFilter.Linear,
+            MagFilter = magFilter,
+            WrapS = TextureWrap.ClampToEdge,
+            WrapT = TextureWrap.ClampToEdge
+        };
+    }
+
+    /// <summary>Applies the owning font's magnification filter when a scratch tablet becomes its atlas.</summary>
+    internal void SetMagFilter(TextureFilter value)
     {
         if (value == magFilter)
             return;
 
-        gl.ActiveTexture(GlTextureUnit.Texture0);
-        gl.BindTexture(GlTextureTarget.Texture2D, texture.Id);
-        gl.TexParameteri(GlTextureTarget.Texture2D, GlTextureParameterName.TextureMagFilter, (int)value);
-        gl.UnbindTexture(GlTextureTarget.Texture2D);
-        gl.ResetActiveTexture();
+        texture.MagFilter = value;
         magFilter = value;
     }
 
     /// <summary>Deletes the atlas texture.</summary>
     public void Dispose() => texture.Dispose();
-
-    /// <summary>Allocates texture storage and applies sampling parameters.</summary>
-    private void AllocateTexture()
-    {
-        ReadOnlySpan<byte> empty = [];
-        gl.ActiveTexture(GlTextureUnit.Texture0);
-        gl.BindTexture(GlTextureTarget.Texture2D, texture.Id);
-        gl.TexParameteri(GlTextureTarget.Texture2D, GlTextureParameterName.TextureMinFilter, (int)GlTextureMinFilter.Linear);
-        gl.TexParameteri(GlTextureTarget.Texture2D, GlTextureParameterName.TextureMagFilter, (int)magFilter);
-        gl.TexParameteri(GlTextureTarget.Texture2D, GlTextureParameterName.TextureWrapS, (int)GlTextureWrapMode.ClampToEdge);
-        gl.TexParameteri(GlTextureTarget.Texture2D, GlTextureParameterName.TextureWrapT, (int)GlTextureWrapMode.ClampToEdge);
-        gl.TexImage2D(
-            GlTextureTarget.Texture2D,
-            0,
-            GlInternalFormat.Rgba8,
-            Size,
-            Size,
-            0,
-            GlPixelFormat.Rgba,
-            GlPixelType.UnsignedByte,
-            empty);
-        gl.UnbindTexture(GlTextureTarget.Texture2D);
-        gl.ResetActiveTexture();
-    }
 }

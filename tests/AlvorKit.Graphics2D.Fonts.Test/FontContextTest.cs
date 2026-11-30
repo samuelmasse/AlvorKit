@@ -4,24 +4,22 @@ namespace AlvorKit;
 [TestClass]
 public class FontContextTest
 {
-    /// <summary>Context disposal releases FreeType while GPU resources remain owned by the GL layer.</summary>
+    /// <summary>Context disposal releases the scratch atlas tablet and FreeType library.</summary>
     [TestMethod]
     public void ConstructorAndDispose_InitializesAndReleasesResources()
     {
-        var (backend, driver, _, context) = FontsTestHarness.CreateContext();
+        var (backend, driver, batch, context) = FontsTestHarness.CreateContext();
 
         Assert.AreEqual(1, driver.InitFreeTypeCount);
         Assert.AreEqual(0, driver.DoneFreeTypeCount);
-        var deletedBeforeDispose = backend.Deleted.Count;
+        var disposedBefore = backend.Disposed.Count;
 
         context.Dispose();
 
         Assert.AreEqual(1, driver.DoneFreeTypeCount);
-        Assert.AreEqual(deletedBeforeDispose, backend.Deleted.Count);
+        Assert.AreEqual(disposedBefore + 1, backend.Disposed.Count);
 
-        context.GL.Dispose();
-
-        Assert.IsTrue(backend.Deleted.Count > deletedBeforeDispose);
+        batch.Dispose();
         driver.Dispose();
     }
 }

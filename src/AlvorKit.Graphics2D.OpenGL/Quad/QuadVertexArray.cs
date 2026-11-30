@@ -1,18 +1,11 @@
 namespace AlvorKit;
 
-/// <summary>Owns the vertex array object that captures sprite batch vertex layout.</summary>
+/// <summary>Owns the OpenGL vertex array object that captures sprite batch vertex layout.</summary>
 internal class QuadVertexArray : IDisposable
 {
-    /// <summary>The strict OpenGL command surface that owns the vertex array.</summary>
     private readonly GlLayer gl;
-
-    /// <summary>The vertex buffer captured by the vertex array.</summary>
     private readonly QuadVertexBuffer<SpriteBatchVertex> vertexBuffer;
-
-    /// <summary>The index buffer captured by the vertex array.</summary>
     private readonly QuadIndexBuffer indexBuffer;
-
-    /// <summary>The tracked vertex-array handle.</summary>
     private readonly GlVertexArrayHandle id;
 
     /// <summary>Gets the tracked vertex-array handle.</summary>

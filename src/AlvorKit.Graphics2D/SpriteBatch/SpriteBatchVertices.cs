@@ -21,6 +21,9 @@ internal class SpriteBatchVertices(int textureSlots)
     /// <summary>Gets a span over the pending sections.</summary>
     internal ReadOnlySpan<SpriteBatchSection> Sections => CollectionsMarshal.AsSpan(sections);
 
+    /// <summary>Gets a span over all textures referenced by pending sections.</summary>
+    internal ReadOnlySpan<Texture> Textures => CollectionsMarshal.AsSpan(textures);
+
     /// <summary>Gets the number of pending vertices.</summary>
     internal int VertexCount => vertices.Count;
 

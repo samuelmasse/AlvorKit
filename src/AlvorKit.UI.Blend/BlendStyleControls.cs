@@ -16,12 +16,12 @@ internal class BlendStyleControls
     private readonly BlendStyleControlSurface surface;
 
     /// <summary>Creates control recipes over the owning style and runtime collaborators.</summary>
-    internal BlendStyleControls(BlendStyle s, Font font, GlLayer gl, UiScale scale, Keyboard keyboard)
+    internal BlendStyleControls(BlendStyle s, Font font, IGraphics2DBackend graphics, UiScale scale, Keyboard keyboard)
     {
         this.s = s;
         this.font = font;
         this.keyboard = keyboard;
-        surface = new(s, new(gl, scale));
+        surface = new(s, new(graphics, scale));
     }
 
     /// <summary>Builds a compact rounded button using the standard Blend button font size.</summary>
