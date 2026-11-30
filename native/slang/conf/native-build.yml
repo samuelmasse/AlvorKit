@@ -1,0 +1,104 @@
+kind: cmake
+nativeLibrary: slang-compiler
+workDir: slang-build
+sourceDir: slang-{tag}
+sourceGitUrl: https://github.com/shader-slang/slang.git
+sourceGitTag: v{tag}
+sourceSubmodules: true
+windows:
+  cmakeGenerator: Ninja
+  cmakeTargets:
+    - slang-compiler
+    - slang-glslang
+  cmakeOutputs:
+    - bin/slang-compiler.dll
+    - bin/slang-glslang.dll
+  cmakeOptions:
+    - -DSLANG_LIB_TYPE=SHARED
+    - -DSLANG_EMBED_CORE_MODULE=ON
+    - -DSLANG_EMBED_CORE_MODULE_SOURCE=OFF
+    - -DSLANG_SLANG_LLVM_FLAVOR=DISABLE
+    - -DSLANG_ENABLE_SLANG_GLSLANG=ON
+    - -DSLANG_ENABLE_SLANG_PROXY=OFF
+    - -DSLANG_ENABLE_TESTS=OFF
+    - -DSLANG_ENABLE_EXAMPLES=OFF
+    - -DSLANG_ENABLE_GFX=OFF
+    - -DSLANG_ENABLE_SLANG_RHI=OFF
+    - -DSLANG_ENABLE_SLANGC=OFF
+    - -DSLANG_ENABLE_SLANGD=OFF
+    - -DSLANG_ENABLE_SLANGI=OFF
+    - -DSLANG_ENABLE_SLANGRT=OFF
+    - -DSLANG_ENABLE_REPLAYER=OFF
+    - -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=bin
+    - -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=bin
+    - -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=lib
+linux:
+  packages:
+    - build-essential
+    - cmake
+    - ninja-build
+    - git
+    - python3
+  cmakeGenerator: Ninja
+  cmakeTargets:
+    - slang-compiler
+    - slang-glslang
+  cmakeOutputs:
+    - bin/libslang-compiler.so
+    - bin/libslang-glslang-{tag}.so
+  cmakeOptions:
+    - -DSLANG_LIB_TYPE=SHARED
+    - -DSLANG_EMBED_CORE_MODULE=ON
+    - -DSLANG_EMBED_CORE_MODULE_SOURCE=OFF
+    - -DSLANG_SLANG_LLVM_FLAVOR=DISABLE
+    - -DSLANG_ENABLE_SLANG_GLSLANG=ON
+    - -DSLANG_ENABLE_SLANG_PROXY=OFF
+    - -DSLANG_ENABLE_TESTS=OFF
+    - -DSLANG_ENABLE_EXAMPLES=OFF
+    - -DSLANG_ENABLE_GFX=OFF
+    - -DSLANG_ENABLE_SLANG_RHI=OFF
+    - -DSLANG_ENABLE_SLANGC=OFF
+    - -DSLANG_ENABLE_SLANGD=OFF
+    - -DSLANG_ENABLE_SLANGI=OFF
+    - -DSLANG_ENABLE_SLANGRT=OFF
+    - -DSLANG_ENABLE_REPLAYER=OFF
+    - -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=bin
+    - -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=bin
+    - -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=lib
+  allowedDependencies:
+    - ld-linux
+    - libc.so.6
+    - libm.so.6
+    - libdl.so.2
+    - libpthread.so.0
+    - librt.so.1
+    - libstdc++.so.6
+    - libgcc_s.so.1
+macos:
+  cmakeGenerator: Ninja
+  macDeploymentTarget: "13.3"
+  cmakeTargets:
+    - slang-compiler
+    - slang-glslang
+  cmakeOutputs:
+    - bin/libslang-compiler.dylib
+    - bin/libslang-glslang-{tag}.dylib
+  cmakeOptions:
+    - -DSLANG_LIB_TYPE=SHARED
+    - -DSLANG_EMBED_CORE_MODULE=ON
+    - -DSLANG_EMBED_CORE_MODULE_SOURCE=OFF
+    - -DSLANG_SLANG_LLVM_FLAVOR=DISABLE
+    - -DSLANG_ENABLE_SLANG_GLSLANG=ON
+    - -DSLANG_ENABLE_SLANG_PROXY=OFF
+    - -DSLANG_ENABLE_TESTS=OFF
+    - -DSLANG_ENABLE_EXAMPLES=OFF
+    - -DSLANG_ENABLE_GFX=OFF
+    - -DSLANG_ENABLE_SLANG_RHI=OFF
+    - -DSLANG_ENABLE_SLANGC=OFF
+    - -DSLANG_ENABLE_SLANGD=OFF
+    - -DSLANG_ENABLE_SLANGI=OFF
+    - -DSLANG_ENABLE_SLANGRT=OFF
+    - -DSLANG_ENABLE_REPLAYER=OFF
+    - -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=bin
+    - -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=bin
+    - -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=lib

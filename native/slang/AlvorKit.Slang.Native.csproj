@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <PackageId>AlvorKit.Slang.Native</PackageId>
+        <Authors>AlvorKit</Authors>
+        <Description>Native Shader Slang compiler binaries (slang-compiler and slang-glslang) for AlvorKit.</Description>
+        <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+        <RepositoryUrl>https://github.com/alvorkit/alvorkit</RepositoryUrl>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+    </ItemGroup>
+</Project>

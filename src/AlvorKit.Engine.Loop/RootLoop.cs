@@ -31,7 +31,7 @@ public static class RootLoop
         using var host = RootHost.Start();
 
         ConfigureProcess();
-        var glfw = CreateGlfw();
+        var glfw = CreateGlfw(graphicsHost);
         ConfigureGlfw(glfw, graphicsHost);
 
         var nativeWindow = CreateNativeWindow(glfw);
@@ -78,9 +78,10 @@ public static class RootLoop
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
     }
 
-    private static GlfwBackend CreateGlfw()
+    private static GlfwBackend CreateGlfw(IGraphicsHost graphicsHost)
     {
         var glfw = new GlfwBackend();
+        graphicsHost.PrepareGlfw(glfw);
 
         if (!glfw.Init())
             throw new InvalidOperationException("Failed to initialize GLFW.");

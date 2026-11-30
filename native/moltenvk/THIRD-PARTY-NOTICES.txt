@@ -1,0 +1,6 @@
+AlvorKit.MoltenVK.Native bundles compiled binaries built from MoltenVK:
+
+- MoltenVK (https://github.com/KhronosGroup/MoltenVK)
+  Licensed under the Apache License, Version 2.0.
+  Includes SPIRV-Cross, Vulkan-Headers, and glslang components under their
+  respective Apache-2.0 / MIT / BSD upstream licenses.

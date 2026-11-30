@@ -15,10 +15,16 @@ public unsafe class {{BackendClass}} : {{ApiClass}}
     /// <summary>Loads the platform Vulkan loader library and resolves global Vulkan entry points.</summary>
     public {{BackendClass}}()
     {
-        var library = LoadVulkanLibrary();
-        var proc = NativeLibrary.GetExport(library, "vkGetInstanceProcAddr");
+        var proc = LoadGetInstanceProcAddr();
         vkGetInstanceProcAddr = (delegate* unmanaged[Stdcall]<VkInstance, byte*, nint>)proc;
         LoadGlobal();
+    }
+
+    /// <summary>Loads the platform Vulkan loader (or bundled MoltenVK on macOS) and returns <c>vkGetInstanceProcAddr</c>.</summary>
+    public static nint LoadGetInstanceProcAddr()
+    {
+        var library = LoadVulkanLibrary();
+        return NativeLibrary.GetExport(library, "vkGetInstanceProcAddr");
     }
 
     /// <summary>Resolves global Vulkan entry points through a caller-supplied <c>vkGetInstanceProcAddr</c> loader.</summary>
@@ -86,9 +92,11 @@ public unsafe class {{BackendClass}} : {{ApiClass}}
                 ? ["libvulkan.1.dylib", "libvulkan.dylib", "libMoltenVK.dylib"]
                 : ["libvulkan.so.1", "libvulkan.so"];
 
+        var assembly = typeof({{BackendClass}}).Assembly;
+
         foreach (var candidate in candidates)
         {
-            if (NativeLibrary.TryLoad(candidate, out var handle))
+            if (NativeLibrary.TryLoad(candidate, assembly, null, out var handle))
                 return handle;
         }
 

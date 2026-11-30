@@ -6,7 +6,7 @@ namespace AlvorKit;
 /// <param name="processRunner">External process runner.</param>
 /// <param name="host">Host values used for compatibility checks.</param>
 [ExcludeFromCodeCoverage]
-internal sealed class NativeBuildRunner(
+internal class NativeBuildRunner(
     LibraryBuildContext library,
     TargetRid target,
     IProcessRunner processRunner,
@@ -14,22 +14,22 @@ internal sealed class NativeBuildRunner(
 {
     /// <summary>Creates a runner with default side-effect services.</summary>
     public NativeBuildRunner(LibraryBuildContext library, TargetRid target)
-        : this(library, target, new ProcessRunner(), HostInfo.Current())
-    {
-    }
+        : this(library, target, new ProcessRunner(), HostInfo.Current()) { }
 
-    /// <summary>Builds the target binary and verifies its platform dependencies.</summary>
+    /// <summary>Builds the target binary(s) and verifies platform dependencies.</summary>
     public async Task BuildAsync()
     {
         HostCompatibility.EnsureCanBuild(target, host);
         var platform = library.Build.Platform(target.OperatingSystem);
         Console.WriteLine($"Building {library.Name} {target.Value} ({library.NativeVersion})");
-        await SourceArchiveFetcher.EnsureSourceAsync(library);
+        await SourceArchiveFetcher.EnsureSourceAsync(library, processRunner);
         SourcePatcher.Apply(library);
         Directory.CreateDirectory(library.OutputDirectory(target));
         await BuildAsync(platform);
         await NativeBuildVerifier.VerifyAsync(library, target, processRunner, platform);
-        Console.WriteLine($"OK {library.OutputFile(target)}");
+
+        foreach (var outputFile in library.OutputFiles(target, platform))
+            Console.WriteLine($"OK {outputFile}");
     }
 
     /// <summary>Dispatches the manifest build kind to the matching build strategy.</summary>
@@ -38,7 +38,8 @@ internal sealed class NativeBuildRunner(
         {
             "single-c" => BuildSingleCAsync(platform),
             "cmake" => BuildCMakeAsync(platform),
-            _ => throw new InvalidOperationException($"{library.Name}: unknown native build kind '{library.Build.Kind}'.")
+            "moltenvk" => BuildMoltenVkAsync(),
+            _ => throw new InvalidOperationException($"{library.Name}: unknown native build kind '{library.Build.Kind}'."),
         };
 
     /// <summary>Runs a direct compiler build for the selected platform.</summary>
@@ -53,11 +54,12 @@ internal sealed class NativeBuildRunner(
         var commands = target.OperatingSystem == TargetOperatingSystem.Linux
             ? NativeBuildPlanner.LinuxInstallCommands(target, platform).Concat(NativeBuildPlanner.SingleCLinuxCommands(library, target, platform))
             : NativeBuildPlanner.SingleCMacCommands(library, target, platform);
+
         foreach (var command in commands)
             await processRunner.RunAsync(command);
     }
 
-    /// <summary>Runs a CMake build for the selected platform.</summary>
+    /// <summary>Runs a CMake build for the selected platform and stages all configured outputs.</summary>
     private async Task BuildCMakeAsync(PlatformBuildConfig platform)
     {
         if (target.OperatingSystem == TargetOperatingSystem.Windows)
@@ -72,17 +74,31 @@ internal sealed class NativeBuildRunner(
         var buildCommands = target.OperatingSystem == TargetOperatingSystem.Linux
             ? NativeBuildPlanner.CMakeLinuxCommands(library, target, platform)
             : NativeBuildPlanner.CMakeMacCommands(library, target, platform);
-        foreach (var command in installCommands.Concat(buildCommands.SkipLast(1)))
+
+        foreach (var command in installCommands.Concat(buildCommands.Take(2)))
             await processRunner.RunAsync(command);
-        CopyCMakeOutput(platform);
-        await processRunner.RunAsync(buildCommands[^1]);
+
+        CopyCMakeOutputs(platform);
+
+        foreach (var postCommand in buildCommands.Skip(2))
+            await processRunner.RunAsync(postCommand);
     }
 
-    /// <summary>Copies the resolved CMake output into the package runtimes directory.</summary>
-    private void CopyCMakeOutput(PlatformBuildConfig platform)
+    /// <summary>Runs the macOS MoltenVK fetch, build, lipo-thin, install-name, and strip pipeline.</summary>
+    private async Task BuildMoltenVkAsync()
     {
-        var cmakeOutput = NativeBuildPlanner.RequiredCMakeOutput(library, platform);
-        File.Copy(ResolveFile(library.BuildFile(target, cmakeOutput)), library.OutputFile(target), overwrite: true);
+        foreach (var command in NativeBuildPlanner.MoltenVkMacCommands(library, target))
+            await processRunner.RunAsync(command);
+    }
+
+    /// <summary>Copies all resolved CMake outputs into the package runtimes directory.</summary>
+    private void CopyCMakeOutputs(PlatformBuildConfig platform)
+    {
+        var cmakeOutputs = NativeBuildPlanner.RequiredCMakeOutputs(library, platform);
+        var stagedOutputs = library.OutputFiles(target, platform);
+
+        for (var i = 0; i < cmakeOutputs.Count; i++)
+            File.Copy(ResolveFile(library.BuildFile(target, cmakeOutputs[i])), stagedOutputs[i], overwrite: true);
     }
 
     /// <summary>Returns the final linked target when the file is a link, otherwise the original path.</summary>

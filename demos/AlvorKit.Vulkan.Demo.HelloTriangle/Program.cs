@@ -44,6 +44,9 @@ internal static unsafe class Program
         var log = logging.Log;
         var glfw = new GlfwBackend();
 
+        if (OperatingSystem.IsMacOS())
+            glfw.InitVulkanLoader(VkBackend.LoadGetInstanceProcAddr());
+
         if (!glfw.Init())
             throw new InvalidOperationException("Failed to initialize GLFW.");
 

@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Per-platform build settings for a native library.</summary>
-internal sealed class PlatformBuildConfig
+internal class PlatformBuildConfig
 {
     /// <summary>Linux packages installed for every target on the platform.</summary>
     public string[] Packages { get; init; } = [];
@@ -15,8 +15,17 @@ internal sealed class PlatformBuildConfig
     /// <summary>Optional dpkg architecture added before installing linux-arm packages.</summary>
     public string? ArmArchitecture { get; init; }
 
+    /// <summary>Optional CMake generator name such as <c>Ninja</c>.</summary>
+    public string? CMakeGenerator { get; init; }
+
+    /// <summary>Optional macOS deployment target version (defaults to <c>11.0</c>).</summary>
+    public string? MacDeploymentTarget { get; init; }
+
     /// <summary>Additional CMake configure options.</summary>
     public string[] CMakeOptions { get; init; } = [];
+
+    /// <summary>Optional explicit CMake build targets passed to <c>cmake --build --target</c>.</summary>
+    public string[] CMakeTargets { get; init; } = [];
 
     /// <summary>Additional CMake configure options keyed by runtime identifier.</summary>
     public Dictionary<string, string[]> RidCMakeOptions { get; init; } = [];
@@ -27,8 +36,11 @@ internal sealed class PlatformBuildConfig
     /// <summary>Environment variable overrides keyed by runtime identifier.</summary>
     public Dictionary<string, Dictionary<string, string>> RidEnvironment { get; init; } = [];
 
-    /// <summary>Path to the built CMake output relative to the build directory.</summary>
+    /// <summary>Path to a single built CMake output relative to the build directory.</summary>
     public string? CMakeOutput { get; init; }
+
+    /// <summary>Multiple built CMake output paths relative to the build directory (supports <c>{tag}</c>).</summary>
+    public string[] CMakeOutputs { get; init; } = [];
 
     /// <summary>Native link libraries passed to direct compiler builds.</summary>
     public string[] LinkLibraries { get; init; } = [];
@@ -55,8 +67,10 @@ internal sealed class PlatformBuildConfig
             return Environment;
 
         var result = new Dictionary<string, string>(Environment, StringComparer.Ordinal);
+
         foreach (var (name, value) in ridEnvironment)
             result[name] = value;
+
         return result;
     }
 }

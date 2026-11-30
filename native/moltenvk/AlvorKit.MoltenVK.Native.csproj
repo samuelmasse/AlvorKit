@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <PackageId>AlvorKit.MoltenVK.Native</PackageId>
+        <Authors>AlvorKit</Authors>
+        <Description>Native MoltenVK Vulkan-on-Metal runtime binaries for macOS (osx-arm64 and osx-x64).</Description>
+        <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+        <RepositoryUrl>https://github.com/alvorkit/alvorkit</RepositoryUrl>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+    </ItemGroup>
+</Project>

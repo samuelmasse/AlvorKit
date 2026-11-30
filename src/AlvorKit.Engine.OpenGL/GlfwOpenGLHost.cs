@@ -5,6 +5,9 @@ namespace AlvorKit;
 public class GlfwOpenGLHost : IGraphicsHost
 {
     /// <inheritdoc />
+    public void PrepareGlfw(Glfw glfw) { }
+
+    /// <inheritdoc />
     public void ConfigureWindow(Glfw glfw)
     {
         if (!OperatingSystem.IsMacOS())

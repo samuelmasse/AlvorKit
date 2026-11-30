@@ -1,0 +1,129 @@
+# Builds, verifies, packs, and publishes the AlvorKit.Slang.Native package
+# across 64-bit Windows, Linux, and macOS hosts.
+#
+# Release rule:
+# - automatic pushes only run when native/slang/version/TAG or REVISION changes.
+# - manual runs produce artifacts and publish only when inputs.publish is true.
+name: slang native package
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish AlvorKit.Slang.Native to NuGet.org
+        required: true
+        default: false
+        type: boolean
+
+  push:
+    branches: [main]
+    paths: ["native/slang/version/TAG", "native/slang/version/REVISION"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slang-native-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  check:
+    name: check slang native version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Ensure push releases use a new version
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(tr -d '[:space:]' < native/slang/version/TAG)"
+          rev="$(tr -d '[:space:]' < native/slang/version/REVISION 2>/dev/null || true)"
+          version="$tag${rev:+.$rev}"
+          versions="$(curl -fsSL "https://api.nuget.org/v3-flatcontainer/alvorkit.slang.native/index.json" || echo '{"versions":[]}')"
+          if jq -e --arg version "$version" '.versions | index($version)' <<< "$versions" > /dev/null; then
+            echo "::error::AlvorKit.Slang.Native ${version} is already published - bump native/slang/version/TAG or REVISION."
+            exit 1
+          fi
+
+  build:
+    name: build slang ${{ matrix.target.rid }}
+    needs: [check]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { runner: windows-2025, rid: win-x64 }
+          - { runner: windows-11-arm, rid: win-arm64 }
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: macos-26, rid: osx-arm64 }
+          - { runner: macos-26-intel, rid: osx-x64 }
+    runs-on: ${{ matrix.target.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install Ninja on macOS
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Ensure Ninja on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            choco install ninja -y --no-progress
+          }
+
+      - name: Build native Slang runtime
+        run: dotnet run --project scripts/AlvorKit.Script.NativeBuild -- build slang --rid ${{ matrix.target.rid }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slang-${{ matrix.target.rid }}
+          path: native/slang/runtimes
+          if-no-files-found: error
+
+  pack:
+    name: pack slang native
+    needs: [build]
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: slang-*
+          path: native/slang/runtimes
+          merge-multiple: true
+
+      - name: Pack AlvorKit.Slang.Native
+        run: dotnet build -c Release native/slang/AlvorKit.Slang.Native.csproj
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slang-native-nupkg
+          path: bin/AlvorKit.Slang.Native/Release/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: [pack]
+    if: github.event_name == 'push' || inputs.publish
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/nuget-publish.yml
+    with:
+      artifact: slang-native-nupkg
+      package-ids: AlvorKit.Slang.Native

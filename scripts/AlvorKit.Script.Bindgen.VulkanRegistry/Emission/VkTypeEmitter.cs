@@ -124,7 +124,8 @@ internal class VkTypeEmitter(VkCodeEmissionContext context)
                   "        /// <summary>Decodes this null-terminated UTF-8 byte buffer to a managed string.</summary>" + Environment.NewLine +
                   "        public string ToUtf8String()" + Environment.NewLine +
                   "        {" + Environment.NewLine +
-                  $"            ReadOnlySpan<byte> span = global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref element, {buffer.Count});" + Environment.NewLine +
+                  "            ReadOnlySpan<byte> span = global::System.Runtime.InteropServices.MemoryMarshal" + Environment.NewLine +
+                  $"                .CreateReadOnlySpan(ref element, {buffer.Count});" + Environment.NewLine +
                   "            var length = span.IndexOf((byte)0);" + Environment.NewLine +
                   "            return global::System.Text.Encoding.UTF8.GetString(length >= 0 ? span[..length] : span);" + Environment.NewLine +
                   "        }"

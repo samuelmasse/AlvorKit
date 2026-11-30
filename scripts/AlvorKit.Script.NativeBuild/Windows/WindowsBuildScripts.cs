@@ -43,26 +43,55 @@ internal static class WindowsBuildScripts
             ("OutputArgument", CommandText.PowerShellQuote("/Fe:" + plan.ExecutablePath)),
             ("SourcePath", CommandText.PowerShellQuote(plan.SourcePath)));
 
-    /// <summary>Generates the Windows CMake PowerShell script.</summary>
+    /// <summary>Generates the Windows CMake PowerShell script supporting single or multiple staged outputs.</summary>
     public static string CMake(LibraryBuildContext library, TargetRid target, PlatformBuildConfig platform)
     {
-        var cmakeOutput = NativeBuildPlanner.RequiredCMakeOutput(library, platform);
+        var cmakeOutputs = NativeBuildPlanner.RequiredCMakeOutputs(library, platform);
+        var stagedOutputs = library.OutputFiles(target, platform);
         var requiresClangCl = RequiresClangCl(platform, target);
         var sourceDirectory = CommandText.PowerShellQuote(library.SourceDirectory);
         var buildDirectory = CommandText.PowerShellQuote(library.BuildDirectory(target));
+        var generator = CommandText.PowerShellQuote(string.IsNullOrWhiteSpace(platform.CMakeGenerator) ? "NMake Makefiles" : platform.CMakeGenerator);
+        var buildArgs = BuildCMakeBuildArgs(platform);
+        var copyLines = new List<string>(cmakeOutputs.Count);
+
+        for (var i = 0; i < cmakeOutputs.Count; i++)
+        {
+            var src = CommandText.PowerShellQuote(library.BuildFile(target, cmakeOutputs[i]));
+            var dst = CommandText.PowerShellQuote(stagedOutputs[i]);
+            copyLines.Add($"Copy-Item {src} {dst} -Force");
+        }
+
         return Templates.Render(
             "cmake.ps1.tmpl",
             ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl)),
             ("SourceDirectory", sourceDirectory),
             ("BuildDirectory", buildDirectory),
+            ("CMakeGenerator", generator),
             ("CMakeOptions", CMakeOptions(platform, target, requiresClangCl)),
-            ("CMakeOutputFile", CommandText.PowerShellQuote(library.BuildFile(target, cmakeOutput))),
-            ("OutputFile", CommandText.PowerShellQuote(library.OutputFile(target))));
+            ("CMakeBuildArgs", buildArgs),
+            ("CopyCommands", string.Join(Environment.NewLine, copyLines)));
     }
 
     /// <summary>Generates the Visual Studio developer shell setup fragment.</summary>
     public static string VisualStudioDevShell(TargetRid target) =>
         VisualStudioDevShell(target, requiresClangCl: false);
+
+    private static string BuildCMakeBuildArgs(PlatformBuildConfig platform)
+    {
+        List<string> args = [];
+
+        if (!string.IsNullOrWhiteSpace(platform.CMakeGenerator))
+            args.Add("-j");
+
+        if (platform.CMakeTargets.Length > 0)
+        {
+            args.Add("--target");
+            args.AddRange(platform.CMakeTargets);
+        }
+
+        return CommandText.PowerShellArgs(args);
+    }
 
     /// <summary>Generates the Visual Studio developer shell setup fragment with optional ClangCL support.</summary>
     private static string VisualStudioDevShell(TargetRid target, bool requiresClangCl)

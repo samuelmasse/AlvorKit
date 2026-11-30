@@ -1,0 +1,6 @@
+AlvorKit.Slang.Native bundles compiled binaries built from Shader Slang:
+
+- Shader Slang (https://github.com/shader-slang/slang)
+  Licensed under the Apache License, Version 2.0 with LLVM Exception.
+  Includes embedded SPIRV-Headers, SPIRV-Tools, and glslang components under
+  their respective Apache-2.0 / BSD-3-Clause / MIT upstream licenses.

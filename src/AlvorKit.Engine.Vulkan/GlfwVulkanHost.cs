@@ -5,6 +5,13 @@ namespace AlvorKit;
 public class GlfwVulkanHost : IGraphicsHost
 {
     /// <inheritdoc />
+    public void PrepareGlfw(Glfw glfw)
+    {
+        if (OperatingSystem.IsMacOS())
+            glfw.InitVulkanLoader(VkBackend.LoadGetInstanceProcAddr());
+    }
+
+    /// <inheritdoc />
     public void ConfigureWindow(Glfw glfw) =>
         glfw.WindowHint(GlfwWindowHint.ClientApi, GlfwClientApi.NoApi);
 

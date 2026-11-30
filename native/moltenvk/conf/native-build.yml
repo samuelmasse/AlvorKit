@@ -1,0 +1,6 @@
+kind: moltenvk
+nativeLibrary: MoltenVK
+workDir: moltenvk-build
+sourceDir: moltenvk-{tag}
+sourceGitUrl: https://github.com/KhronosGroup/MoltenVK.git
+sourceGitTag: v{tag}
