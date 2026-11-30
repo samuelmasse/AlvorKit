@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.ShaderCompiler\AlvorKit.ShaderCompiler.csproj" />
+    </ItemGroup>
+
+</Project>

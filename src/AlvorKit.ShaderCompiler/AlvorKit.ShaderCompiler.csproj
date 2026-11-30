@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Using Include="System.Runtime.InteropServices" />
+        <Using Include="System.Text" />
+    </ItemGroup>
+
+</Project>
