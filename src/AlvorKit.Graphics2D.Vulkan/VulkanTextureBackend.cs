@@ -27,6 +27,9 @@ public unsafe class VulkanTextureBackend : ITextureBackend
     /// <inheritdoc />
     public Vec2u Size => size;
 
+    /// <inheritdoc />
+    public TextureOrigin Origin => TextureOrigin.TopLeft;
+
     /// <summary>Allocates an empty RGBA8 Vulkan 2D texture cleared to transparent black in shader-read layout.</summary>
     public VulkanTextureBackend(VkLayer layer, VulkanImmediateSubmitter submitter, Vec2u size)
     {

@@ -31,6 +31,9 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
     /// <inheritdoc />
     public ProjectionDepthRange DepthRange => ProjectionDepthRange.ZeroToOne;
 
+    /// <inheritdoc />
+    public TextureOrigin RenderTargetOrigin => TextureOrigin.TopLeft;
+
     /// <summary>Creates a complete Vulkan 1.3 session over <paramref name="window"/>.</summary>
     public VulkanGraphicsSession(Glfw glfw, GlfwWindow window, Log? log)
     {

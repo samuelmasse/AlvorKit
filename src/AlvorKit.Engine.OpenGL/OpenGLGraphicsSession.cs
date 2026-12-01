@@ -20,6 +20,9 @@ public class OpenGLGraphicsSession(
     public ProjectionDepthRange DepthRange => ProjectionDepthRange.NegativeOneToOne;
 
     /// <inheritdoc />
+    public TextureOrigin RenderTargetOrigin => TextureOrigin.BottomLeft;
+
+    /// <inheritdoc />
     public void Clear(Vec4 color)
     {
         gl.Viewport(canvasSize);

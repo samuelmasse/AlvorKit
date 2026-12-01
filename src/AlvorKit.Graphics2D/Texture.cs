@@ -15,6 +15,9 @@ public class Texture : IDisposable
     /// <summary>Gets the logical pixel dimensions of this texture.</summary>
     public Vec2u Size => backend.Size;
 
+    /// <summary>Gets the vertical storage origin of this texture's rows.</summary>
+    public TextureOrigin Origin => backend.Origin;
+
     /// <summary>Gets or sets the minification filter mode.</summary>
     public TextureFilter MinFilter
     {

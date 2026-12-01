@@ -85,6 +85,7 @@ internal class BlendTestHarness : IDisposable
 
         public IGraphics2DBackend Graphics2D => graphics2D;
         public ProjectionDepthRange DepthRange => ProjectionDepthRange.NegativeOneToOne;
+        public TextureOrigin RenderTargetOrigin => TextureOrigin.BottomLeft;
 
         public void Clear(Vec4 color) { }
         public void OnFrame() { }

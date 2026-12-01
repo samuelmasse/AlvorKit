@@ -52,13 +52,11 @@ public class AppViewportMenu(
                 var panOffset = Vec2.Zero;
                 // The sample grid tracks this node's visible size (one sample per UI unit), so window
                 // resizes regenerate more or fewer samples instead of scaling the image; the texture
-                // therefore always draws texel-accurate. Sprite UVs are y-inverted against uploaded rows,
-                // so an unflipped draw would mirror the buffer vertically (and invert vertical panning).
+                // therefore always draws texel-accurate.
                 Node(body, out var view)
                     .Mutate(bl.S.Board)
                     .SizeRelativeV((1, 1))
                     .TextureF(() => session.Field.Texture)
-                    .TextureFlipV(SpriteBatchFlip.Vertical)
                     .IsSelectableV(true)
                     .IsSilentFocusableV(true)
                     .IsScrollableV(true)

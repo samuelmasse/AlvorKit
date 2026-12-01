@@ -58,8 +58,11 @@ public partial class SpriteBatchWriter
     }
 
     /// <summary>Converts a top-left texture-space pixel coordinate into a normalized sampler coordinate.</summary>
-    private static Vec2 TexCoord(Texture texture, Vec2 position) =>
-        (position.X / texture.Size.X, position.Y / texture.Size.Y);
+    private static Vec2 TexCoord(Texture texture, Vec2 position)
+    {
+        var v = position.Y / texture.Size.Y;
+        return (position.X / texture.Size.X, texture.Origin == TextureOrigin.BottomLeft ? 1f - v : v);
+    }
 
     /// <summary>Normalizes a canvas pixel coordinate into clip space.</summary>
     private Vec2 NormalizePosition(Vec2 position)

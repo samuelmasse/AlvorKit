@@ -82,6 +82,15 @@ textures, vertex arrays, programs), read [GlOwnership.md](../GlOwnership.md).
 and a scope-lifetime object must not get its own `IDisposable` or `Delete*`
 teardown — disposing the scope's node reclaims everything it owns in one sweep.
 
+## Graphics Coordinate Conventions
+
+Before loading textures, authoring 2D/3D UVs, sampling offscreen render targets,
+or writing shaders, read [GraphicsConventions.md](../GraphicsConventions.md).
+All CPU images, uploaded textures, `SpriteBatch` coordinates, and 3D mesh UVs
+use top-left origin (`row 0 = top`, `V = 0 = top`) across OpenGL and Vulkan.
+Tag OpenGL framebuffer color-attachment textures with `TextureOrigin.BottomLeft`
+so `SpriteBatch` samples them upright without manual vertical flips.
+
 ## Maths Types
 
 Before adding a maths helper, choosing vector or matrix shapes for an API, or

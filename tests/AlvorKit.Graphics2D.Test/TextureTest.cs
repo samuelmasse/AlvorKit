@@ -13,7 +13,18 @@ public class TextureTest
 
         Assert.AreNotEqual(default, texture.GetGlHandle());
         Assert.AreEqual(new Vec2u(12u, 24u), texture.Size);
+        Assert.AreEqual(TextureOrigin.TopLeft, texture.Origin);
         graphics.Dispose();
+    }
+
+    /// <summary>OpenGL texture backends preserve explicit bottom-left render-target storage origin.</summary>
+    [TestMethod]
+    public void Constructor_WithBottomLeftOrigin_PreservesOrigin()
+    {
+        var (_, gl) = Graphics2DTestHarness.CreateLayer();
+        using var texture = new Texture(new OpenGLTextureBackend(gl, (16u, 8u), TextureOrigin.BottomLeft));
+
+        Assert.AreEqual(TextureOrigin.BottomLeft, texture.Origin);
     }
 
     /// <summary>Disposing an unbound texture deletes the tracked handle.</summary>

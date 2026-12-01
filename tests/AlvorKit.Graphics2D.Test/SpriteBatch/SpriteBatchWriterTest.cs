@@ -80,6 +80,44 @@ public sealed class SpriteBatchWriterTest
         AssertVertex(fixture.Vertices.Vertices[3], (-0.2f, 0.2f), (1f, 0f));
     }
 
+    /// <summary>Bottom-left textures invert V automatically so render-target attachments sample upright.</summary>
+    [TestMethod]
+    public void Draw_WithBottomLeftOriginTexture_InvertsVerticalTexCoord()
+    {
+        var (_, gl, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var target = new Texture(new OpenGLTextureBackend(gl, (40u, 40u), TextureOrigin.BottomLeft));
+        var canvas = new SpriteBatchCanvas { Size = (100f, 100f) };
+        var vertices = new SpriteBatchVertices(16);
+        var writer = new SpriteBatchWriter(target, canvas, vertices);
+
+        writer.Draw(target, Vec2.Zero, (40f, 40f), (0f, 10f), (40f, 20f), Vec4.One);
+
+        AssertVertex(vertices.Vertices[0], (-1f, 1f), (0f, 0.75f));
+        AssertVertex(vertices.Vertices[1], (-0.2f, 1f), (1f, 0.75f));
+        AssertVertex(vertices.Vertices[2], (-1f, 0.2f), (0f, 0.25f));
+        AssertVertex(vertices.Vertices[3], (-0.2f, 0.2f), (1f, 0.25f));
+        graphics.Dispose();
+    }
+
+    /// <summary>Transformed draws invert V automatically for bottom-left render-target textures.</summary>
+    [TestMethod]
+    public void DrawTransformed_WithBottomLeftOriginTexture_InvertsVerticalTexCoord()
+    {
+        var (_, gl, graphics) = Graphics2DTestHarness.CreateOpenGLBackend();
+        using var target = new Texture(new OpenGLTextureBackend(gl, (40u, 40u), TextureOrigin.BottomLeft));
+        var canvas = new SpriteBatchCanvas { Size = (100f, 100f) };
+        var vertices = new SpriteBatchVertices(16);
+        var writer = new SpriteBatchWriter(target, canvas, vertices);
+
+        writer.DrawTransformed(target, new Box2(Vec2.Zero, (40f, 40f)), Mat4.Identity, Vec4.One, SpriteBatchFlip.None);
+
+        AssertVertex(vertices.Vertices[0], (-1f, 1f), (0f, 1f));
+        AssertVertex(vertices.Vertices[1], (-0.2f, 1f), (1f, 1f));
+        AssertVertex(vertices.Vertices[2], (-1f, 0.2f), (0f, 0f));
+        AssertVertex(vertices.Vertices[3], (-0.2f, 0.2f), (1f, 0f));
+        graphics.Dispose();
+    }
+
     /// <summary>Zero or negative destination and source sizes skip vertex generation.</summary>
     [TestMethod]
     public void Draw_WithInvalidSizes_SkipsVertices()

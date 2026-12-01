@@ -62,6 +62,7 @@ internal class FontsTestTexture(FontsTestGraphics owner, Vec2u size) : ITextureB
     private bool isDisposed;
 
     public Vec2u Size => size;
+    public TextureOrigin Origin => TextureOrigin.TopLeft;
     public TextureFilter MagFilter => magFilter;
     public bool IsDisposed => isDisposed;
 

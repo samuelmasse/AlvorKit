@@ -6,6 +6,7 @@ public class OpenGLTextureBackend : ITextureBackend
     private readonly GlLayer gl;
     private readonly GlTextureHandle id;
     private readonly Vec2u size;
+    private readonly TextureOrigin origin;
     private bool disposed;
 
     /// <summary>Gets the tracked OpenGL texture handle.</summary>
@@ -14,11 +15,18 @@ public class OpenGLTextureBackend : ITextureBackend
     /// <inheritdoc />
     public Vec2u Size => size;
 
-    /// <summary>Allocates an empty RGBA8 OpenGL 2D texture of the requested pixel dimensions.</summary>
-    public OpenGLTextureBackend(GlLayer gl, Vec2u size)
+    /// <inheritdoc />
+    public TextureOrigin Origin => origin;
+
+    /// <summary>Allocates an empty RGBA8 OpenGL 2D texture of the requested pixel dimensions with top-left row storage.</summary>
+    public OpenGLTextureBackend(GlLayer gl, Vec2u size) : this(gl, size, TextureOrigin.TopLeft) { }
+
+    /// <summary>Allocates an empty RGBA8 OpenGL 2D texture with the requested pixel dimensions and vertical storage origin.</summary>
+    public OpenGLTextureBackend(GlLayer gl, Vec2u size, TextureOrigin origin)
     {
         this.gl = gl;
         this.size = size;
+        this.origin = origin;
         id = gl.GenTexture();
 
         ReadOnlySpan<byte> empty = [];

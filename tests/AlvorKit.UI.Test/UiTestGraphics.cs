@@ -26,6 +26,7 @@ internal class UiTestGraphics : IGraphics2DBackend
     private class UiTestTexture(Vec2u size) : ITextureBackend
     {
         public Vec2u Size => size;
+        public TextureOrigin Origin => TextureOrigin.TopLeft;
         public void SetSampling(TextureFilter minFilter, TextureFilter magFilter, TextureWrap wrapS, TextureWrap wrapT) { }
         public void Upload(ReadOnlySpan<byte> rgbaBytes, bool generateMipmaps) { }
         public void UploadRegion(Vec2u origin, Vec2u regionSize, ReadOnlySpan<byte> rgbaBytes) { }

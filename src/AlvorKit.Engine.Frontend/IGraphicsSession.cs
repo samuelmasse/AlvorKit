@@ -9,6 +9,9 @@ public interface IGraphicsSession : IGraphicsPresenter, IFramebufferCapture, IDi
     /// <summary>Gets the clip-space depth range used by this graphics API.</summary>
     ProjectionDepthRange DepthRange { get; }
 
+    /// <summary>Gets the vertical storage origin of offscreen render-target color attachments for this graphics API.</summary>
+    TextureOrigin RenderTargetOrigin { get; }
+
     /// <summary>Clears the active backbuffer color and depth attachments.</summary>
     void Clear(Vec4 color);
 

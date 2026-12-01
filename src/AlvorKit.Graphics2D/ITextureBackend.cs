@@ -6,6 +6,9 @@ public interface ITextureBackend : IDisposable
     /// <summary>Gets the logical pixel dimensions of this texture.</summary>
     Vec2u Size { get; }
 
+    /// <summary>Gets the vertical storage origin of this texture's rows.</summary>
+    TextureOrigin Origin { get; }
+
     /// <summary>Updates the sampling filter and coordinate wrap modes for this texture.</summary>
     void SetSampling(TextureFilter minFilter, TextureFilter magFilter, TextureWrap wrapS, TextureWrap wrapT);
 
