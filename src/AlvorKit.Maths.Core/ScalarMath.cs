@@ -48,6 +48,12 @@ public static class ScalarMath
         where T : IFloatingPoint<T> =>
         left - (right * T.Floor(left / right));
 
+    /// <summary>Wraps an angle in radians into the half-open range [-pi, pi).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static T WrapAngle<T>(T radians)
+        where T : IFloatingPointIeee754<T> =>
+        Modulo(radians + T.Pi, T.Tau) - T.Pi;
+
     /// <summary>Returns zero when value is below edge and one otherwise.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static T Step<T>(T edge, T value)

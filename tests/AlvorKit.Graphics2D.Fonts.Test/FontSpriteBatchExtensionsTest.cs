@@ -141,4 +141,39 @@ public sealed class FontSpriteBatchExtensionsTest
             driver.Dispose();
         }
     }
+
+    /// <summary>MeasureWrapped and WriteWrapped split explicit newlines and word boundaries accurately.</summary>
+    [TestMethod]
+    public void MeasureWrappedAndWriteWrapped_SplitsNewlinesAndWords()
+    {
+        var (backend, driver, batch, context) = FontsTestHarness.CreateContext();
+        driver.SetMetrics(10f, -2f, 12f);
+        driver.SetGlyph(new Rune('A'), 6, 8, 0, 8, 6f, [255]);
+        driver.SetGlyph(new Rune('B'), 6, 8, 0, 8, 6f, [255]);
+        driver.SetGlyph(new Rune(' '), 0, 0, 0, 0, 4f, []);
+        try
+        {
+            using var font = new Font(context, "Inter.ttf");
+            var fontSize = font.Size(12);
+
+            var explicitLines = batch.Writer.MeasureWrapped(fontSize, "AA\nBBB", 0f);
+            Assert.AreEqual(18f, explicitLines.X, 0.001f);
+            Assert.AreEqual(24f, explicitLines.Y, 0.001f);
+
+            var wrapped = batch.Writer.MeasureWrapped(fontSize, "AA BB AA", 18f);
+            Assert.AreEqual(12f, wrapped.X, 0.001f);
+            Assert.AreEqual(36f, wrapped.Y, 0.001f);
+
+            batch.Begin((100f, 100f));
+            batch.Writer.WriteWrapped(fontSize, "AA BB", (0f, 0f), 18f, TextLineAlignment.Center, Vec4.One, 1f, 0f);
+            batch.End();
+            Assert.AreEqual(1, backend.FlushCalls);
+        }
+        finally
+        {
+            context.Dispose();
+            batch.Dispose();
+            driver.Dispose();
+        }
+    }
 }

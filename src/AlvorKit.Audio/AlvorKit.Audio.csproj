@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Authors>AlvorKit</Authors>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <PackageDescription>Thin miniaudio mixer, virtual PCM stream VFS, buses, 3D listener, and voice primitives.</PackageDescription>
+        <PackageTags>alvorkit;audio;miniaudio</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.MiniAudio\AlvorKit.MiniAudio.csproj"
+            Condition="Exists('$(BindingsRoot)\AlvorKit.MiniAudio\AlvorKit.MiniAudio.csproj')" />
+        <PackageReference Include="AlvorKit.MiniAudio" Version="$(MaBindVer)"
+            Condition="!Exists('$(BindingsRoot)\AlvorKit.MiniAudio\AlvorKit.MiniAudio.csproj')" />
+    </ItemGroup>
+
+</Project>

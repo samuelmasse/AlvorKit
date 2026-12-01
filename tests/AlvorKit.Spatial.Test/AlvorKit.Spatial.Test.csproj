@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.Spatial\AlvorKit.Spatial.csproj" />
+    </ItemGroup>
+</Project>

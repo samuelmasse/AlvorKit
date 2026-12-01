@@ -100,7 +100,11 @@ public class OpenGLGraphics2DBackend : IGraphics2DBackend
         gl.Viewport(origin, size);
         gl.Enable(GlEnableCap.Blend);
         gl.Enable(GlEnableCap.CullFace);
-        gl.BlendFunc(GlBlendingFactor.SrcAlpha, GlBlendingFactor.OneMinusSrcAlpha);
+        gl.BlendFuncSeparate(
+            GlBlendingFactor.SrcAlpha,
+            GlBlendingFactor.OneMinusSrcAlpha,
+            GlBlendingFactor.One,
+            GlBlendingFactor.OneMinusSrcAlpha);
         gl.CullFace(GlTriangleFace.Back);
 
         vertexArray.VertexBuffer.Transfer(vertices);
@@ -129,7 +133,7 @@ public class OpenGLGraphics2DBackend : IGraphics2DBackend
         gl.UnbindVertexArray();
         gl.UnuseProgram();
         gl.ResetCullFace();
-        gl.ResetBlendFunc();
+        gl.ResetBlendFuncSeparate();
         gl.Disable(GlEnableCap.CullFace);
         gl.Disable(GlEnableCap.Blend);
         gl.ResetViewport();

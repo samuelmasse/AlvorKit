@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Authors>AlvorKit</Authors>
+        <PackageDescription>Pure 3D spatial indexing and continuous swept collision primitives.</PackageDescription>
+        <PackageTags>alvorkit;spatial;bvh;collision</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -39,6 +39,8 @@ public interface IUiSizeComponents
     [ComponentToString] UiText TextFV { get; set; }
     /// <summary>Padding around the text area.</summary>
     UiProp<Vec4> TextPaddingFV { get; set; }
+    /// <summary>Whether text wraps onto multiple lines to fit the node width.</summary>
+    UiProp<bool> TextWrapFV { get; set; }
 
     /// <summary>Resolved size of this node.</summary>
     Vec2 SizeR { get; internal set; }

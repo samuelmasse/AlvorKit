@@ -118,4 +118,55 @@ public sealed class GeometryCameraTest
         StringAssert.Contains(RootPositionColorProgram3D.Vert, expected);
         StringAssert.Contains(RootPositionColorTextureProgram3D.Vert, expected);
     }
+
+    /// <summary>Camera3D supports Z-up (+X forward, -Y right) basis and roll rotation.</summary>
+    [TestMethod]
+    public void Camera3D_ZUpBasis_ComputesRightHandedFrame()
+    {
+        var camera = new Camera3D(CameraBasis.ZUp);
+        camera.ComputeVectors();
+
+        Assert.AreEqual(new Vec3(1, 0, 0), camera.LookAt);
+        Assert.AreEqual(new Vec3(0, -1, 0), camera.Right);
+        Assert.AreEqual(new Vec3(0, 0, 1), camera.Up);
+
+        camera.Rotation = (float.Pi / 2f, 0, 0);
+        camera.ComputeVectors();
+
+        Assert.AreEqual(0f, camera.LookAt.X, 0.0001f);
+        Assert.AreEqual(1f, camera.LookAt.Y, 0.0001f);
+        Assert.AreEqual(0f, camera.LookAt.Z, 0.0001f);
+    }
+
+    /// <summary>Perspective3D projects points in front of the camera and unprojects screen rays cleanly.</summary>
+    [TestMethod]
+    public void Perspective3D_TryProjectAndUnproject_RoundTripCenterRay()
+    {
+        var camera = new Camera3D(CameraBasis.ZUp) { Offset = (0, 0, 2) };
+        camera.ComputeVectors();
+        var perspective = new Perspective3D { Fov = 60f, Near = 0.1f, Far = 100f };
+        Vec2 viewport = (800, 600);
+        perspective.ComputeMatrix(viewport, camera);
+
+        Assert.IsTrue(perspective.TryProject((10, 0, 2), viewport, out var center));
+        Assert.AreEqual(400f, center.X, 0.1f);
+        Assert.AreEqual(300f, center.Y, 0.1f);
+        Assert.IsFalse(perspective.TryProject((-5, 0, 2), viewport, out _));
+
+        var ray = perspective.Unproject(center, viewport);
+        Assert.AreEqual(1f, ray.Direction.X, 0.001f);
+        Assert.AreEqual(0f, ray.Direction.Y, 0.001f);
+        Assert.AreEqual(0f, ray.Direction.Z, 0.001f);
+
+        perspective.ComputeMatrix(viewport, camera, ProjectionDepthRange.ZeroToOne);
+        Assert.IsTrue(perspective.TryProject((10, 0, 2), viewport, out var vkCenter));
+        Assert.AreEqual(400f, vkCenter.X, 0.1f);
+        Assert.AreEqual(300f, vkCenter.Y, 0.1f);
+
+        var vkRay = perspective.Unproject(vkCenter, viewport);
+        Assert.AreEqual(0.1f, vkRay.Origin.X, 0.001f);
+        Assert.AreEqual(1f, vkRay.Direction.X, 0.001f);
+        Assert.AreEqual(0f, vkRay.Direction.Y, 0.001f);
+        Assert.AreEqual(0f, vkRay.Direction.Z, 0.001f);
+    }
 }

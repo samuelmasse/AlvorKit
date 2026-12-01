@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\..\AlvorKit.Packages.props" />
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.Audio\AlvorKit.Audio.csproj" />
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.MiniAudio.Backend\AlvorKit.MiniAudio.Backend.csproj"
+            Condition="Exists('$(BindingsRoot)\AlvorKit.MiniAudio.Backend\AlvorKit.MiniAudio.Backend.csproj')" />
+        <PackageReference Include="AlvorKit.MiniAudio.Backend" Version="$(MaBindVer)"
+            Condition="!Exists('$(BindingsRoot)\AlvorKit.MiniAudio.Backend\AlvorKit.MiniAudio.Backend.csproj')" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Diagnostics.CodeAnalysis" />
+    </ItemGroup>
+
+</Project>

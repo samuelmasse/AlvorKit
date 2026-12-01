@@ -68,16 +68,26 @@ internal class UiSize(SpriteBatchWriter sprites, UiScale scale)
         var text = n.TextFV.Resolve();
         var sizeTextRelative = n.SizeTextRelativeFV.Resolve();
         var glyphSnap = n.TextGlyphAlignmentSnapFV.Resolve() * scale.Scale;
-        var size = new Vec2(
-            sprites.Measure(font.Size(fontSize), text, glyphSnap) / scale.Scale,
-            font.Size(fontSize).Metrics.Height / scale.Scale);
-
         var fontPadding = n.FontPaddingFV.Resolve();
         var textPadding = n.TextPaddingFV.Resolve();
+        var extraPadding = fontPadding.Xy + fontPadding.Zw + textPadding.Xy + textPadding.Zw;
+        var wrap = n.TextWrapFV.Resolve();
+        var sizedFont = font.Size(fontSize);
+        Vec2 size;
 
-        size += fontPadding.Xy + fontPadding.Zw;
-        size += textPadding.Xy + textPadding.Zw;
+        if (wrap || text.IndexOf('\n') >= 0)
+        {
+            var availableWidth = wrap && n.SizeR.X > extraPadding.X ? (n.SizeR.X - extraPadding.X) * scale.Scale : 0f;
+            size = sprites.MeasureWrapped(sizedFont, text, availableWidth, glyphSnap) / scale.Scale;
+        }
+        else
+        {
+            size = new Vec2(
+                sprites.Measure(sizedFont, text, glyphSnap) / scale.Scale,
+                sizedFont.Metrics.Height / scale.Scale);
+        }
 
+        size += extraPadding;
         n.SizeR += sizeTextRelative * size;
     }
 

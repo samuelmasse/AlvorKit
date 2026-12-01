@@ -25,6 +25,10 @@ public interface IUiDrawComponents
     UiProp<Vec2?> TextureOriginRelativeFV { get; set; }
     /// <summary>Snaps texture sub-position to the nearest multiple of this value in texture pixels.</summary>
     UiProp<float> TextureAlignmentSnapFV { get; set; }
+    /// <summary>Optional 9-slice insets (left, top, right, bottom) in source texture pixels.</summary>
+    UiProp<Vec4?> TextureNineSliceFV { get; set; }
+    /// <summary>Optional destination border sizes (left, top, right, bottom) in UI units for 9-slice drawing.</summary>
+    UiProp<Vec4?> TextureNineSliceBorderFV { get; set; }
     /// <summary>Text alignment within the node.</summary>
     UiProp<Alignment?> TextAlignmentFV { get; set; }
     /// <summary>Additional offset applied to the text rendering within the node.</summary>
