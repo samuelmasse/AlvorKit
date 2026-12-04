@@ -15,6 +15,7 @@ static int open_stream_decoder(AVFormatContext *fmt, int index, AVCodecContext *
     return -1;
   }
   int ret = avcodec_parameters_to_context(ctx, stream->codecpar);
+  if (ret >= 0 && stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) ctx->thread_count = 0;
   if (ret < 0 || (ret = avcodec_open2(ctx, codec, NULL)) < 0) {
     avcodec_free_context(&ctx);
     avk_set_av_error("avcodec_open2(decode)", ret);

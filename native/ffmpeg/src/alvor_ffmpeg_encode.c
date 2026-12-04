@@ -33,14 +33,25 @@ static int open_video_codec(avk_video_encoder *enc, const AVCodec *codec, const 
   enc->video_ctx->time_base = (AVRational){cfg->fps_den, cfg->fps_num};
   enc->video_ctx->framerate = (AVRational){cfg->fps_num, cfg->fps_den};
   enc->video_ctx->pix_fmt = avk_pick_video_pix_fmt(codec);
-  enc->video_ctx->gop_size = cfg->fps_num / (cfg->fps_den > 0 ? cfg->fps_den : 1);
-  if (enc->video_ctx->gop_size < 1) enc->video_ctx->gop_size = 30;
-  enc->video_ctx->max_b_frames = 0;
-  int64_t bitrate = cfg->video_bitrate > 0 ? cfg->video_bitrate : (int64_t)cfg->width * cfg->height * 6;
-  if (bitrate < 1000000) bitrate = 1000000;
-  enc->video_ctx->bit_rate = bitrate;
+  AVDictionary *codec_opts = NULL;
+  if (codec->id == AV_CODEC_ID_FFV1) {
+    enc->video_ctx->level = 3;
+    enc->video_ctx->gop_size = 1;
+    enc->video_ctx->thread_count = 0;
+    enc->video_ctx->thread_type = FF_THREAD_SLICE;
+    av_dict_set(&codec_opts, "slices", "16", 0);
+    av_dict_set(&codec_opts, "coder", "1", 0);
+  } else {
+    enc->video_ctx->gop_size = cfg->fps_num / (cfg->fps_den > 0 ? cfg->fps_den : 1);
+    if (enc->video_ctx->gop_size < 1) enc->video_ctx->gop_size = 30;
+    enc->video_ctx->max_b_frames = 0;
+    int64_t bitrate = cfg->video_bitrate > 0 ? cfg->video_bitrate : (int64_t)cfg->width * cfg->height * 6;
+    if (bitrate < 1000000) bitrate = 1000000;
+    enc->video_ctx->bit_rate = bitrate;
+  }
   if (enc->fmt->oformat->flags & AVFMT_GLOBALHEADER) enc->video_ctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-  int ret = avcodec_open2(enc->video_ctx, codec, NULL);
+  int ret = avcodec_open2(enc->video_ctx, codec, &codec_opts);
+  av_dict_free(&codec_opts);
   if (ret < 0) {
     avcodec_free_context(&enc->video_ctx);
     avk_set_av_error("avcodec_open2(video)", ret);

@@ -69,6 +69,9 @@ const AVCodec *avk_find_video_encoder(const char *path, avk_video_codec requeste
   if (requested == AVK_VIDEO_CODEC_MPEG4) {
     return avcodec_find_encoder(AV_CODEC_ID_MPEG4);
   }
+  if (requested == AVK_VIDEO_CODEC_FFV1) {
+    return avcodec_find_encoder(AV_CODEC_ID_FFV1);
+  }
   return NULL;
 }
 
@@ -85,6 +88,7 @@ const AVCodec *avk_find_audio_encoder(const char *path, avk_audio_codec requeste
 
 enum AVPixelFormat avk_pick_video_pix_fmt(const AVCodec *codec) {
   if (codec->id == AV_CODEC_ID_GIF) return AV_PIX_FMT_RGB8;
+  if (codec->id == AV_CODEC_ID_FFV1) return AV_PIX_FMT_BGR0;
   const enum AVPixelFormat *fmts = NULL;
   int count = 0;
   if (avcodec_get_supported_config(NULL, codec, AV_CODEC_CONFIG_PIX_FORMAT, 0, (const void **)&fmts, &count) >= 0 &&

@@ -38,7 +38,9 @@ typedef enum avk_video_codec {
   /** Built-in LGPL MPEG-4 Part 2 software encoder fallback. */
   AVK_VIDEO_CODEC_MPEG4 = 3,
   /** Animated GIF encoder. */
-  AVK_VIDEO_CODEC_GIF = 4
+  AVK_VIDEO_CODEC_GIF = 4,
+  /** Built-in LGPL FFV1 lossless RGB encoder (Matroska / MKV container). */
+  AVK_VIDEO_CODEC_FFV1 = 5
 } avk_video_codec;
 
 /** Audio codec selection for encoding. */

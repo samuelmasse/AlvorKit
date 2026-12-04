@@ -41,10 +41,10 @@ COMMON_FLAGS=(
   "--enable-protocol=file"
   "--enable-muxer=mp4,webm,matroska,gif"
   "--enable-demuxer=mov,matroska,bink,gif,avi,ogg,mp3,wav"
-  "--enable-decoder=h264,hevc,vp8,vp9,av1,mpeg4,bink,binkaudio_dct,binkaudio_rdft,gif,aac,opus,vorbis,mp3,pcm_s16le,pcm_f32le"
+  "--enable-decoder=h264,hevc,vp8,vp9,av1,mpeg4,ffv1,bink,binkaudio_dct,binkaudio_rdft,gif,aac,opus,vorbis,mp3,pcm_s16le,pcm_f32le"
   "--enable-parser=h264,hevc,vp8,vp9,av1,mpeg4video,gif,aac,opus,vorbis,mpegaudio"
   "--enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,extract_extradata"
-  "--enable-encoder=aac,mpeg4,gif,pcm_s16le"
+  "--enable-encoder=aac,mpeg4,ffv1,gif,pcm_s16le"
 )
 
 PLATFORM_FLAGS=()

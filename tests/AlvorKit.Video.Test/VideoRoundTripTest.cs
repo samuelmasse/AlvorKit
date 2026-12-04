@@ -217,6 +217,104 @@ public class VideoRoundTripTest
         }
     }
 
+    /// <summary>Lossless FFV1 + PCM MKV encoding round-trips exact RGB pixel values and uncompressed audio.</summary>
+    [TestMethod]
+    public void VideoEncoder_MkvLosslessWithAudio_RoundTripsBitExactRgbAndPcm()
+    {
+        var path = CreateTempMediaPath(".mkv");
+
+        try
+        {
+            var size = new Vec2i(128, 96);
+            var videoOnly = VideoEncodeOptions.MkvLossless(size, 30);
+            Assert.AreEqual(FfmpegVideoCodec.VideoCodecFfv1, videoOnly.VideoCodec);
+            Assert.AreEqual(VideoAudioOptions.None, videoOnly.Audio);
+
+            var options = VideoEncodeOptions.MkvLosslessWithAudio(size, 30, 44100, 2);
+            var frame = CreateTopDownGreenTopYellowBottom(size);
+
+            using (var encoder = new VideoEncoder(new FfmpegBackend()))
+            using (var mixer = new AudioMixer(new OfflineMa(new MaBackend())))
+            {
+                mixer.Open();
+                encoder.Open(path, options);
+                mixer.SetOfflineSink(encoder);
+
+                using var voice = mixer.CreateVoice();
+                voice.Play(OpenSineWave, AudioPlayOptions.OneShot(0.8f, 44100));
+
+                for (var i = 0; i < 12; i++)
+                {
+                    encoder.WriteVideoFrame(frame);
+                    mixer.Advance(1.0 / 30.0);
+                }
+
+                mixer.SetOfflineSink(null);
+                encoder.Finish();
+                Assert.AreEqual(12, encoder.FramesWritten);
+                Assert.IsNull(encoder.Failure);
+            }
+
+            using var decoder = new VideoDecoder(new FfmpegBackend());
+            decoder.Open(path);
+
+            Assert.IsTrue(decoder.Info.HasVideo);
+            Assert.IsTrue(decoder.Info.HasAudio);
+            Assert.AreEqual(size, decoder.Info.Size);
+            Assert.AreEqual(44100, decoder.Info.AudioSampleRate);
+            Assert.AreEqual(2, decoder.Info.AudioChannels);
+
+            var rgba = new byte[decoder.Info.RgbaByteCount];
+            var pcm = new float[4096 * decoder.Info.AudioChannels];
+            var videoFrames = 0;
+            var audioFrames = 0;
+            var audioPeak = 0f;
+            var checkedExact = false;
+
+            while (true)
+            {
+                var result = decoder.ReadNext(rgba, pcm);
+
+                if (result.IsEndOfStream)
+                    break;
+
+                if (result.IsVideo)
+                {
+                    videoFrames++;
+
+                    if (!checkedExact)
+                    {
+                        for (var i = 0; i < frame.Length; i += 4)
+                        {
+                            Assert.AreEqual(frame[i], rgba[i], $"Red mismatch at byte {i}.");
+                            Assert.AreEqual(frame[i + 1], rgba[i + 1], $"Green mismatch at byte {i}.");
+                            Assert.AreEqual(frame[i + 2], rgba[i + 2], $"Blue mismatch at byte {i}.");
+                        }
+
+                        checkedExact = true;
+                    }
+                }
+                else if (result.IsAudio)
+                {
+                    audioFrames += result.AudioFrames;
+                    var sampleCount = result.AudioFrames * decoder.Info.AudioChannels;
+
+                    for (var i = 0; i < sampleCount; i++)
+                        audioPeak = Math.Max(audioPeak, MathF.Abs(pcm[i]));
+                }
+            }
+
+            Assert.AreEqual(12, videoFrames);
+            Assert.IsTrue(checkedExact, "Expected to decode at least one lossless video frame.");
+            Assert.IsTrue(audioFrames >= 15000, $"Expected ~17640 decoded PCM audio frames, got {audioFrames}.");
+            Assert.IsTrue(audioPeak > 0.2f, $"Expected non-silent decoded PCM audio, got peak {audioPeak}.");
+        }
+        finally
+        {
+            TryDelete(path);
+        }
+    }
+
     /// <summary>TryOpen returns false with a diagnostic message for invalid encode dimensions or missing inputs.</summary>
     [TestMethod]
     public void VideoEncoderAndDecoder_InvalidArguments_FailCleanly()

@@ -33,6 +33,14 @@ public readonly record struct VideoEncodeOptions(
     public static VideoEncodeOptions Gif(Vec2i size, int fps) =>
         new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecGif, VideoAudioOptions.None);
 
+    /// <summary>Creates lossless FFV1 MKV video-only encoding options for top-down RGBA8 frames.</summary>
+    public static VideoEncodeOptions MkvLossless(Vec2i size, int fps) =>
+        new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecFfv1, VideoAudioOptions.None);
+
+    /// <summary>Creates lossless FFV1 + uncompressed PCM MKV encoding options for top-down RGBA8 frames and float32 PCM audio.</summary>
+    public static VideoEncodeOptions MkvLosslessWithAudio(Vec2i size, int fps, int sampleRate, int channels) =>
+        new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecFfv1, VideoAudioOptions.Pcm(sampleRate, channels));
+
     internal FfmpegVideoEncodeConfig ToNative() => new()
     {
         Width = Size.X,
