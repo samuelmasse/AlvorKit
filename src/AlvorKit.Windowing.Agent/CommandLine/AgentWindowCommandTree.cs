@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Owns the System.CommandLine command tree for the agent window protocol.</summary>
-internal sealed class AgentWindowCommandTree
+internal class AgentWindowCommandTree
 {
     private readonly InvocationConfiguration invocation;
     private readonly RootCommand root;
@@ -47,6 +47,7 @@ internal sealed class AgentWindowCommandTree
         var command = new RootCommand("AlvorKit agent window command interface.");
         AgentWindowFrameCommands.AddTo(command, protocol);
         AgentWindowInputCommands.AddTo(command, protocol);
+        AgentWindowRecordCommands.AddTo(command, protocol);
         AgentWindowUtilityCommands.AddTo(command, protocol);
         return command;
     }

@@ -12,11 +12,27 @@ internal class AgentWindowCommandRunner
 
     public AgentWindowCommandRunner(
         AgentGlfwWindowHost host,
+        TextWriter output)
+        : this(host, output, null, null)
+    {
+    }
+
+    public AgentWindowCommandRunner(
+        AgentGlfwWindowHost host,
         TextWriter output,
-        Action<string>? screenshot = null)
+        Action<string>? screenshot)
+        : this(host, output, screenshot, null)
+    {
+    }
+
+    public AgentWindowCommandRunner(
+        AgentGlfwWindowHost host,
+        TextWriter output,
+        Action<string>? screenshot,
+        AgentWindowRecorder? recorder)
     {
         this.output = output;
-        protocol = new(host, output, screenshot);
+        protocol = new(host, output, screenshot, recorder);
         commandTree = new(protocol, output);
     }
 

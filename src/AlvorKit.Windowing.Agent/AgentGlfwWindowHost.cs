@@ -105,7 +105,18 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         Glfw glfw,
         GlfwWindow window,
         IGraphicsPresenter presenter,
-        IFramebufferCapture capture) : base(glfw, window, presenter, !IsAgentEnvironmentPresent())
+        IFramebufferCapture capture)
+        : this(glfw, window, presenter, capture, null)
+    {
+    }
+
+    /// <summary>Wraps an existing GLFW window with a graphics presenter, capture reader, and optional offline audio sink host.</summary>
+    public AgentGlfwWindowHost(
+        Glfw glfw,
+        GlfwWindow window,
+        IGraphicsPresenter presenter,
+        IFramebufferCapture capture,
+        IOfflineAudioSinkHost? audioSinkHost) : base(glfw, window, presenter, !IsAgentEnvironmentPresent())
     {
         useAgent = IsAgentEnvironmentPresent();
         state = new(useAgent ? ReadAgentMonitorScale() : 1f);
@@ -117,12 +128,11 @@ public class AgentGlfwWindowHost : GlfwWindowHost
             state.IsFocused = base.IsFocused;
         }
 
+        commandLoop = new(this, capture, audioSinkHost);
         agent = CreateEventDriver();
 
         if (useAgent)
             base.IsVisible = false;
-
-        commandLoop = new(this, capture);
     }
 
     /// <summary>Creates a deterministic agent host for tests.</summary>
@@ -137,14 +147,15 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         float monitorScale = 1f,
         TextReader? agentInput = null,
         TextWriter? agentOutput = null,
-        Action<IFramebufferCapture, Vec2u, string>? screenshotSave = null)
+        Action<IFramebufferCapture, Vec2u, string>? screenshotSave = null,
+        IOfflineAudioSinkHost? audioSinkHost = null)
         : base(glfw, window, new GlfwOpenGLPresenter(glfw, window), false)
     {
         useAgent = true;
         state = new(monitorScale);
         state.Initialize(clientSize, title, isVisible, isVSyncEnabled);
+        commandLoop = new(this, capture, audioSinkHost, agentInput, agentOutput, screenshotSave);
         agent = CreateEventDriver();
-        commandLoop = new(this, capture, agentInput, agentOutput, screenshotSave);
     }
 
     /// <inheritdoc />
@@ -184,7 +195,13 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     }
 
     /// <inheritdoc />
-    public override void Dispose() { if (!useAgent) base.Dispose(); }
+    public override void Dispose()
+    {
+        commandLoop.Dispose();
+
+        if (!useAgent)
+            base.Dispose();
+    }
 
     /// <summary>Renders one agent frame and captures its drawable framebuffer before the host swaps it away.</summary>
     internal void RenderAndCapture(Action capture)
@@ -234,7 +251,7 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         new(
             state, OnClosing, OnUpdateFrame, OnRenderFrame,
             OnKeyDown, OnKeyUp, OnMouseDown, OnMouseUp, OnMouseMove, OnMouseWheel,
-            OnTextInput, OnResize, OnMove, SetAgentClientSize);
+            OnTextInput, OnResize, OnMove, SetAgentClientSize, commandLoop.OnUpdate);
 
     private void SetAgentClientSize(Vec2u size)
     {

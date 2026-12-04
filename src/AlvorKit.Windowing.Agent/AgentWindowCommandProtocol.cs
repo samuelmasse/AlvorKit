@@ -1,7 +1,11 @@
 namespace AlvorKit;
 
 /// <summary>Applies parsed agent commands to the agent-controlled window host.</summary>
-internal class AgentWindowCommandProtocol(AgentGlfwWindowHost host, TextWriter output, Action<string>? screenshot)
+internal class AgentWindowCommandProtocol(
+    AgentGlfwWindowHost host,
+    TextWriter output,
+    Action<string>? screenshot,
+    AgentWindowRecorder? recorder)
 {
     private string? executionError;
 
@@ -68,13 +72,46 @@ internal class AgentWindowCommandProtocol(AgentGlfwWindowHost host, TextWriter o
 
     internal void Screenshot(string path)
     {
-        if (screenshot is null)
+        if (screenshot == null)
         {
             executionError = "This agent window host does not support screenshots.";
             return;
         }
 
         screenshot(path);
+    }
+
+    internal void RecordStart(AgentRecordStartOptions options)
+    {
+        if (recorder == null)
+        {
+            executionError = "This agent window host does not support video recording.";
+            return;
+        }
+
+        output.WriteLine(recorder.Start(options));
+    }
+
+    internal void RecordMark(string kind, string label, string? data)
+    {
+        if (recorder == null)
+        {
+            executionError = "This agent window host does not support video recording.";
+            return;
+        }
+
+        output.WriteLine(recorder.Mark(kind, label, data));
+    }
+
+    internal void RecordStop()
+    {
+        if (recorder == null)
+        {
+            executionError = "This agent window host does not support video recording.";
+            return;
+        }
+
+        output.WriteLine(recorder.Stop());
     }
 
     internal void SetFocus(bool value) => host.Agent.SetFocus(value);

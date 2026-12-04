@@ -1,8 +1,17 @@
 namespace AlvorKit;
 
 /// <summary>Forwards miniaudio calls while preventing agent runs from opening a real audio output device.</summary>
-internal unsafe class AgentSilentMa(Ma inner) : MaWrapper(inner)
+internal unsafe class AgentSilentMa(Ma inner) : MaWrapper(inner), IOfflineAudioSinkHost
 {
+    private IPcmAudioSink? offlineSink;
+
+    /// <inheritdoc />
+    public IPcmAudioSink? OfflineSink
+    {
+        get => offlineSink;
+        set => offlineSink = value;
+    }
+
     /// <inheritdoc />
     public override MaResult ContextInit(nint backends, uint backendCount, MaContextConfig* pConfig, MaContext* pContext)
     {

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\..\AlvorKit.Packages.props" />
+
+    <PropertyGroup>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="System.CommandLine" Version="2.0.8" />
+    </ItemGroup>
+
+    <ItemGroup Condition="!Exists('$(BindingsRoot)\AlvorKit.FFmpeg.Backend\AlvorKit.FFmpeg.Backend.csproj')">
+        <PackageReference Include="AlvorKit.FFmpeg.Backend" Version="$(FfmpegBindVer)" />
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('$(BindingsRoot)\AlvorKit.FFmpeg.Backend\AlvorKit.FFmpeg.Backend.csproj')">
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.FFmpeg.Backend\AlvorKit.FFmpeg.Backend.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.Video\AlvorKit.Video.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="AlvorKit.Script.VideoInspect.Test" />
+        <Using Include="System.Buffers.Binary" />
+        <Using Include="System.CommandLine" />
+        <Using Include="System.CommandLine.Parsing" />
+        <Using Include="System.Text.Json.Serialization" />
+    </ItemGroup>
+
+</Project>

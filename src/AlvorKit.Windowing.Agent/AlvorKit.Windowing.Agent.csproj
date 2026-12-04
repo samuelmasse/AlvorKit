@@ -9,8 +9,17 @@
         <PackageReference Include="System.CommandLine" Version="2.0.8" />
     </ItemGroup>
 
+    <ItemGroup Condition="!Exists('$(BindingsRoot)\AlvorKit.FFmpeg.Backend\AlvorKit.FFmpeg.Backend.csproj')">
+        <PackageReference Include="AlvorKit.FFmpeg.Backend" Version="$(FfmpegBindVer)" />
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('$(BindingsRoot)\AlvorKit.FFmpeg.Backend\AlvorKit.FFmpeg.Backend.csproj')">
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.FFmpeg.Backend\AlvorKit.FFmpeg.Backend.csproj" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
+        <ProjectReference Include="..\AlvorKit.Video\AlvorKit.Video.csproj" />
         <ProjectReference Include="..\AlvorKit.Windowing.Glfw\AlvorKit.Windowing.Glfw.csproj" />
     </ItemGroup>
 

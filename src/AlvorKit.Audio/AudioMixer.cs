@@ -4,6 +4,7 @@ namespace AlvorKit;
 public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposable
 {
     private readonly AudioVfs files = new();
+    private readonly IOfflineAudioSinkHost? sinkHost = ma as IOfflineAudioSinkHost;
     private readonly int sampleRate = sampleRate > 0
         ? sampleRate
         : throw new ArgumentOutOfRangeException(nameof(sampleRate), "Sample rate must be positive.");
@@ -166,7 +167,8 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
                 return;
             }
 
-            offlineSink?.WriteSamples(slice, count, sampleRate, channels);
+            var sink = offlineSink ?? sinkHost?.OfflineSink;
+            sink?.WriteSamples(slice, count, sampleRate, channels);
             frames -= count;
         }
     }

@@ -266,6 +266,9 @@ Common commands:
 - `render`: draw one frame.
 - `render <dt>`: render with an explicit render delta.
 - `screenshot <path.png>`: render and save a PNG.
+- `record-start <path> [--fps <n>] [--profile review|lossless|gif] [--codec <name>] [--bitrate <bps>] [--stride <n>] [--audio]`: start deterministic video recording (infers `lossless` FFV1 RGB + PCM S16LE for `.mkv`, `review` high-bitrate H.264/MP4 + AAC for `.mp4`, or `gif` for `.gif`) and write a synchronized `<path>.events.jsonl` sidecar timeline. Frame capture locks to every simulated update tick (including inside `updates`), keeping video and offline audio strictly in sync.
+- `record-mark <label...> [--kind <kind>] [--data <text>]`: stamp a frame-indexed event into the active recording's `.events.jsonl` sidecar.
+- `record-stop`: flush the video/audio trailer and print exact frame counts, durations, A/V sync delta, and marker count (also auto-finalized on `quit`/`exit`).
 - `state`: print simulated time, update count, render count, and mouse position.
 - `input-state`: print focus, mouse position, held keys, held mouse buttons, and pending text.
 - `quit` or `exit`: exit the agent command loop.

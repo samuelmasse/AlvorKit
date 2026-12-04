@@ -124,14 +124,15 @@ public static class RootLoop
     {
         var injector = host.Injector;
         var root = host.Root;
+        var audio = CreateAudioBackend();
         injector.Add<Ft>(new FtBackend());
-        injector.Add<Ma>(CreateAudioBackend());
+        injector.Add<Ma>(audio);
         injector.Add<Glfw>(glfw);
         injector.Add(nativeWindow);
 
         using var session = graphicsHost.Initialize(glfw, nativeWindow, injector, root);
         using var fileDialogs = new GlfwFileDialogHost(glfw, nativeWindow);
-        using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, session, session);
+        using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, session, session, audio as IOfflineAudioSinkHost);
         var window = new WindowLoop(windowHost);
 
         injector.Add<IGraphicsSession>(session);

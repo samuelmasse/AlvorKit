@@ -472,6 +472,14 @@
       "args": ["build", "${workspaceFolder}/scripts/AlvorKit.Script.MiniAudioVerify/AlvorKit.Script.MiniAudioVerify.csproj", "--configuration", "Release", "--nologo"],
       "problemMatcher": "$msCompile",
       "group": "build"
+    },
+    {
+      "label": "build AlvorKit.Script.VideoInspect",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/scripts/AlvorKit.Script.VideoInspect/AlvorKit.Script.VideoInspect.csproj", "--configuration", "Release", "--nologo"],
+      "problemMatcher": "$msCompile",
+      "group": "build"
     }
   ]
 }

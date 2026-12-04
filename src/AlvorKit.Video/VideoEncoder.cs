@@ -4,10 +4,7 @@ namespace AlvorKit;
 public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
 {
     private AvkVideoEncoder handle;
-    private Vec2i size;
-    private int audioSampleRate;
-    private int audioChannels;
-    private long framesWritten;
+    private StreamState state;
     private string? outputPath;
     private string? failure;
 
@@ -15,10 +12,21 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
     public bool IsOpen => handle != default;
 
     /// <summary>Gets the configured frame dimensions in pixels.</summary>
-    public Vec2i Size => size;
+    public Vec2i Size => state.Size;
 
     /// <summary>Gets the number of video frames encoded into the current output.</summary>
-    public long FramesWritten => framesWritten;
+    public long FramesWritten => state.FramesWritten;
+
+    /// <summary>Gets the number of PCM audio frames encoded into the current output.</summary>
+    public long AudioFramesWritten => state.AudioFramesWritten;
+
+    /// <summary>Gets the encoded video duration in seconds.</summary>
+    public double VideoDurationSeconds =>
+        state.FpsNum > 0 ? (double)state.FramesWritten * state.FpsDen / state.FpsNum : 0.0;
+
+    /// <summary>Gets the encoded audio duration in seconds.</summary>
+    public double AudioDurationSeconds =>
+        state.AudioSampleRate > 0 ? (double)state.AudioFramesWritten / state.AudioSampleRate : 0.0;
 
     /// <summary>Gets the path of the most recently opened output file, if any.</summary>
     public string? OutputPath => outputPath;
@@ -75,10 +83,16 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
         }
 
         handle = opened;
-        size = options.Size;
-        audioSampleRate = options.Audio.Enabled ? options.Audio.SampleRate : 0;
-        audioChannels = options.Audio.Enabled ? options.Audio.Channels : 0;
-        framesWritten = 0;
+        state = new()
+        {
+            Size = options.Size,
+            FpsNum = options.FpsNum,
+            FpsDen = options.FpsDen,
+            AudioSampleRate = options.Audio.Enabled ? options.Audio.SampleRate : 0,
+            AudioChannels = options.Audio.Enabled ? options.Audio.Channels : 0,
+            FramesWritten = 0,
+            AudioFramesWritten = 0
+        };
         outputPath = path;
         failure = null;
         error = "";
@@ -86,7 +100,8 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
     }
 
     /// <summary>Encodes one tightly packed RGBA8 video frame at the next sequential frame index.</summary>
-    public void WriteVideoFrame(ReadOnlySpan<byte> rgba) => WriteVideoFrame(rgba, size.X * 4, framesWritten);
+    public void WriteVideoFrame(ReadOnlySpan<byte> rgba) =>
+        WriteVideoFrame(rgba, state.Size.X * 4, state.FramesWritten);
 
     /// <summary>Encodes one RGBA8 video frame with an explicit row stride and presentation frame index.</summary>
     public void WriteVideoFrame(ReadOnlySpan<byte> rgba, int strideBytes, long frameIndex)
@@ -97,7 +112,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
 
     /// <summary>Attempts to encode one tightly packed RGBA8 video frame at the next sequential frame index.</summary>
     public bool TryWriteVideoFrame(ReadOnlySpan<byte> rgba, out string error) =>
-        TryWriteVideoFrame(rgba, size.X * 4, framesWritten, out error);
+        TryWriteVideoFrame(rgba, state.Size.X * 4, state.FramesWritten, out error);
 
     /// <summary>Attempts to encode one RGBA8 video frame with an explicit row stride and frame index.</summary>
     public bool TryWriteVideoFrame(ReadOnlySpan<byte> rgba, int strideBytes, long frameIndex, out string error)
@@ -108,7 +123,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
             return false;
         }
 
-        var rowBytes = size.X * 4;
+        var rowBytes = state.Size.X * 4;
 
         if (strideBytes < rowBytes)
         {
@@ -116,7 +131,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
             return false;
         }
 
-        var requiredBytes = strideBytes * (size.Y - 1) + rowBytes;
+        var requiredBytes = strideBytes * (state.Size.Y - 1) + rowBytes;
 
         if (rgba.Length < requiredBytes)
         {
@@ -135,7 +150,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
             return false;
         }
 
-        framesWritten++;
+        state.FramesWritten++;
         error = "";
         return true;
     }
@@ -156,7 +171,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
             return false;
         }
 
-        if (audioChannels <= 0)
+        if (state.AudioChannels <= 0)
         {
             error = "Video encoder was opened without an audio stream.";
             return false;
@@ -174,7 +189,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
             return true;
         }
 
-        var requiredSamples = frameCount * audioChannels;
+        var requiredSamples = frameCount * state.AudioChannels;
 
         if (samples.Length < requiredSamples)
         {
@@ -193,6 +208,7 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
             return false;
         }
 
+        state.AudioFramesWritten += frameCount;
         error = "";
         return true;
     }
@@ -200,12 +216,12 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
     /// <inheritdoc />
     void IPcmAudioSink.WriteSamples(ReadOnlySpan<float> samples, int frames, int sampleRate, int channels)
     {
-        if (handle == default || audioChannels <= 0 || frames <= 0)
+        if (handle == default || state.AudioChannels <= 0 || frames <= 0)
             return;
 
-        if (sampleRate != audioSampleRate || channels != audioChannels)
+        if (sampleRate != state.AudioSampleRate || channels != state.AudioChannels)
         {
-            failure ??= $"Audio sink mismatch: expected {audioSampleRate} Hz/{audioChannels} ch, got {sampleRate} Hz/{channels} ch.";
+            failure ??= $"Audio sink mismatch: expected {state.AudioSampleRate} Hz/{state.AudioChannels} ch, got {sampleRate} Hz/{channels} ch.";
             return;
         }
 
@@ -265,5 +281,16 @@ public unsafe class VideoEncoder(Ffmpeg ffmpeg) : IPcmAudioSink, IDisposable
     {
         ffmpeg.LastError(out var native);
         return string.IsNullOrEmpty(native) ? $"Could not {operation}." : $"Could not {operation}: {native}";
+    }
+
+    private struct StreamState
+    {
+        public Vec2i Size;
+        public int FpsNum;
+        public int FpsDen;
+        public int AudioSampleRate;
+        public int AudioChannels;
+        public long FramesWritten;
+        public long AudioFramesWritten;
     }
 }

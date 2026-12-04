@@ -41,6 +41,57 @@ public readonly record struct VideoEncodeOptions(
     public static VideoEncodeOptions MkvLosslessWithAudio(Vec2i size, int fps, int sampleRate, int channels) =>
         new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecFfv1, VideoAudioOptions.Pcm(sampleRate, channels));
 
+    /// <summary>Creates HEVC/MP4 video-only encoding options with an explicit target bitrate.</summary>
+    public static VideoEncodeOptions Hevc(Vec2i size, int fps, int videoBitrate) =>
+        new(size, fps, 1, videoBitrate, false, FfmpegVideoCodec.VideoCodecHevc, VideoAudioOptions.None);
+
+    /// <summary>Creates HEVC/MP4 + AAC encoding options with an explicit video bitrate.</summary>
+    public static VideoEncodeOptions HevcWithAudio(Vec2i size, int fps, int videoBitrate, int sampleRate, int channels) =>
+        new(size, fps, 1, videoBitrate, false, FfmpegVideoCodec.VideoCodecHevc, VideoAudioOptions.Aac(sampleRate, channels, 256_000));
+
+    /// <summary>Computes a high-quality review bitrate scaled to frame area (~22 Mbps at 720p, ~50 Mbps at 1080p).</summary>
+    public static int ReviewBitrate(Vec2i size) =>
+        (int)Math.Clamp((long)Math.Max(1, size.X) * Math.Max(1, size.Y) * 24L, 8_000_000L, 80_000_000L);
+
+    /// <summary>Returns the default container file extension for <paramref name="profile"/>.</summary>
+    public static string DefaultExtension(VideoProfile profile) => profile switch
+    {
+        VideoProfile.Lossless => ".mkv",
+        VideoProfile.Gif => ".gif",
+        _ => ".mp4"
+    };
+
+    /// <summary>Creates video-only encoding options matching <paramref name="profile"/>.</summary>
+    public static VideoEncodeOptions ForProfile(VideoProfile profile, Vec2i size, int fps) => profile switch
+    {
+        VideoProfile.Lossless => MkvLossless(size, fps),
+        VideoProfile.Gif => Gif(size, fps),
+        _ => Mp4(size, fps, ReviewBitrate(size))
+    };
+
+    /// <summary>Creates encoding options matching <paramref name="profile"/> with audio when the profile supports it.</summary>
+    public static VideoEncodeOptions ForProfile(
+        VideoProfile profile,
+        Vec2i size,
+        int fps,
+        int audioSampleRate,
+        int audioChannels)
+    {
+        return profile switch
+        {
+            VideoProfile.Lossless => MkvLosslessWithAudio(size, fps, audioSampleRate, audioChannels),
+            VideoProfile.Gif => Gif(size, fps),
+            _ => new(
+                size,
+                fps,
+                1,
+                ReviewBitrate(size),
+                false,
+                FfmpegVideoCodec.VideoCodecAuto,
+                VideoAudioOptions.Aac(audioSampleRate, audioChannels, 256_000))
+        };
+    }
+
     internal FfmpegVideoEncodeConfig ToNative() => new()
     {
         Width = Size.X,

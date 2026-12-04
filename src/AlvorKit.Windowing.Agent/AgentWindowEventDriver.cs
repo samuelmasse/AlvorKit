@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Raises deterministic agent window events while updating owned simulated state.</summary>
-internal sealed class AgentWindowEventDriver(
+internal class AgentWindowEventDriver(
     AgentWindowState state,
     Action closing,
     Action<WindowFrameEvent> updateFrame,
@@ -15,7 +15,8 @@ internal sealed class AgentWindowEventDriver(
     Action<WindowTextInputEvent> textInput,
     Action<WindowResizeEvent> resize,
     Action<WindowPositionEvent> move,
-    Action<Vec2u> setClientSize)
+    Action<Vec2u> setClientSize,
+    Action<double>? afterUpdate)
 {
     /// <summary>Closes the simulated window and raises the closing event once.</summary>
     internal void Close() { if (state.TryClose()) closing(); }
@@ -99,7 +100,11 @@ internal sealed class AgentWindowEventDriver(
     internal void Update(double deltaSeconds)
     {
         if (state.TryUpdate(deltaSeconds))
+        {
             updateFrame(new(deltaSeconds, state.Time));
+            afterUpdate?.Invoke(deltaSeconds);
+        }
+
         state.Input.ClearPendingText();
     }
 

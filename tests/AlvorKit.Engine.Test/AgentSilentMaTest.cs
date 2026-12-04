@@ -109,6 +109,24 @@ public unsafe class AgentSilentMaTest
         }
     }
 
+    /// <summary>Verifies AgentSilentMa stores and clears an offline PCM audio sink host reference.</summary>
+    [TestMethod]
+    public void AgentSilentMa_OfflineSink_StoresAndClearsSink()
+    {
+        var ma = new AgentSilentMa(new CapturingMa());
+        var sink = new NullPcmSink();
+        Assert.IsNull(ma.OfflineSink);
+        ma.OfflineSink = sink;
+        Assert.AreSame(sink, ma.OfflineSink);
+        ma.OfflineSink = null;
+        Assert.IsNull(ma.OfflineSink);
+    }
+
+    private class NullPcmSink : IPcmAudioSink
+    {
+        public void WriteSamples(ReadOnlySpan<float> interleavedSamples, int frameCount, int sampleRate, int channels) { }
+    }
+
     private class CapturingMa : Ma
     {
         private MaEngineConfig? engineConfig;

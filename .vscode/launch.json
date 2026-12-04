@@ -539,6 +539,16 @@
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "stopAtEntry": false
+    },
+    {
+      "name": "AlvorKit.Script.VideoInspect",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build AlvorKit.Script.VideoInspect",
+      "program": "${workspaceFolder}/bin/AlvorKit.Script.VideoInspect/Release/AlvorKit.Script.VideoInspect.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "stopAtEntry": false
     }
   ]
 }
