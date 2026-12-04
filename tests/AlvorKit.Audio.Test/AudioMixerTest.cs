@@ -70,6 +70,53 @@ public class AudioMixerTest
         Assert.IsTrue(rightEnergy > leftEnergy, $"Expected right channel ({rightEnergy}) > left ({leftEnergy}).");
     }
 
+    /// <summary>AudioMixer forwards offline PCM chunks produced by Advance into the registered IPcmAudioSink.</summary>
+    [TestMethod]
+    public void AudioMixer_OfflineSink_ReceivesRenderedSamplesFromAdvance()
+    {
+        using var mixer = new AudioMixer(new OfflineMa(new MaBackend()));
+        mixer.Open();
+
+        var sink = new RecordingSink();
+        mixer.SetOfflineSink(sink);
+
+        using var voice = mixer.CreateVoice();
+        voice.Play(OpenSineWave, AudioPlayOptions.OneShot(1f, 4410));
+        mixer.Advance(0.05);
+
+        Assert.AreEqual(2205, sink.Frames);
+        Assert.AreEqual(44100, sink.SampleRate);
+        Assert.AreEqual(2, sink.Channels);
+        Assert.IsTrue(sink.Peak > 0.2f, $"Expected non-silent audio forwarded to offline sink, got peak {sink.Peak}.");
+
+        mixer.SetOfflineSink(null);
+        mixer.Advance(0.05);
+        Assert.AreEqual(2205, sink.Frames);
+    }
+
+    private class RecordingSink : IPcmAudioSink
+    {
+        private int frames;
+        private int sampleRate;
+        private int channels;
+        private float peak;
+
+        public int Frames => frames;
+        public int SampleRate => sampleRate;
+        public int Channels => channels;
+        public float Peak => peak;
+
+        public void WriteSamples(ReadOnlySpan<float> samples, int count, int rate, int channelCount)
+        {
+            frames += count;
+            sampleRate = rate;
+            channels = channelCount;
+
+            for (var i = 0; i < samples.Length; i++)
+                peak = Math.Max(peak, MathF.Abs(samples[i]));
+        }
+    }
+
     private static bool OpenSineWave([NotNullWhen(true)] out IPcmStream? stream, out string error)
     {
         stream = new MemoryWaveStream(44100, 2, 4410, 440f);

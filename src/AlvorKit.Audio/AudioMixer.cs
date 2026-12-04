@@ -12,6 +12,7 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
         : throw new ArgumentOutOfRangeException(nameof(channels), "Channel count must be positive.");
     private MaResourceManager* resources;
     private MaEngine* engine;
+    private IPcmAudioSink? offlineSink;
     private double fractionalFrames;
 
     /// <summary>Gets the configured output sample rate in Hz.</summary>
@@ -91,6 +92,9 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
             ma.EngineSetVolume(engine, volume);
     }
 
+    /// <summary>Registers or clears an optional sink that receives offline PCM chunks rendered by <see cref="Advance"/>.</summary>
+    public void SetOfflineSink(IPcmAudioSink? sink) => offlineSink = sink;
+
     /// <summary>Returns the primary 3D listener handle (slot 0).</summary>
     public AudioListener Listener() => new(ma, engine, 0);
 
@@ -154,13 +158,15 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
         while (frames > 0)
         {
             var count = (int)Math.Min(frames, 512);
+            var slice = scratch[..(count * channels)];
 
-            if (!TryRender(scratch[..(count * channels)], out var error))
+            if (!TryRender(slice, out var error))
             {
                 files.Record(error);
                 return;
             }
 
+            offlineSink?.WriteSamples(slice, count, sampleRate, channels);
             frames -= count;
         }
     }

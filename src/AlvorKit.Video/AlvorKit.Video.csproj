@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Authors>AlvorKit</Authors>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <PackageDescription>Cross-platform video and audio encoding and decoding backed by stripped LGPL FFmpeg.</PackageDescription>
+        <PackageTags>alvorkit;video;ffmpeg;mp4;media</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Audio\AlvorKit.Audio.csproj" />
+        <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
+        <ProjectReference Include="$(BindingsRoot)\AlvorKit.FFmpeg\AlvorKit.FFmpeg.csproj"
+            Condition="Exists('$(BindingsRoot)\AlvorKit.FFmpeg\AlvorKit.FFmpeg.csproj')" />
+        <PackageReference Include="AlvorKit.FFmpeg" Version="$(FfmpegBindVer)"
+            Condition="!Exists('$(BindingsRoot)\AlvorKit.FFmpeg\AlvorKit.FFmpeg.csproj')" />
+    </ItemGroup>
+
+</Project>

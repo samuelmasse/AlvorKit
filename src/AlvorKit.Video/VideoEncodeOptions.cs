@@ -1,0 +1,50 @@
+namespace AlvorKit;
+
+/// <summary>Configuration used to open a <see cref="VideoEncoder"/>.</summary>
+/// <param name="Size">Video frame dimensions in pixels (positive; even for YUV 4:2:0 codecs).</param>
+/// <param name="FpsNum">Nominal frame rate numerator (for example 30 or 60).</param>
+/// <param name="FpsDen">Nominal frame rate denominator (for example 1).</param>
+/// <param name="VideoBitrate">Target video bitrate in bits per second, or 0 for a resolution-scaled default.</param>
+/// <param name="FlipVertical">True when input RGBA8 rows are bottom-up (OpenGL framebuffer layout).</param>
+/// <param name="VideoCodec">Requested video codec, or <see cref="FfmpegVideoCodec.VideoCodecAuto"/> for default.</param>
+/// <param name="Audio">Optional audio track configuration.</param>
+public readonly record struct VideoEncodeOptions(
+    Vec2i Size,
+    int FpsNum,
+    int FpsDen,
+    int VideoBitrate,
+    bool FlipVertical,
+    FfmpegVideoCodec VideoCodec,
+    VideoAudioOptions Audio)
+{
+    /// <summary>Creates default MP4/H.264 video-only encoding options for top-down RGBA8 frames.</summary>
+    public static VideoEncodeOptions Mp4(Vec2i size, int fps) =>
+        new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecAuto, VideoAudioOptions.None);
+
+    /// <summary>Creates MP4/H.264 video-only encoding options with an explicit target bitrate.</summary>
+    public static VideoEncodeOptions Mp4(Vec2i size, int fps, int videoBitrate) =>
+        new(size, fps, 1, videoBitrate, false, FfmpegVideoCodec.VideoCodecAuto, VideoAudioOptions.None);
+
+    /// <summary>Creates MP4/H.264 + AAC encoding options for top-down RGBA8 frames and float32 PCM audio.</summary>
+    public static VideoEncodeOptions Mp4WithAudio(Vec2i size, int fps, int sampleRate, int channels) =>
+        new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecAuto, VideoAudioOptions.Aac(sampleRate, channels));
+
+    /// <summary>Creates animated GIF encoding options for top-down RGBA8 frames.</summary>
+    public static VideoEncodeOptions Gif(Vec2i size, int fps) =>
+        new(size, fps, 1, 0, false, FfmpegVideoCodec.VideoCodecGif, VideoAudioOptions.None);
+
+    internal FfmpegVideoEncodeConfig ToNative() => new()
+    {
+        Width = Size.X,
+        Height = Size.Y,
+        FpsNum = FpsNum,
+        FpsDen = FpsDen,
+        VideoBitrate = VideoBitrate,
+        FlipY = FlipVertical ? 1 : 0,
+        VideoCodec = VideoCodec,
+        AudioCodec = Audio.Codec,
+        AudioSampleRate = Audio.SampleRate,
+        AudioChannels = Audio.Channels,
+        AudioBitrate = Audio.Bitrate
+    };
+}
