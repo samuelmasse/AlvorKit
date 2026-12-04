@@ -39,6 +39,9 @@ public sealed partial class BindgenConfig
     /// <summary>Source directory path relative to <see cref="WorkDir"/> after version token replacement.</summary>
     public required string SourceDir { get; set; }
 
+    /// <summary>Uses the checked-in native library directory as source instead of downloading an upstream archive.</summary>
+    public bool RepositorySource { get; set; }
+
     /// <summary>Optional source tag or commit used for version token replacement instead of version/TAG.</summary>
     public string? SourceTag { get; set; }
 

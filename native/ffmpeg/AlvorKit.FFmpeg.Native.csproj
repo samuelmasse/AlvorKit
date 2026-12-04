@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageLicenseExpression>LGPL-2.1-or-later</PackageLicenseExpression>
+        <Description>Stripped LGPL FFmpeg $(Version) and AlvorKit C video facade binaries for win, linux, and osx.</Description>
+        <RepositoryUrl>https://ffmpeg.org/</RepositoryUrl>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="" />
+    </ItemGroup>
+
+</Project>

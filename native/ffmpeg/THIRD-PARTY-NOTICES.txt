@@ -1,0 +1,6 @@
+FFmpeg 7.1.6 (https://ffmpeg.org/)
+Licensed under the GNU Lesser General Public License version 2.1 or later (LGPL-2.1-or-later).
+
+Built without --enable-gpl and without --enable-nonfree, dynamically linked as shared libraries
+(avutil, avcodec, avformat, swscale, swresample) alongside the AlvorKit C facade (alvor_ffmpeg).
+See native/ffmpeg/build-ffmpeg.sh for the exact configure flags and source provenance.

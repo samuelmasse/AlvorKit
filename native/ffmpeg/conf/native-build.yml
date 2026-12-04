@@ -1,0 +1,73 @@
+kind: "cmake"
+repositorySource: true
+windows:
+  cmakeGenerator: "Ninja"
+  ridCMakeOptions:
+    win-x64:
+      - "-DALVORKIT_FFMPEG_ARCH=x64"
+    win-x86:
+      - "-DALVORKIT_FFMPEG_ARCH=x86"
+    win-arm64:
+      - "-DALVORKIT_FFMPEG_ARCH=arm64"
+  cmakeOutputs:
+    - "staged/alvor_ffmpeg.dll"
+    - "staged/avutil-59.dll"
+    - "staged/avcodec-61.dll"
+    - "staged/avformat-61.dll"
+    - "staged/swscale-8.dll"
+    - "staged/swresample-5.dll"
+linux:
+  packages:
+    - "build-essential"
+    - "cmake"
+    - "ninja-build"
+    - "pkg-config"
+    - "xz-utils"
+  nativePackages:
+    - "nasm"
+  armPackages:
+    - "gcc-arm-linux-gnueabihf"
+    - "g++-arm-linux-gnueabihf"
+  cmakeGenerator: "Ninja"
+  ridCMakeOptions:
+    linux-x64:
+      - "-DALVORKIT_FFMPEG_ARCH=x64"
+    linux-arm64:
+      - "-DALVORKIT_FFMPEG_ARCH=arm64"
+    linux-arm:
+      - "-DALVORKIT_FFMPEG_ARCH=arm"
+  cmakeOutputs:
+    - "staged/libalvor_ffmpeg.so"
+    - "staged/libavutil.so.59"
+    - "staged/libavcodec.so.61"
+    - "staged/libavformat.so.61"
+    - "staged/libswscale.so.8"
+    - "staged/libswresample.so.5"
+  allowedDependencies:
+    - "libc.so.6"
+    - "libm.so.6"
+    - "libpthread.so.0"
+    - "libdl.so.2"
+    - "librt.so.1"
+    - "libgcc_s.so.1"
+    - "libatomic.so.1"
+    - "libavutil.so.59"
+    - "libavcodec.so.61"
+    - "libavformat.so.61"
+    - "libswscale.so.8"
+    - "libswresample.so.5"
+macos:
+  cmakeGenerator: "Ninja"
+  macDeploymentTarget: "11.0"
+  ridCMakeOptions:
+    osx-x64:
+      - "-DALVORKIT_FFMPEG_ARCH=x64"
+    osx-arm64:
+      - "-DALVORKIT_FFMPEG_ARCH=arm64"
+  cmakeOutputs:
+    - "staged/libalvor_ffmpeg.dylib"
+    - "staged/libavutil.59.dylib"
+    - "staged/libavcodec.61.dylib"
+    - "staged/libavformat.61.dylib"
+    - "staged/libswscale.8.dylib"
+    - "staged/libswresample.5.dylib"

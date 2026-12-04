@@ -1,0 +1,125 @@
+# Builds and verifies the stripped LGPL FFmpeg native runtime and managed binding packages.
+name: FFmpeg release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified native and managed packages to NuGet.org
+        required: true
+        default: false
+        type: boolean
+  push:
+    branches: [main]
+    paths:
+      - native/ffmpeg/version/TAG
+      - native/ffmpeg/version/REVISION
+      - native/ffmpeg/version/BINDING_REVISION
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffmpeg-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  native:
+    name: native ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, rid: win-x64 }
+          - { runner: windows-2025, rid: win-x86 }
+          - { runner: windows-11-arm, rid: win-arm64 }
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm }
+          - { runner: macos-26, rid: osx-arm64 }
+          - { runner: macos-26-intel, rid: osx-x64 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Ensure Ninja and MSYS2 tools on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            choco install ninja -y --no-progress
+          }
+          if (-not (Test-Path C:\msys64\usr\bin\bash.exe)) {
+            choco install msys2 -y --no-progress --params "/InstallDir:C:\msys64 /NoUpdate"
+          }
+          $pkgs = if ("${{ matrix.rid }}" -eq "win-arm64") { "make diffutils" } else { "make diffutils nasm" }
+          & C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm $pkgs"
+      - name: Install Ninja and assembler on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja
+          if [[ "${{ matrix.rid }}" == "osx-x64" ]]; then
+            brew install nasm
+          fi
+      - name: Build native runtime
+        run: dotnet run --project scripts/AlvorKit.Script.NativeBuild -- build ffmpeg --rid ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-native-${{ matrix.rid }}
+          path: native/ffmpeg/runtimes
+          if-no-files-found: error
+
+  packages:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ffmpeg-native-*
+          path: native/ffmpeg/runtimes
+          merge-multiple: true
+      - name: Pack complete native runtime matrix
+        run: dotnet build native/ffmpeg/AlvorKit.FFmpeg.Native.csproj -c Release -p:PackageOutputPath="$PWD/out/ffmpeg-packages"
+      - name: Restore candidate native package for export verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cat native/ffmpeg/version/TAG).$(cat native/ffmpeg/version/REVISION)"
+          dotnet new classlib -o out/ffmpeg-native-restore --framework net11.0
+          dotnet add out/ffmpeg-native-restore package AlvorKit.FFmpeg.Native --version "$version" --source "$PWD/out/ffmpeg-packages"
+      - name: Generate and strictly verify all binding ABIs
+        run: dotnet run --project scripts/AlvorKit.Script.Bindgen -- ffmpeg --strict --setup-local
+      - name: Pack managed binding packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet pack out/bindgen/AlvorKit.FFmpeg/AlvorKit.FFmpeg.csproj -c Release -o out/ffmpeg-packages
+          dotnet pack out/bindgen/AlvorKit.FFmpeg.Backend/AlvorKit.FFmpeg.Backend.csproj -c Release \
+            -p:RestoreSources="https://api.nuget.org/v3/index.json;$PWD/out/ffmpeg-packages" -o out/ffmpeg-packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-candidate-packages
+          path: out/ffmpeg-packages/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: packages
+    if: (github.event_name == 'push' || inputs.publish)
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/nuget-publish.yml
+    with:
+      artifact: ffmpeg-candidate-packages
+      package-ids: AlvorKit.FFmpeg.Native AlvorKit.FFmpeg AlvorKit.FFmpeg.Backend

@@ -30,7 +30,9 @@ public sealed partial class NativeLibraryBinding
         Version = BindingVersion;
 
         WorkRoot = ResolveWorkRoot(repositoryRoot, config.WorkDir);
-        SourceDirectory = ResolvePath(WorkRoot, ReplaceVersionTokens(config.SourceDir));
+        SourceDirectory = config.RepositorySource
+            ? directory
+            : ResolvePath(WorkRoot, ReplaceVersionTokens(config.SourceDir));
     }
 
     /// <summary>Repository root that contains the native library directory.</summary>

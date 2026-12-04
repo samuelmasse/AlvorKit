@@ -1,0 +1,42 @@
+kind: "c-header"
+namespace: "AlvorKit"
+apiClass: "Ffmpeg"
+apiSummary: "Managed C facade API for stripped LGPL FFmpeg (<c>alvor_ffmpeg.h</c>): video/audio muxing, encoding, demuxing, and decoding."
+backendClass: "FfmpegBackend"
+nativeClass: "FfmpegNative"
+nativeLibrary: "alvor_ffmpeg"
+prefix: "avk_"
+workDir: "ffmpeg-build"
+sourceDir: "ffmpeg-src"
+repositorySource: true
+header: "src/alvor_ffmpeg.h"
+includeSubdir: "src"
+tuLines:
+  - '#include "alvor_ffmpeg.h"'
+apiProject: "out/bindgen/AlvorKit.FFmpeg"
+backendProject: "out/bindgen/AlvorKit.FFmpeg.Backend"
+extraDefines:
+  - "AVK_API="
+transparentStructs:
+  - "avk_video_encode_config"
+  - "avk_video_info"
+opaqueTypes:
+  avk_video_encoder: "AvkVideoEncoder"
+  avk_video_decoder: "AvkVideoDecoder"
+typeRenames:
+  avk_video_codec: "FfmpegVideoCodec"
+  avk_audio_codec: "FfmpegAudioCodec"
+  avk_frame_kind: "FfmpegFrameKind"
+  avk_video_encode_config: "FfmpegVideoEncodeConfig"
+  avk_video_info: "FfmpegVideoInfo"
+inParams:
+  avk_video_encoder_open:
+    - "config"
+outParams:
+  avk_video_decoder_get_info:
+    - "out_info"
+  avk_video_decoder_read_next:
+    - "out_audio_frames"
+    - "out_pts_us"
+stringSkip:
+  avk_last_error: "Returns a pointer to thread-local native storage."
