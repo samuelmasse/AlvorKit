@@ -3,6 +3,7 @@
         <None Include="$(MSBuildProjectDirectory)\README.md" Pack="true" PackagePath="\" />
         <NativeRuntimeLibrary Include="$(MSBuildProjectDirectory)\runtimes\**\*.dll" />
         <NativeRuntimeLibrary Include="$(MSBuildProjectDirectory)\runtimes\**\*.so" />
+        <NativeRuntimeLibrary Include="$(MSBuildProjectDirectory)\runtimes\**\*.so.*" />
         <NativeRuntimeLibrary Include="$(MSBuildProjectDirectory)\runtimes\**\*.dylib" />
         <Content Include="@(NativeRuntimeLibrary)"
             PackagePath="runtimes\%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />

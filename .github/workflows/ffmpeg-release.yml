@@ -101,6 +101,12 @@ jobs:
           dotnet add out/ffmpeg-native-restore package AlvorKit.FFmpeg.Native --version "$version" --source "$PWD/out/ffmpeg-packages"
       - name: Generate and strictly verify all binding ABIs
         run: dotnet run --project scripts/AlvorKit.Script.Bindgen -- ffmpeg --strict --setup-local
+      - name: Verify Linux native loading and round-trip tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet test tests/AlvorKit.Video.Test/AlvorKit.Video.Test.csproj -c Release \
+            -p:RestoreSources="https://api.nuget.org/v3/index.json;$PWD/out/ffmpeg-packages"
       - name: Pack managed binding packages
         shell: bash
         run: |
