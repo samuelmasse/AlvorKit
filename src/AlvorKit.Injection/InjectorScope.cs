@@ -137,6 +137,16 @@ public abstract partial class InjectorScope
             State.Root.InstanceObservers.Remove(observer);
     }
 
+    /// <summary>
+    /// Captures all service instances currently cached in this scope without triggering lazy construction.
+    /// </summary>
+    public InjectorScopeInstance[] SnapshotInstances()
+    {
+        ValidateInitialized(State);
+        lock (State.Root)
+            return State.SnapshotInstances();
+    }
+
 }
 
 /// <summary>

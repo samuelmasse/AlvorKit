@@ -244,4 +244,28 @@ public class InjectorScopeTest
         Assert.AreSame(scope, returned);
         Assert.AreSame(scope.Get<ScopedService>(), scope.Get<SeededScopedService>().ScopedService);
     }
+
+    /// <summary>SnapshotInstances returns cached non-scope instances grouped with their aliases without triggering lazy bindings.</summary>
+    [TestMethod]
+    public void SnapshotInstances_GroupsAliasesAndSkipsScopeSelfAndLazyBindings()
+    {
+        var injector = new Injector();
+        var scope = injector.Scope<BindingScope>();
+        var generator = new BindingBiomeGenerator(injector.Get<ServiceA>());
+        scope.Bind(generator);
+        scope.Bind<UnrelatedBindingService>();
+
+        var snapshot = scope.SnapshotInstances();
+
+        Assert.AreEqual(1, snapshot.Length);
+        Assert.IsFalse(snapshot.Any(x => ReferenceEquals(x.Instance, scope)));
+        Assert.IsFalse(snapshot.Any(x => x.ImplementationType == typeof(UnrelatedBindingService)));
+
+        var entry = snapshot[0];
+        Assert.AreSame(generator, entry.Instance);
+        Assert.AreEqual(typeof(BindingBiomeGenerator), entry.ImplementationType);
+        CollectionAssert.AreEqual(
+            new[] { typeof(BindingBiomeGeneratorBase), typeof(IBindingBiomeGenerator) },
+            entry.Aliases);
+    }
 }

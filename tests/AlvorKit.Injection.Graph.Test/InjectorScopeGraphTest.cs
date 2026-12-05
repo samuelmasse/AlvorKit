@@ -250,6 +250,31 @@ public class InjectorScopeGraphTest
         }
     }
 
+    /// <summary>Verifies InstanceOwned fires once per distinct instance outside the graph lock and skips scope self.</summary>
+    [TestMethod]
+    public void InstanceOwnedFiresOncePerServiceInstanceOutsideGraphLock()
+    {
+        var injector = new Injector();
+        var root = injector.Scope<TestScope>();
+        var graph = new InjectorScopeGraph(root, "root");
+        List<InjectorScopeInstanceAdded> seen = [];
+
+        graph.InstanceOwned += added =>
+        {
+            Assert.IsTrue(graph.Snapshot(true).Nodes.Length >= 1);
+            seen.Add(added);
+        };
+
+        var bound = new TestBoundService();
+        root.Bind(bound);
+        root.Get<TestService>();
+
+        Assert.AreEqual(2, seen.Count);
+        Assert.AreEqual(typeof(TestBoundService).FullName, seen[0].ImplementationType);
+        Assert.AreEqual(typeof(TestService).FullName, seen[1].ImplementationType);
+        Assert.AreEqual("root", seen[0].ScopeLabel);
+    }
+
     private static InjectorScope Active(InjectorScopeGraph graph, InjectorScopeId id)
     {
         Assert.IsTrue(graph.TryGetActiveScope(id, out var scope));

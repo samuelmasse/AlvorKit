@@ -195,7 +195,7 @@ public class BridgeHostTests
 
         Assert.IsTrue(await log.WaitForChangeAsync(0, 15, CancellationToken.None));
 
-        var page = log.SnapshotSince(0);
+        var page = log.SnapshotSince(0, false);
         Assert.AreEqual(5, page.LatestSequence);
         Assert.AreEqual(3, page.OldestSequence);
         Assert.AreEqual(3, page.Capacity);
@@ -204,8 +204,92 @@ public class BridgeHostTests
         Assert.AreEqual("label-4", page.Events[2].Label);
 
         graph.End(root);
-        var ended = log.SnapshotSince(5);
+        var ended = log.SnapshotSince(5, false);
         Assert.IsTrue(ended.Events.Any(static x => x.Kind == "Ended" && x.DurationMs != null));
+    }
+
+    /// <summary>Verifies /api/scopes/{id}/services returns roles, aliases, cross-scope deps, and handles ended or missing ids.</summary>
+    [TestMethod]
+    public async Task ScopeServicesEndpointInspectsRolesAliasesDependenciesAndServiceEvents()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-services");
+        using var rootHost = RootHost.Start();
+        var graph = rootHost.Root.Get<InjectorScopeGraph>();
+
+        using var host = new BridgeHost(graph, new("ServicesDemo", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        var testRoot = graph.Scope<BridgeTestRootScope>(rootHost.Root, "root-svc");
+        var rootService = new BridgeTestRootService();
+        testRoot.Add<IBridgeTestService>(rootService);
+
+        var child = graph.Scope<BridgeTestChildScope>(testRoot, "world-svc");
+        var childService = child.Get<BridgeTestChildService>();
+        Assert.AreSame(rootService, childService.RootService);
+
+        using var ecsContext = new EntIdxContext();
+        var bag = new EntIdxBag<BridgeTestMarker>();
+        var gatedBag = new EntIdxGatedBag<BridgeTestMarker, BridgeTestGate>();
+        ecsContext.AddBag(bag);
+        ecsContext.AddGatedBag(gatedBag);
+        using var ecsArena = new EntIdxArena(ecsContext);
+        using var ent = ecsArena.Alloc();
+        ent.Set<bool, BridgeTestMarker>(true);
+
+        child.Add(ecsContext);
+        child.Add(ecsArena);
+        child.Add(bag);
+        child.Add(gatedBag);
+
+        var rootState = rootHost.Root.Get<RootState>();
+        rootHost.Root.Get<RootScripts>();
+        Assert.IsNotNull(rootState);
+
+        var scopes = await GetScopesAsync(http, "/api/scopes");
+        var childId = graph.GetId(child).Value;
+        var testRootId = graph.GetId(testRoot).Value;
+        var rootId = graph.GetId(rootHost.Root).Value;
+        Assert.IsTrue(scopes.Nodes.Single(x => x.Id == childId).ServiceCount >= 5);
+
+        var rootServices = await GetServicesAsync(http, $"/api/scopes/{rootId}/services");
+        Assert.IsTrue(rootServices.Services.Any(static x => x.Role == "State" && x.ImplementationType.EndsWith("RootState", StringComparison.Ordinal)));
+        Assert.IsTrue(rootServices.Services.Any(static x => x.Role == "State" && x.ImplementationType.EndsWith("RootScripts", StringComparison.Ordinal)));
+
+        var testRootServices = await GetServicesAsync(http, $"/api/scopes/{testRootId}/services");
+        var boundEntry = testRootServices.Services.Single(x => x.ImplementationType == typeof(BridgeTestRootService).FullName);
+        CollectionAssert.Contains(boundEntry.Aliases, typeof(IBridgeTestService).FullName);
+
+        var childServices = await GetServicesAsync(http, $"/api/scopes/{childId}/services");
+        Assert.AreEqual("Active", childServices.Lifecycle);
+
+        var depEntry = childServices.Services.Single(x => x.ImplementationType == typeof(BridgeTestChildService).FullName);
+        Assert.AreEqual(2, depEntry.Dependencies.Length);
+        Assert.AreEqual(testRootId, depEntry.Dependencies[0].OwnerScopeId);
+        Assert.AreEqual(typeof(BridgeTestRootService).FullName, depEntry.Dependencies[0].ResolvedType);
+        Assert.AreEqual(childId, depEntry.Dependencies[1].OwnerScopeId);
+
+        Assert.IsTrue(childServices.Services.Any(static x => x.Role == "ECS Arena" && x.Summary == "1 Ents"));
+        Assert.IsTrue(childServices.Services.Any(static x => x.Role == "ECS Context" && x.Summary == "Active"));
+        Assert.IsTrue(childServices.Services.Any(static x => x.Role == "ECS Bag" && x.Summary == "1 Ents (BridgeTestMarker)"));
+        Assert.IsTrue(childServices.Services.Any(static x => x.Role == "ECS Bag" && x.Summary == "0 Ents (BridgeTestMarker & BridgeTestGate)"));
+
+        var scopeOnlyTimeline = await GetTimelineAsync(http, "/api/timeline");
+        Assert.IsTrue(scopeOnlyTimeline.Events.All(static x => x.Category == "Scope"));
+
+        var fullTimeline = await GetTimelineAsync(http, "/api/timeline?services=true");
+        Assert.IsTrue(fullTimeline.Events.Any(x => x.Category == "Service" && x.Kind == "Resolved" && x.ServiceType == typeof(BridgeTestChildService).FullName));
+
+        graph.End(child);
+        var endedServices = await GetServicesAsync(http, $"/api/scopes/{childId}/services");
+        Assert.AreEqual("Ended", endedServices.Lifecycle);
+        Assert.AreEqual(0, endedServices.Count);
+
+        using var missingResponse = await http.GetAsync("/api/scopes/999999/services");
+        Assert.AreEqual(HttpStatusCode.NotFound, missingResponse.StatusCode);
+
+        using var invalidIdResponse = await http.GetAsync("/api/scopes/notanumber/services");
+        Assert.AreEqual(HttpStatusCode.NotFound, invalidIdResponse.StatusCode);
     }
 
     /// <summary>Verifies that the root page serves HTML and /api/session omits the private capability token.</summary>
@@ -481,6 +565,13 @@ public class BridgeHostTests
         var json = await http.GetStringAsync(path);
         return JsonSerializer.Deserialize<BridgeScopeEventPage>(json, JsonOptions)
             ?? throw new InvalidOperationException("Null timeline response.");
+    }
+
+    private static async Task<BridgeScopeServices> GetServicesAsync(HttpClient http, string path)
+    {
+        var json = await http.GetStringAsync(path);
+        return JsonSerializer.Deserialize<BridgeScopeServices>(json, JsonOptions)
+            ?? throw new InvalidOperationException("Null scope services response.");
     }
 
     private static async Task<T> ReadSseEventAsync<T>(

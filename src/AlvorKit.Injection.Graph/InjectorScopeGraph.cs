@@ -53,6 +53,9 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
     /// <summary>Raised synchronously outside the graph lock whenever a scope is created, relabeled, or ended.</summary>
     public event Action<InjectorScopeChange>? Changed;
 
+    /// <summary>Raised synchronously outside the graph lock when an active scope constructs or accepts a service.</summary>
+    public event Action<InjectorScopeInstanceAdded>? InstanceOwned;
+
     /// <summary>Creates and tracks an unlabeled child scope owned by <paramref name="parent"/>.</summary>
     public T Scope<T>(InjectorScope parent) where T : InjectorScope => CreateScope<T>(parent, null);
 
@@ -154,19 +157,36 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
     /// <inheritdoc />
     public void OnInstanceOwned(InjectorScope owner, object instance)
     {
-        if (instance.GetType().IsValueType)
+        if (instance.GetType().IsValueType || ReferenceEquals(owner, instance))
             return;
 
         InjectorScopeId ownerId;
+        InjectorScopeInstanceAdded? notification = null;
+
         lock (gate)
         {
             if (!activeByScope.TryGetValue(owner, out var node))
                 return;
+
             ownerId = node.Id;
+
+            if (InstanceOwned != null
+                && !(instanceOwners.TryGetValue(instance, out var existing) && existing.Id == ownerId))
+            {
+                var type = instance.GetType();
+                notification = new(
+                    ownerId,
+                    node.ScopeType.FullName ?? node.ScopeType.Name,
+                    node.Label,
+                    type.FullName ?? type.Name);
+            }
         }
 
         instanceOwners.Remove(instance);
         instanceOwners.Add(instance, new(ownerId));
+
+        if (notification != null)
+            InstanceOwned?.Invoke(notification);
     }
 
     /// <summary>Captures metadata for scopes that have not ended without resolving services.</summary>

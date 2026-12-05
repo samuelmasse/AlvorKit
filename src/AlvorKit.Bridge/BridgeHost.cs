@@ -55,6 +55,7 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
         BridgeListener.WriteManifest(session);
         scopeLog.SeedActive(graph.Snapshot());
         graph.Changed += scopeLog.Record;
+        graph.InstanceOwned += RecordServiceInstance;
         acceptLoop = Task.Run(AcceptLoopAsync);
         return session;
     }
@@ -66,6 +67,7 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
             return;
 
         graph.Changed -= scopeLog.Record;
+        graph.InstanceOwned -= RecordServiceInstance;
         stopping.Cancel();
         listener?.Stop();
 
@@ -159,52 +161,93 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
         }
     }
 
-    private Task RouteGetAsync(Stream stream, BridgeHttpRequest request, BridgeSessionManifest active) => request.Path switch
-    {
-        "/" or "/index.html" => BridgeHttp.WriteResponseAsync(
-            stream,
-            200,
-            "OK",
-            "text/html; charset=utf-8",
-            BridgeUiPage.Html,
-            UiCspHeader,
-            stopping.Token),
-        "/api/session" => BridgeHttp.WriteJsonAsync(
-            stream,
-            200,
-            "OK",
-            BridgeSessionSummary.From(active),
-            stopping.Token),
-        "/api/scopes" => BridgeHttp.WriteJsonAsync(
-            stream,
-            200,
-            "OK",
-            BridgeScopeGraph.From(graph.Snapshot(request.HasQueryFlag("ended"))),
-            stopping.Token),
-        "/api/timeline" => BridgeHttp.WriteJsonAsync(
-            stream,
-            200,
-            "OK",
-            scopeLog.SnapshotSince(request.GetQueryInt64("since")),
-            stopping.Token),
-        "/api/events" => StreamScopesAsync(stream, request.HasQueryFlag("ended")),
-        _ => BridgeHttp.WriteJsonAsync(
-            stream,
-            404,
-            "Not Found",
-            new { error = $"Unknown route '{request.Path}'." },
-            stopping.Token),
-    };
+    private void RecordServiceInstance(InjectorScopeInstanceAdded added) =>
+        scopeLog.RecordService(added, graph.Revision);
 
-    private async Task StreamScopesAsync(Stream stream, bool includeEnded)
+    private Task RouteGetAsync(Stream stream, BridgeHttpRequest request, BridgeSessionManifest active)
+    {
+        if (TryParseScopeServicesId(request.Path, out var scopeId))
+            return WriteScopeServicesAsync(stream, scopeId);
+
+        return request.Path switch
+        {
+            "/" or "/index.html" => BridgeHttp.WriteResponseAsync(
+                stream,
+                200,
+                "OK",
+                "text/html; charset=utf-8",
+                BridgeUiPage.Html,
+                UiCspHeader,
+                stopping.Token),
+            "/api/session" => BridgeHttp.WriteJsonAsync(
+                stream,
+                200,
+                "OK",
+                BridgeSessionSummary.From(active),
+                stopping.Token),
+            "/api/scopes" => BridgeHttp.WriteJsonAsync(
+                stream,
+                200,
+                "OK",
+                BridgeScopeGraph.From(graph, graph.Snapshot(request.HasQueryFlag("ended"))),
+                stopping.Token),
+            "/api/timeline" => BridgeHttp.WriteJsonAsync(
+                stream,
+                200,
+                "OK",
+                scopeLog.SnapshotSince(request.GetQueryInt64("since"), request.HasQueryFlag("services")),
+                stopping.Token),
+            "/api/events" => StreamScopesAsync(stream, request.HasQueryFlag("ended"), request.HasQueryFlag("services")),
+            _ => BridgeHttp.WriteJsonAsync(
+                stream,
+                404,
+                "Not Found",
+                new { error = $"Unknown route '{request.Path}'." },
+                stopping.Token),
+        };
+    }
+
+    private Task WriteScopeServicesAsync(Stream stream, long scopeId)
+    {
+        var services = BridgeServiceInspector.InspectScope(graph, scopeId);
+
+        if (services == null)
+        {
+            return BridgeHttp.WriteJsonAsync(
+                stream,
+                404,
+                "Not Found",
+                new { error = $"Unknown scope id '{scopeId}'." },
+                stopping.Token);
+        }
+
+        return BridgeHttp.WriteJsonAsync(stream, 200, "OK", services, stopping.Token);
+    }
+
+    private static bool TryParseScopeServicesId(string path, out long scopeId)
+    {
+        const string Prefix = "/api/scopes/";
+        const string Suffix = "/services";
+
+        if (path.StartsWith(Prefix, StringComparison.Ordinal) && path.EndsWith(Suffix, StringComparison.Ordinal))
+        {
+            var idSlice = path.AsSpan(Prefix.Length, path.Length - Prefix.Length - Suffix.Length);
+            return long.TryParse(idSlice, out scopeId) && scopeId > 0;
+        }
+
+        scopeId = 0;
+        return false;
+    }
+
+    private async Task StreamScopesAsync(Stream stream, bool includeEnded, bool includeServices)
     {
         await BridgeHttp.WriteSseHeadersAsync(stream, stopping.Token);
 
         var initialGraph = graph.Snapshot(includeEnded);
-        var initialTimeline = scopeLog.SnapshotSince(0);
+        var initialTimeline = scopeLog.SnapshotSince(0, includeServices);
         var seenSequence = initialTimeline.LatestSequence;
 
-        await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(initialGraph), stopping.Token);
+        await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(graph, initialGraph), stopping.Token);
         await BridgeHttp.WriteSseEventAsync(stream, "timeline", initialTimeline, stopping.Token);
 
         while (!stopping.IsCancellationRequested)
@@ -217,14 +260,13 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
                 continue;
             }
 
-            var page = scopeLog.SnapshotSince(seenSequence);
+            var page = scopeLog.SnapshotSince(seenSequence, includeServices);
             seenSequence = page.LatestSequence;
 
-            if (page.Events.Length == 0)
-                continue;
+            if (page.Events.Length > 0)
+                await BridgeHttp.WriteSseEventAsync(stream, "scopeEvent", page.Events, stopping.Token);
 
-            await BridgeHttp.WriteSseEventAsync(stream, "scopeEvent", page.Events, stopping.Token);
-            await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(graph.Snapshot(includeEnded)), stopping.Token);
+            await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(graph, graph.Snapshot(includeEnded)), stopping.Token);
         }
     }
 }

@@ -9,6 +9,7 @@ namespace AlvorKit;
 /// <param name="Lifecycle">Lifecycle state name (Active, Ending, or Ended).</param>
 /// <param name="CreatedRevision">Graph revision when this scope was created.</param>
 /// <param name="ChangedRevision">Most recent graph revision that changed this scope.</param>
+/// <param name="ServiceCount">Number of cached service instances currently owned by this scope.</param>
 public record BridgeScopeNode(
     long Id,
     long? ParentId,
@@ -17,10 +18,11 @@ public record BridgeScopeNode(
     string? Label,
     string Lifecycle,
     long CreatedRevision,
-    long ChangedRevision)
+    long ChangedRevision,
+    int ServiceCount)
 {
     /// <summary>Projects one immutable injector scope snapshot into a wire-safe node.</summary>
-    internal static BridgeScopeNode From(InjectorScopeGraphNodeSnapshot snapshot) =>
+    internal static BridgeScopeNode From(InjectorScopeGraphNodeSnapshot snapshot, int serviceCount) =>
         new(
             snapshot.Id.Value,
             snapshot.ParentId?.Value,
@@ -29,5 +31,6 @@ public record BridgeScopeNode(
             snapshot.Label,
             snapshot.Lifecycle.ToString(),
             snapshot.CreatedRevision,
-            snapshot.ChangedRevision);
+            snapshot.ChangedRevision,
+            serviceCount);
 }

@@ -1,10 +1,10 @@
 namespace AlvorKit;
 
-/// <summary>Thread-safe bounded ring buffer of scope transitions with instant async wakeup for SSE listeners.</summary>
-/// <param name="capacity">Maximum number of recent scope events retained in memory.</param>
+/// <summary>Thread-safe bounded ring buffer of scope and service events with async wakeup for SSE listeners.</summary>
+/// <param name="capacity">Maximum number of recent events retained in memory.</param>
 internal class BridgeScopeLog(int capacity)
 {
-    /// <summary>Default number of recent scope events retained in memory.</summary>
+    /// <summary>Default number of recent events retained in memory.</summary>
     internal const int DefaultCapacity = 512;
 
     private readonly Lock gate = new();
@@ -54,32 +54,48 @@ internal class BridgeScopeLog(int capacity)
                 durationMs = Math.Round(Stopwatch.GetElapsedTime(startedTicks, nowTicks).TotalMilliseconds, 2);
             }
 
-            var sequence = ++latestSequence;
-            var entry = new BridgeScopeEvent(
-                sequence,
+            previousSignal = AppendLocked(
                 nowUtc,
                 change.Revision,
+                "Scope",
                 change.Kind.ToString(),
                 node.Id.Value,
                 node.ParentId?.Value,
                 node.ScopeType,
                 node.Label,
+                null,
                 durationMs);
-
-            ring[(sequence - 1) % ring.Length] = entry;
-
-            if (count < ring.Length)
-                count++;
-
-            previousSignal = signal;
-            signal = CreateSignal();
         }
 
         previousSignal.TrySetResult();
     }
 
-    /// <summary>Returns all retained events whose sequence number is strictly greater than <paramref name="sinceSequence"/>.</summary>
-    internal BridgeScopeEventPage SnapshotSince(long sinceSequence)
+    /// <summary>Appends one service resolution event to the ring buffer and wakes waiting SSE streams.</summary>
+    internal void RecordService(InjectorScopeInstanceAdded added, long revision)
+    {
+        var nowUtc = DateTimeOffset.UtcNow;
+        TaskCompletionSource previousSignal;
+
+        lock (gate)
+        {
+            previousSignal = AppendLocked(
+                nowUtc,
+                revision,
+                "Service",
+                "Resolved",
+                added.ScopeId.Value,
+                null,
+                added.ScopeType,
+                added.ScopeLabel,
+                added.ImplementationType,
+                null);
+        }
+
+        previousSignal.TrySetResult();
+    }
+
+    /// <summary>Returns retained events strictly newer than <paramref name="sinceSequence"/>, optionally including services.</summary>
+    internal BridgeScopeEventPage SnapshotSince(long sinceSequence, bool includeServices)
     {
         lock (gate)
         {
@@ -92,13 +108,17 @@ internal class BridgeScopeLog(int capacity)
             if (start > latestSequence)
                 return new(latestSequence, oldest, ring.Length, []);
 
-            var length = (int)(latestSequence - start + 1);
-            var events = new BridgeScopeEvent[length];
+            var events = new List<BridgeScopeEvent>((int)(latestSequence - start + 1));
 
-            for (var i = 0; i < length; i++)
-                events[i] = ring[(start + i - 1) % ring.Length];
+            for (var seq = start; seq <= latestSequence; seq++)
+            {
+                var entry = ring[(seq - 1) % ring.Length];
 
-            return new(latestSequence, oldest, ring.Length, events);
+                if (includeServices || entry.Category == "Scope")
+                    events.Add(entry);
+            }
+
+            return new(latestSequence, oldest, ring.Length, [.. events]);
         }
     }
 
@@ -124,6 +144,42 @@ internal class BridgeScopeLog(int capacity)
         {
             return false;
         }
+    }
+
+    private TaskCompletionSource AppendLocked(
+        DateTimeOffset timestampUtc,
+        long revision,
+        string category,
+        string kind,
+        long scopeId,
+        long? parentId,
+        string scopeType,
+        string? label,
+        string? serviceType,
+        double? durationMs)
+    {
+        var sequence = ++latestSequence;
+        var entry = new BridgeScopeEvent(
+            sequence,
+            timestampUtc,
+            revision,
+            category,
+            kind,
+            scopeId,
+            parentId,
+            scopeType,
+            label,
+            serviceType,
+            durationMs);
+
+        ring[(sequence - 1) % ring.Length] = entry;
+
+        if (count < ring.Length)
+            count++;
+
+        var previousSignal = signal;
+        signal = CreateSignal();
+        return previousSignal;
     }
 
     private static int ValidateCapacity(int capacity) =>

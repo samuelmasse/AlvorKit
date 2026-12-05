@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AlvorBridge — Live Scope Hierarchy</title>
+  <title>AlvorBridge — Live Scope &amp; Service Observatory</title>
   <style>
     :root {
       --bg: #ffffff;
       --surface: #f6f8fa;
+      --card: #ffffff;
       --border: #d0d7de;
       --fg: #1f2328;
       --muted: #656d76;
@@ -18,11 +19,16 @@
       --ok: #1a7f37;
       --warn: #9a6700;
       --err: #cf222e;
+      --ecs: #0969da;
+      --bag: #1a7f37;
+      --gpu: #8250df;
+      --audio: #bf8700;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0d1117;
         --surface: #161b22;
+        --card: #0d1117;
         --border: #30363d;
         --fg: #e6edf3;
         --muted: #8b949e;
@@ -33,6 +39,10 @@
         --ok: #3fb950;
         --warn: #d29922;
         --err: #f85149;
+        --ecs: #58a6ff;
+        --bag: #3fb950;
+        --gpu: #bc8cff;
+        --audio: #e3b341;
       }
     }
     * { box-sizing: border-box; }
@@ -43,9 +53,12 @@
       font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .wrap {
-      max-width: 980px;
+      max-width: 1180px;
       margin: 0 auto;
       padding: 16px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     .bar {
       display: flex;
@@ -74,11 +87,11 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .muted { color: var(--muted); }
     .small { font-size: 12px; }
-    .controls {
+    .controls, .pills {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
     label.toggle {
       display: inline-flex;
@@ -112,8 +125,44 @@
       color: var(--primary-fg);
       border-color: var(--primary);
     }
+    button.pill { padding: 2px 8px; border-radius: 999px; }
+    input[type="text"] {
+      font: inherit;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      padding: 4px 8px;
+      border-radius: 6px;
+      width: 180px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 5fr) minmax(320px, 7fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      padding: 12px;
+      min-width: 0;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
     .tree {
-      margin-top: 10px;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -122,13 +171,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       width: 100%;
       text-align: left;
       border: 0;
       background: transparent;
       border-radius: 6px;
-      padding: 6px 10px;
+      padding: 6px 8px;
     }
     .node:hover { background: var(--accent); }
     .node.selected { background: var(--selected); }
@@ -137,20 +186,25 @@
       0% { background: var(--selected); }
       100% { background: transparent; }
     }
-    .node.changed, .ev-row.fresh { animation: flash 0.9s ease-out; }
-    .node-left {
+    .node.changed, .ev-row.fresh, .svc-wrap.fresh { animation: flash 0.9s ease-out; }
+    .node-left, .ev-left, .svc-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .node-right, .ev-right, .svc-right {
       display: flex;
       align-items: center;
       gap: 8px;
-      min-width: 0;
-    }
-    .node-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
       flex: 0 0 auto;
       font-size: 12px;
       color: var(--muted);
+    }
+    .trunc {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .ndot {
       width: 8px;
@@ -161,47 +215,67 @@
     }
     .ndot.Active { background: var(--ok); }
     .ndot.Ending { background: var(--warn); }
+    .tag {
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
     .detail {
-      margin-top: 12px;
-      padding-top: 10px;
+      margin-top: 10px;
+      padding-top: 8px;
       border-top: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 18px;
+      gap: 4px 14px;
       font-size: 12px;
       color: var(--muted);
     }
     .detail strong { color: var(--fg); font-weight: 600; }
-    .events-panel {
-      margin-top: 16px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
-    .events-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .pills {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    button.pill {
-      padding: 2px 8px;
-      border-radius: 999px;
-    }
-    .ev-list {
+    .list-box {
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--surface);
-      max-height: 280px;
+      max-height: 360px;
       overflow-y: auto;
     }
+    .svc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding: 7px 10px;
+    }
+    .svc-wrap { border-bottom: 1px solid var(--border); }
+    .svc-wrap:last-child { border-bottom: 0; }
+    .svc-row:hover { background: var(--accent); }
+    .svc-row.selected { background: var(--selected); }
+    .svc-detail {
+      padding: 8px 10px 10px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .dep-btn {
+      padding: 2px 7px;
+      border-radius: 4px;
+      color: var(--primary);
+    }
+    .role-ECS-Arena, .role-ECS-Context { color: var(--ecs); }
+    .role-ECS-Bag { color: var(--bag); }
+    .role-GPU { color: var(--gpu); }
+    .role-Audio { color: var(--audio); }
+    .ev-list { max-height: 240px; }
     .ev-row {
       display: flex;
       align-items: center;
@@ -218,22 +292,9 @@
     }
     .ev-row:last-child { border-bottom: 0; }
     .ev-row:hover { background: var(--accent); }
-    .ev-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-    .ev-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex: 0 0 auto;
-      color: var(--muted);
-    }
     .badge {
       display: inline-block;
-      min-width: 62px;
+      min-width: 66px;
       text-align: center;
       padding: 1px 6px;
       border-radius: 4px;
@@ -244,19 +305,10 @@
     .badge.Labeled { color: var(--primary); }
     .badge.Ending { color: var(--warn); }
     .badge.Ended { color: var(--muted); }
-    .ev-empty {
-      padding: 16px;
+    .badge.Resolved { color: var(--bag); }
+    .empty {
+      padding: 18px;
       text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .json-head {
-      margin-top: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
       font-size: 12px;
       color: var(--muted);
     }
@@ -293,69 +345,104 @@
       </div>
     </div>
 
-    <div id="humanView">
-      <div id="tree" class="tree"></div>
-      <div id="detail" class="detail mono"></div>
+    <div id="humanView" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="grid">
+        <section class="panel">
+          <div class="panel-head">
+            <strong class="small">Scopes</strong>
+            <span class="mono small muted">InjectorScopeGraph</span>
+          </div>
+          <div id="tree" class="tree"></div>
+          <div id="detail" class="detail mono"></div>
+        </section>
 
-      <div class="events-panel">
-        <div class="events-head">
+        <section class="panel">
+          <div class="panel-head">
+            <div class="title">
+              <strong id="svcHeading" class="small mono">Services</strong>
+              <span id="svcCount" class="tag mono muted">0</span>
+            </div>
+            <input id="svcSearch" type="text" class="mono" placeholder="Filter services..." />
+          </div>
+          <div id="svcPills" class="pills" style="margin-bottom:8px;"></div>
+          <div id="svcList" class="list-box"></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
           <div class="title">
-            <strong class="small">Scope Events</strong>
+            <strong class="small">Events</strong>
             <span id="eventCount" class="mono small muted">0</span>
           </div>
           <div class="pills">
-            <button data-kind="All" class="pill active">All</button>
-            <button data-kind="Created" class="pill">Created</button>
-            <button data-kind="Labeled" class="pill">Labeled</button>
-            <button data-kind="Ending" class="pill">Ending</button>
-            <button data-kind="Ended" class="pill">Ended</button>
+            <button data-evfilter="Scopes" class="pill active">Scopes</button>
+            <button data-evfilter="All" class="pill">All (+Services)</button>
+            <button data-evfilter="Services" class="pill">Services</button>
+            <button data-evfilter="Created" class="pill">Created</button>
+            <button data-evfilter="Ended" class="pill">Ended</button>
             <button id="clearEventsBtn">Clear</button>
           </div>
         </div>
-        <div id="eventList" class="ev-list mono"></div>
-      </div>
+        <div id="eventList" class="list-box ev-list mono"></div>
+      </section>
     </div>
 
-    <div id="jsonView" class="hidden">
-      <div class="json-head">
+    <section id="jsonView" class="panel hidden">
+      <div class="panel-head">
         <div class="pills">
           <div class="seg">
-            <button id="btnJsonScopes" class="active">Scopes</button>
+            <button id="btnJsonServices" class="active">Scope Services</button>
+            <button id="btnJsonScopes">Scopes</button>
             <button id="btnJsonTimeline">Events</button>
           </div>
-          <span id="jsonEndpoint" class="mono">GET /api/scopes</span>
+          <span id="jsonEndpoint" class="mono small muted"></span>
         </div>
         <button id="copyBtn">Copy JSON</button>
       </div>
       <pre id="jsonPre" class="mono"></pre>
-    </div>
+    </section>
   </div>
 
   <script>
     let session = null;
     let graph = null;
+    let scopeServices = null;
     let timeline = { latestSequence: 0, oldestSequence: 0, capacity: 512, events: [] };
     let mode = 'human';
-    let jsonKind = 'scopes';
+    let jsonKind = 'services';
     let showEnded = false;
-    let eventFilter = 'All';
+    let eventFilter = 'Scopes';
+    let svcCategory = 'All';
+    let svcSearch = '';
     let clearedSeq = 0;
     let selectedId = null;
+    let selectedServiceType = null;
+    let lastServiceCountForSelected = -1;
     let prevRevs = new Map();
     let changedIds = new Set();
     let freshEventSeqs = new Set();
+    let freshServiceType = null;
     let eventSource = null;
     let needsSessionRefresh = true;
 
     function shortType(fullName) {
       if (!fullName) return '';
       const dot = fullName.lastIndexOf('.');
-      return dot >= 0 ? fullName.slice(dot + 1) : fullName;
+      const name = dot >= 0 ? fullName.slice(dot + 1) : fullName;
+      const tick = name.indexOf('`');
+      return tick >= 0 ? name.slice(0, tick) : name;
     }
 
     function shortAttr(fullName) {
       const s = shortType(fullName);
       return s.endsWith('Attribute') ? s.slice(0, -'Attribute'.length) : s;
+    }
+
+    function roleBucket(role) {
+      if (role.startsWith('ECS')) return 'ECS';
+      if (role === 'GPU' || role === 'Audio') return 'Resources';
+      return 'Services';
     }
 
     function formatTime(iso) {
@@ -370,6 +457,12 @@
       if (ms === null || ms === undefined) return '';
       if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
       return `${ms.toFixed(ms < 10 ? 2 : 1)} ms`;
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
     }
 
     function orderedNodes(nodes) {
@@ -397,22 +490,33 @@
       return out;
     }
 
-    function escapeHtml(text) {
-      return String(text).replace(/[&<>"']/g, ch => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[ch]));
+    function fetchScopeServices(id) {
+      if (id === null || id === undefined) {
+        scopeServices = null;
+        renderServices();
+        renderJson();
+        return;
+      }
+      fetch(`/api/scopes/${id}/services`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (selectedId === id) {
+            scopeServices = data;
+            renderServices();
+            renderJson();
+          }
+        })
+        .catch(() => {});
     }
 
     function render() {
-      document.getElementById('humanView').classList.toggle('hidden', mode !== 'human');
+      document.getElementById('humanView').style.display = mode === 'human' ? 'flex' : 'none';
       document.getElementById('jsonView').classList.toggle('hidden', mode !== 'json');
       document.getElementById('btnHuman').classList.toggle('active', mode === 'human');
       document.getElementById('btnJson').classList.toggle('active', mode === 'json');
+      document.getElementById('btnJsonServices').classList.toggle('active', jsonKind === 'services');
       document.getElementById('btnJsonScopes').classList.toggle('active', jsonKind === 'scopes');
       document.getElementById('btnJsonTimeline').classList.toggle('active', jsonKind === 'timeline');
-      document.getElementById('jsonEndpoint').textContent = jsonKind === 'scopes'
-        ? (showEnded ? 'GET /api/scopes?ended=true' : 'GET /api/scopes')
-        : 'GET /api/timeline';
 
       if (session) {
         document.getElementById('appName').textContent = session.name;
@@ -420,23 +524,32 @@
       }
 
       if (graph) {
-        const activeCount = graph.nodes.filter(n => n.lifecycle === 'Active').length;
+        const activeNodes = graph.nodes.filter(n => n.lifecycle === 'Active');
+        const totalServices = activeNodes.reduce((sum, n) => sum + (n.serviceCount || 0), 0);
         const pidPart = session ? `PID ${session.processId} · ` : '';
-        document.getElementById('meta').textContent = `${pidPart}rev ${graph.revision} · ${activeCount} active`;
+        document.getElementById('meta').textContent =
+          `${pidPart}rev ${graph.revision} · ${activeNodes.length} scopes · ${totalServices} services`;
 
         const list = orderedNodes(graph.nodes);
+        const prevSelected = selectedId;
         if (selectedId === null || !graph.nodes.some(n => n.id === selectedId)) {
           selectedId = list.length > 0 ? list[list.length - 1].node.id : null;
+        }
+
+        const sel = graph.nodes.find(n => n.id === selectedId);
+        if (sel && (selectedId !== prevSelected || sel.serviceCount !== lastServiceCountForSelected || !scopeServices || scopeServices.scopeId !== selectedId)) {
+          lastServiceCountForSelected = sel.serviceCount;
+          fetchScopeServices(selectedId);
         }
 
         document.getElementById('tree').innerHTML = list.map(({ node, depth }) => {
           const isSel = node.id === selectedId;
           const isEnded = node.lifecycle === 'Ended';
           const flash = changedIds.has(node.id) ? 'changed' : '';
-          const pad = 8 + depth * 20;
+          const pad = 8 + depth * 18;
           const branch = depth > 0 ? '<span class="mono muted">└</span>' : '';
-          const label = node.label ? `<span class="small muted">${escapeHtml(node.label)}</span>` : '';
-          const attr = node.attributeType ? `<span>[${escapeHtml(shortAttr(node.attributeType))}]</span>` : '';
+          const label = node.label ? `<span class="small muted trunc">${escapeHtml(node.label)}</span>` : '';
+          const svcBadge = !isEnded ? `<span class="tag mono">${node.serviceCount} svc</span>` : '<span>Ended</span>';
 
           return `
             <button class="node ${isSel ? 'selected' : ''} ${isEnded ? 'ended' : ''} ${flash}"
@@ -448,31 +561,134 @@
                 ${label}
               </span>
               <span class="node-right mono">
-                ${attr}
+                ${svcBadge}
                 <span>#${node.id}</span>
-                <span>${escapeHtml(node.lifecycle)}</span>
               </span>
             </button>`;
         }).join('');
 
-        const sel = graph.nodes.find(n => n.id === selectedId);
         document.getElementById('detail').innerHTML = sel ? `
           <span>id: <strong>#${sel.id}</strong></span>
           <span>parent: <strong>${sel.parentId === null ? 'none' : '#' + sel.parentId}</strong></span>
-          <span>type: <strong>${escapeHtml(sel.scopeType)}</strong></span>
-          <span>attr: <strong>${escapeHtml(sel.attributeType || 'none')}</strong></span>
-          <span>lifecycle: <strong>${escapeHtml(sel.lifecycle)}</strong></span>
+          <span>attr: <strong>${escapeHtml(sel.attributeType ? '[' + shortAttr(sel.attributeType) + ']' : 'none')}</strong></span>
+          <span>state: <strong>${escapeHtml(sel.lifecycle)}</strong></span>
           <span>rev: <strong>${sel.createdRevision} &rarr; ${sel.changedRevision}</strong></span>
         ` : '';
       }
 
+      renderServices();
       renderEvents();
       renderJson();
     }
 
+    function renderServices() {
+      const head = document.getElementById('svcHeading');
+      const countEl = document.getElementById('svcCount');
+      const pillsEl = document.getElementById('svcPills');
+      const listEl = document.getElementById('svcList');
+
+      if (!scopeServices) {
+        head.textContent = 'Services';
+        countEl.textContent = '0';
+        pillsEl.innerHTML = '';
+        listEl.innerHTML = '<div class="empty">Select a scope to inspect its cached services.</div>';
+        return;
+      }
+
+      head.textContent = `${shortType(scopeServices.scopeType)} #${scopeServices.scopeId}` +
+        (scopeServices.scopeLabel ? ` · ${scopeServices.scopeLabel}` : '');
+      countEl.textContent = scopeServices.lifecycle === 'Ended' ? 'Released' : `${scopeServices.count} cached`;
+
+      if (scopeServices.lifecycle === 'Ended') {
+        pillsEl.innerHTML = '';
+        listEl.innerHTML = '<div class="empty">This scope has ended; its cached instances were released.</div>';
+        return;
+      }
+
+      const all = scopeServices.services || [];
+      const counts = {
+        All: all.length,
+        ECS: all.filter(s => roleBucket(s.role) === 'ECS').length,
+        Services: all.filter(s => roleBucket(s.role) === 'Services').length,
+        Resources: all.filter(s => roleBucket(s.role) === 'Resources').length,
+        Bound: all.filter(s => s.aliases && s.aliases.length > 0).length
+      };
+
+      pillsEl.innerHTML = Object.entries(counts)
+        .filter(([k, v]) => k === 'All' || v > 0)
+        .map(([k, v]) => `<button class="pill ${svcCategory === k ? 'active' : ''}" onclick="setSvcCategory('${k}')">${k} (${v})</button>`)
+        .join('');
+
+      const q = svcSearch.trim().toLowerCase();
+      const filtered = all.filter(s => {
+        if (svcCategory === 'Bound' && (!s.aliases || s.aliases.length === 0)) return false;
+        if (svcCategory !== 'All' && svcCategory !== 'Bound' && roleBucket(s.role) !== svcCategory) return false;
+        if (!q) return true;
+        return s.implementationType.toLowerCase().includes(q)
+          || s.role.toLowerCase().includes(q)
+          || (s.summary && s.summary.toLowerCase().includes(q))
+          || (s.aliases && s.aliases.some(a => a.toLowerCase().includes(q)));
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty">No cached services match this filter.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(s => {
+        const isSel = s.implementationType === selectedServiceType;
+        const isFresh = s.implementationType === freshServiceType;
+        const roleCss = 'role-' + s.role.replace(/\s+/g, '-');
+        const aliasTag = s.aliases && s.aliases.length > 0
+          ? `<span class="small muted mono">+${s.aliases.length} alias</span>` : '';
+        const summary = s.summary ? `<span class="trunc">${escapeHtml(s.summary)}</span>` : '';
+
+        let detailHtml = '';
+        if (isSel) {
+          const aliasesRow = s.aliases && s.aliases.length > 0
+            ? `<div class="pills"><span class="muted">Aliases:</span>${s.aliases.map(a => `<span class="tag mono">${escapeHtml(shortType(a))}</span>`).join('')}</div>`
+            : '';
+          const depsRow = s.dependencies && s.dependencies.length > 0
+            ? `<div class="pills"><span class="muted">Deps:</span>${s.dependencies.map(d => {
+                if (d.ownerScopeId !== null && d.resolvedType) {
+                  return `<button class="dep-btn mono" onclick="jumpToService(${d.ownerScopeId}, '${escapeHtml(d.resolvedType)}')">${escapeHtml(shortType(d.resolvedType))} <span class="muted">#${d.ownerScopeId}</span></button>`;
+                }
+                return `<span class="tag mono muted">${escapeHtml(shortType(d.parameterType))}</span>`;
+              }).join('')}</div>`
+            : '<div class="muted mono">Deps: none</div>';
+
+          detailHtml = `
+            <div class="svc-detail">
+              <div class="mono muted">type: <strong style="color:var(--fg)">${escapeHtml(s.implementationType)}</strong></div>
+              ${aliasesRow}
+              ${depsRow}
+            </div>`;
+        }
+
+        return `
+          <div class="svc-wrap ${isFresh ? 'fresh' : ''}">
+            <button class="svc-row ${isSel ? 'selected' : ''}" onclick="selectService('${escapeHtml(s.implementationType)}')">
+              <span class="svc-left">
+                <span class="tag mono ${escapeHtml(roleCss)}">${escapeHtml(s.role)}</span>
+                <span class="mono small trunc"><strong>${escapeHtml(shortType(s.implementationType))}</strong></span>
+                ${aliasTag}
+              </span>
+              <span class="svc-right mono">${summary}</span>
+            </button>
+            ${detailHtml}
+          </div>`;
+      }).join('');
+    }
+
     function renderEvents() {
       const visible = timeline.events
-        .filter(e => e.sequence > clearedSeq && (eventFilter === 'All' || e.kind === eventFilter))
+        .filter(e => {
+          if (e.sequence <= clearedSeq) return false;
+          if (eventFilter === 'All') return true;
+          if (eventFilter === 'Scopes') return e.category === 'Scope';
+          if (eventFilter === 'Services') return e.category === 'Service';
+          return e.kind === eventFilter;
+        })
         .slice()
         .reverse();
 
@@ -480,21 +696,24 @@
 
       const listEl = document.getElementById('eventList');
       if (visible.length === 0) {
-        listEl.innerHTML = '<div class="ev-empty">No scope events recorded yet.</div>';
+        listEl.innerHTML = '<div class="empty">No events matching filter.</div>';
         return;
       }
 
       listEl.innerHTML = visible.map(ev => {
         const fresh = freshEventSeqs.has(ev.sequence) ? 'fresh' : '';
-        const label = ev.label ? `<span class="muted">${escapeHtml(ev.label)}</span>` : '';
+        const primaryType = ev.category === 'Service' && ev.serviceType ? ev.serviceType : ev.scopeType;
+        const label = ev.label ? `<span class="muted trunc">${escapeHtml(ev.label)}</span>` : '';
         const dur = ev.durationMs !== null && ev.durationMs !== undefined
           ? `<span>${escapeHtml(formatDuration(ev.durationMs))}</span>` : '';
+        const svcTarget = ev.category === 'Service' && ev.serviceType ? escapeHtml(ev.serviceType) : '';
+
         return `
-          <button class="ev-row ${fresh}" onclick="selectEventScope(${ev.scopeId})">
+          <button class="ev-row ${fresh}" onclick="selectEvent(${ev.scopeId}, '${svcTarget}')">
             <span class="ev-left">
               <span class="muted">${formatTime(ev.timestampUtc)}</span>
               <span class="badge ${escapeHtml(ev.kind)}">${escapeHtml(ev.kind)}</span>
-              <span><strong>${escapeHtml(shortType(ev.scopeType))}</strong></span>
+              <span class="trunc"><strong>${escapeHtml(shortType(primaryType))}</strong></span>
               <span class="muted">#${ev.scopeId}</span>
               ${label}
             </span>
@@ -507,15 +726,24 @@
     }
 
     function renderJson() {
-      if (jsonKind === 'scopes') {
-        if (!graph) return;
+      const ep = document.getElementById('jsonEndpoint');
+      const pre = document.getElementById('jsonPre');
+      if (jsonKind === 'services') {
+        ep.textContent = selectedId !== null ? `GET /api/scopes/${selectedId}/services` : 'GET /api/scopes/:id/services';
+        if (!scopeServices) { pre.textContent = '{}'; return; }
+        const lines = scopeServices.services.map(s => '    ' + JSON.stringify(s));
+        pre.textContent = `{\n  "scopeId": ${scopeServices.scopeId},\n  "scopeType": ${JSON.stringify(scopeServices.scopeType)},\n  "lifecycle": ${JSON.stringify(scopeServices.lifecycle)},\n  "count": ${scopeServices.count},\n  "services": [\n${lines.join(',\n')}\n  ]\n}`;
+      } else if (jsonKind === 'scopes') {
+        ep.textContent = showEnded ? 'GET /api/scopes?ended=true' : 'GET /api/scopes';
+        if (!graph) { pre.textContent = '{}'; return; }
         const lines = graph.nodes.map(n => '    ' + JSON.stringify(n));
-        document.getElementById('jsonPre').textContent =
-          `{\n  "revision": ${graph.revision},\n  "rootId": ${graph.rootId},\n  "nodes": [\n${lines.join(',\n')}\n  ]\n}`;
+        pre.textContent = `{\n  "revision": ${graph.revision},\n  "rootId": ${graph.rootId},\n  "nodes": [\n${lines.join(',\n')}\n  ]\n}`;
       } else {
-        const lines = timeline.events.map(e => '    ' + JSON.stringify(e));
-        document.getElementById('jsonPre').textContent =
-          `{\n  "latestSequence": ${timeline.latestSequence},\n  "oldestSequence": ${timeline.oldestSequence},\n  "capacity": ${timeline.capacity},\n  "events": [\n${lines.join(',\n')}\n  ]\n}`;
+        const inc = eventFilter === 'All' || eventFilter === 'Services';
+        ep.textContent = inc ? 'GET /api/timeline?services=true' : 'GET /api/timeline';
+        const shown = inc ? timeline.events : timeline.events.filter(e => e.category === 'Scope');
+        const lines = shown.map(e => '    ' + JSON.stringify(e));
+        pre.textContent = `{\n  "latestSequence": ${timeline.latestSequence},\n  "oldestSequence": ${timeline.oldestSequence},\n  "capacity": ${timeline.capacity},\n  "events": [\n${lines.join(',\n')}\n  ]\n}`;
       }
     }
 
@@ -534,7 +762,8 @@
     function applyTimelinePage(page) {
       freshEventSeqs.clear();
       timeline = page;
-      render();
+      renderEvents();
+      renderJson();
     }
 
     function appendEvents(batch) {
@@ -550,12 +779,12 @@
         timeline.events = timeline.events.slice(timeline.events.length - cap);
       }
       timeline.oldestSequence = timeline.events.length > 0 ? timeline.events[0].sequence : 0;
-      render();
+      renderEvents();
+      renderJson();
     }
 
     function setStatus(kind) {
-      const dot = document.getElementById('connDot');
-      dot.className = 'dot' + (kind ? ' ' + kind : '');
+      document.getElementById('connDot').className = 'dot' + (kind ? ' ' + kind : '');
     }
 
     function refreshSession() {
@@ -573,8 +802,10 @@
     function connectStream() {
       if (eventSource) eventSource.close();
       setStatus('');
-      const url = showEnded ? '/api/events?ended=true' : '/api/events';
-      eventSource = new EventSource(url);
+      const qs = [];
+      if (showEnded) qs.push('ended=true');
+      qs.push('services=true');
+      eventSource = new EventSource('/api/events?' + qs.join('&'));
       eventSource.addEventListener('scopes', e => {
         setStatus('live');
         if (needsSessionRefresh) refreshSession();
@@ -596,19 +827,47 @@
 
     window.selectNode = function(id) {
       selectedId = id;
+      selectedServiceType = null;
+      freshServiceType = null;
+      svcCategory = 'All';
       changedIds.clear();
       freshEventSeqs.clear();
+      fetchScopeServices(id);
       render();
     };
 
-    window.selectEventScope = function(id) {
-      if (graph && graph.nodes.some(n => n.id === id)) {
-        selectNode(id);
+    window.setSvcCategory = function(cat) {
+      svcCategory = cat;
+      renderServices();
+    };
+
+    window.selectService = function(type) {
+      selectedServiceType = selectedServiceType === type ? null : type;
+      freshServiceType = null;
+      renderServices();
+    };
+
+    window.jumpToService = function(scopeId, type) {
+      svcSearch = '';
+      document.getElementById('svcSearch').value = '';
+      svcCategory = 'All';
+      selectedId = scopeId;
+      selectedServiceType = type;
+      freshServiceType = type;
+      fetchScopeServices(scopeId);
+      render();
+    };
+
+    window.selectEvent = function(scopeId, serviceType) {
+      if (graph && graph.nodes.some(n => n.id === scopeId)) {
+        if (serviceType) jumpToService(scopeId, serviceType);
+        else selectNode(scopeId);
       }
     };
 
     document.getElementById('btnHuman').addEventListener('click', () => { mode = 'human'; render(); });
     document.getElementById('btnJson').addEventListener('click', () => { mode = 'json'; render(); });
+    document.getElementById('btnJsonServices').addEventListener('click', () => { jsonKind = 'services'; render(); });
     document.getElementById('btnJsonScopes').addEventListener('click', () => { jsonKind = 'scopes'; render(); });
     document.getElementById('btnJsonTimeline').addEventListener('click', () => { jsonKind = 'timeline'; render(); });
     document.getElementById('showEnded').addEventListener('change', e => {
@@ -616,11 +875,16 @@
       prevRevs.clear();
       connectStream();
     });
-    document.querySelectorAll('.pills button[data-kind]').forEach(btn => {
+    document.getElementById('svcSearch').addEventListener('input', e => {
+      svcSearch = e.target.value;
+      renderServices();
+    });
+    document.querySelectorAll('.pills button[data-evfilter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        eventFilter = btn.dataset.kind;
-        document.querySelectorAll('.pills button[data-kind]').forEach(b => b.classList.toggle('active', b === btn));
+        eventFilter = btn.dataset.evfilter;
+        document.querySelectorAll('.pills button[data-evfilter]').forEach(b => b.classList.toggle('active', b === btn));
         renderEvents();
+        renderJson();
       });
     });
     document.getElementById('clearEventsBtn').addEventListener('click', () => {
