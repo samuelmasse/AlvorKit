@@ -6,7 +6,7 @@ namespace AlvorKit;
 /// <param name="Pitch">Playback pitch ratio (1 for natural rate).</param>
 /// <param name="Loop">Whether playback loops continuously.</param>
 /// <param name="LoopStartFrame">Loop start point in source PCM frames when <paramref name="Loop"/> is true.</param>
-/// <param name="RangeEndFrame">Optional end frame in source PCM frames for non-looping playback (0 for full length).</param>
+/// <param name="RangeEndFrame">End frame in source PCM frames: loop end when looping, else stop frame (0 for end).</param>
 /// <param name="Spatialize">Whether miniaudio 3D spatialization is enabled for this voice.</param>
 /// <param name="Bus">Optional <see cref="AudioBus"/> group to route this voice through.</param>
 public readonly record struct AudioPlayOptions(

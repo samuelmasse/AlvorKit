@@ -180,9 +180,6 @@ public unsafe class AudioVoice : IDisposable
         if (!options.Spatialize)
             flags |= MaSoundFlags.SoundFlagNoSpatialization;
 
-        if (options.Pitch == 1f)
-            flags |= MaSoundFlags.SoundFlagNoPitch;
-
         if (options.Loop)
             flags |= MaSoundFlags.SoundFlagLooping;
 
@@ -191,9 +188,15 @@ public unsafe class AudioVoice : IDisposable
         if (options.Bus != null && options.Bus.Handle != null)
             config.PInitialAttachment = (nint)options.Bus.Handle;
 
-        if (options.Loop && options.LoopStartFrame > 0)
-            config.LoopPointBegInPCMFrames = (ulong)options.LoopStartFrame;
-        else if (!options.Loop && options.RangeEndFrame > 0)
+        if (options.Loop)
+        {
+            if (options.LoopStartFrame > 0)
+                config.LoopPointBegInPCMFrames = (ulong)options.LoopStartFrame;
+
+            if (options.RangeEndFrame > 0)
+                config.LoopPointEndInPCMFrames = (ulong)options.RangeEndFrame;
+        }
+        else if (options.RangeEndFrame > 0)
             config.RangeEndInPCMFrames = (ulong)options.RangeEndFrame;
 
         var path = Marshal.StringToCoTaskMemUTF8(pathText);
