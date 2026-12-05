@@ -166,4 +166,31 @@ public class TextureTest
         Assert.AreEqual(TextureWrap.ClampToEdge, texture.WrapT);
         graphics.Dispose();
     }
+
+    /// <summary>Non-2D OpenGL texture backends skip 2D allocation and bind, sample, and dispose against their target.</summary>
+    [TestMethod]
+    public void Non2DTarget_BindsSamplesAndDisposesAgainstTarget()
+    {
+        var (backend, gl) = Graphics2DTestHarness.CreateLayer();
+        var textureBackend = new OpenGLTextureBackend(gl, (32u, 32u), GlTextureTarget.Texture3D);
+        var texture = new Texture(textureBackend);
+        var id = (uint)texture.GetGlHandle();
+
+        Assert.AreEqual(GlTextureTarget.Texture3D, texture.GetGlTarget());
+        Assert.AreEqual(0, backend.TexImage2DCalls);
+
+        texture.MinFilter = TextureFilter.Linear;
+        Assert.AreEqual(GlTextureTarget.Texture3D, backend.LastTexParameterTarget);
+
+        texture.Bind(GlTextureUnit.Texture1);
+        texture.Unbind(GlTextureUnit.Texture1);
+
+        Assert.Throws<NotSupportedException>(() => textureBackend.Upload([0, 0, 0, 0], false));
+        Assert.Throws<NotSupportedException>(() => textureBackend.UploadRegion(Vec2u.Zero, (1u, 1u), [0, 0, 0, 0]));
+
+        texture.Dispose();
+        texture.Dispose();
+
+        Assert.AreEqual(1, backend.Deleted.Count(deleted => deleted == id));
+    }
 }

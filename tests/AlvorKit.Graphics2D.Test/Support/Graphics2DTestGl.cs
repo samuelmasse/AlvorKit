@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Small fake OpenGL backend used behind <see cref="GlLayer"/> in Graphics2D tests.</summary>
-internal sealed unsafe class Graphics2DTestGl : GlNoop
+internal unsafe class Graphics2DTestGl : GlNoop
 {
     /// <summary>The next generated OpenGL object id.</summary>
     private uint next = 1;
@@ -29,6 +29,9 @@ internal sealed unsafe class Graphics2DTestGl : GlNoop
 
     /// <summary>Gets the number of integer texture-parameter calls observed by the backend.</summary>
     public int TexParameterCalls { get; private set; }
+
+    /// <summary>Gets the texture target from the most recent texture-parameter call.</summary>
+    public GlTextureTarget LastTexParameterTarget { get; private set; }
 
     /// <summary>Gets the number of draw-elements calls observed by the backend.</summary>
     public int DrawElementsCalls { get; private set; }
@@ -95,7 +98,11 @@ internal sealed unsafe class Graphics2DTestGl : GlNoop
     public override void GenerateMipmap(GlTextureTarget target) => GenerateMipmapCalls++;
 
     /// <inheritdoc/>
-    public override void TexParameteri(GlTextureTarget target, GlTextureParameterName pname, int param) => TexParameterCalls++;
+    public override void TexParameteri(GlTextureTarget target, GlTextureParameterName pname, int param)
+    {
+        TexParameterCalls++;
+        LastTexParameterTarget = target;
+    }
 
     /// <inheritdoc/>
     public override void DrawElements(GlPrimitiveType mode, int count, GlDrawElementsType type, nint indices) => DrawElementsCalls++;

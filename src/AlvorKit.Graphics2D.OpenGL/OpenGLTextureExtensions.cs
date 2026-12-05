@@ -6,6 +6,9 @@ public static class OpenGLTextureExtensions
     /// <summary>Returns the underlying OpenGL texture handle owned by <paramref name="texture"/>.</summary>
     public static GlTextureHandle GetGlHandle(this Texture texture) => RequireBackend(texture).Id;
 
+    /// <summary>Returns the OpenGL texture target bound by <paramref name="texture"/>.</summary>
+    public static GlTextureTarget GetGlTarget(this Texture texture) => RequireBackend(texture).Target;
+
     /// <summary>Binds an OpenGL-backed texture to the requested texture unit.</summary>
     public static void Bind(this Texture texture, GlTextureUnit unit) => RequireBackend(texture).Bind(unit);
 
