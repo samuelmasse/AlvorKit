@@ -238,6 +238,9 @@ internal static unsafe class VulkanDeviceSetup
                 PQueuePriorities = &priority,
             };
 
+            var supported = new VkPhysicalDeviceFeatures2();
+            vk.GetPhysicalDeviceFeatures2(physicalDevice, &supported);
+
             var features11 = new VkPhysicalDeviceVulkan11Features
             {
                 ShaderDrawParameters = VkBool32.True,
@@ -253,6 +256,14 @@ internal static unsafe class VulkanDeviceSetup
             var features2 = new VkPhysicalDeviceFeatures2
             {
                 PNext = &features13,
+                Features = new()
+                {
+                    TextureCompressionBC = supported.Features.TextureCompressionBC,
+                    SamplerAnisotropy = supported.Features.SamplerAnisotropy,
+                    DepthClamp = supported.Features.DepthClamp,
+                    IndependentBlend = supported.Features.IndependentBlend,
+                    ImageCubeArray = supported.Features.ImageCubeArray,
+                },
             };
 
             fixed (byte** pExts = extPtrs)

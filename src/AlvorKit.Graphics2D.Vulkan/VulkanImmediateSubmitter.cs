@@ -88,7 +88,7 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         VkImageAspectFlags aspectMask) =>
         TransitionImageLayoutRange(vk, commandBuffer, image, oldLayout, newLayout, 0, mipLevels, aspectMask);
 
-    /// <summary>Records a Vulkan 1.3 Synchronization2 image layout barrier for a specific mip range.</summary>
+    /// <summary>Records a Vulkan 1.3 Synchronization2 image layout barrier for a specific mip range on layer 0.</summary>
     public static void TransitionImageLayoutRange(
         Vk vk,
         VkCommandBuffer commandBuffer,
@@ -97,6 +97,20 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         VkImageLayout newLayout,
         uint baseMipLevel,
         uint levelCount,
+        VkImageAspectFlags aspectMask) =>
+        TransitionImageLayoutRange(vk, commandBuffer, image, oldLayout, newLayout, baseMipLevel, levelCount, 0, 1, aspectMask);
+
+    /// <summary>Records a Vulkan 1.3 Synchronization2 image layout barrier for a specific mip and array-layer range.</summary>
+    public static void TransitionImageLayoutRange(
+        Vk vk,
+        VkCommandBuffer commandBuffer,
+        VkImage image,
+        VkImageLayout oldLayout,
+        VkImageLayout newLayout,
+        uint baseMipLevel,
+        uint levelCount,
+        uint baseArrayLayer,
+        uint layerCount,
         VkImageAspectFlags aspectMask)
     {
         if (oldLayout == newLayout)
@@ -121,8 +135,8 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
                 AspectMask = aspectMask,
                 BaseMipLevel = baseMipLevel,
                 LevelCount = levelCount,
-                BaseArrayLayer = 0,
-                LayerCount = 1,
+                BaseArrayLayer = baseArrayLayer,
+                LayerCount = layerCount,
             },
         };
 
@@ -158,6 +172,9 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         VkImageLayout.DepthAttachmentOptimal => (
             VkPipelineStageFlags2.EarlyFragmentTests | VkPipelineStageFlags2.LateFragmentTests,
             VkAccessFlags2.DepthStencilAttachmentRead | VkAccessFlags2.DepthStencilAttachmentWrite),
+        VkImageLayout.DepthReadOnlyOptimal => (
+            VkPipelineStageFlags2.EarlyFragmentTests | VkPipelineStageFlags2.LateFragmentTests | VkPipelineStageFlags2.FragmentShader,
+            VkAccessFlags2.DepthStencilAttachmentRead | VkAccessFlags2.ShaderSampledRead),
         VkImageLayout.PresentSrcKhr => (VkPipelineStageFlags2.BottomOfPipe, VkAccessFlags2.None),
         _ => (VkPipelineStageFlags2.AllCommands, VkAccessFlags2.MemoryRead | VkAccessFlags2.MemoryWrite),
     };
