@@ -1,0 +1,432 @@
+namespace AlvorKit;
+
+/// <summary>Behavioral tests for AlvorKit.Bridge HTTP/SSE scope inspection and BridgeSetup integration.</summary>
+[TestClass]
+public class BridgeHostTests
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
+
+    /// <summary>Verifies that starting and disposing a host creates and cleans up its discovery manifest.</summary>
+    [TestMethod]
+    public void StartAndDisposeManageDiscoveryManifest()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-test");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "BridgeTest");
+        var discovery = new BridgeDiscovery(workspace.Root);
+
+        BridgeSessionManifest started;
+
+        using (var host = new BridgeHost(graph, new("BridgeTest", 0, workspace.Root)))
+        {
+            started = host.Start();
+            Assert.IsTrue(started.Port > 0);
+            Assert.IsTrue(File.Exists(started.ManifestPath));
+
+            var listed = discovery.List();
+            Assert.AreEqual(1, listed.Length);
+            Assert.AreEqual(started.SessionId, listed[0].SessionId);
+            Assert.AreEqual(started.Url, discovery.Find("BridgeTest").Url);
+        }
+
+        Assert.IsFalse(File.Exists(started.ManifestPath));
+        Assert.AreEqual(0, discovery.List().Length);
+    }
+
+    /// <summary>Verifies that /api/scopes reflects live scope creation, relabeling, teardown, and ended filtering.</summary>
+    [TestMethod]
+    public async Task ScopesEndpointReflectsLiveCreationLabelingAndTeardown()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-test");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "Demo");
+
+        using var host = new BridgeHost(graph, new("Demo", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        var initial = await GetScopesAsync(http, "/api/scopes");
+        Assert.AreEqual(1, initial.Nodes.Length);
+        Assert.AreEqual("Demo", initial.Nodes[0].Label);
+
+        var child = graph.Scope<BridgeTestChildScope>(root, "world-a10");
+        var withChild = await GetScopesAsync(http, "/api/scopes");
+        Assert.AreEqual(2, withChild.Nodes.Length);
+        Assert.IsTrue(withChild.Revision > initial.Revision);
+        Assert.AreEqual("world-a10", withChild.Nodes[1].Label);
+        Assert.AreEqual("Active", withChild.Nodes[1].Lifecycle);
+
+        graph.Label(child, "world-a30");
+        var relabeled = await GetScopesAsync(http, "/api/scopes");
+        Assert.AreEqual("world-a30", relabeled.Nodes[1].Label);
+
+        graph.End(child);
+        var activeOnly = await GetScopesAsync(http, "/api/scopes");
+        Assert.AreEqual(1, activeOnly.Nodes.Length);
+
+        var withEnded = await GetScopesAsync(http, "/api/scopes?ended=true");
+        Assert.AreEqual(2, withEnded.Nodes.Length);
+        Assert.AreEqual("Ended", withEnded.Nodes[1].Lifecycle);
+    }
+
+    /// <summary>Verifies that /api/events pushes an SSE scope snapshot immediately when the scope graph changes.</summary>
+    [TestMethod]
+    public async Task EventsEndpointStreamsLiveScopeChanges()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-test");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "StreamDemo");
+
+        using var host = new BridgeHost(graph, new("StreamDemo", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        using var response = await http.GetAsync("/api/events", HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+
+        await using var body = await response.Content.ReadAsStreamAsync(cts.Token);
+        using var reader = new StreamReader(body, Encoding.UTF8);
+
+        var first = await ReadSseScopeEventAsync(reader, cts.Token);
+        Assert.AreEqual(1, first.Nodes.Length);
+
+        var child = graph.Scope<BridgeTestChildScope>(root, "live-child");
+        var second = await ReadSseScopeEventAsync(reader, cts.Token);
+        Assert.AreEqual(2, second.Nodes.Length);
+        Assert.IsTrue(second.Revision > first.Revision);
+        Assert.AreEqual("live-child", second.Nodes[1].Label);
+
+        graph.End(child);
+        var third = await ReadSseScopeEventAsync(reader, cts.Token);
+        Assert.AreEqual(1, third.Nodes.Length);
+        Assert.IsTrue(third.Revision > second.Revision);
+    }
+
+    /// <summary>Verifies that the root page serves HTML and /api/session omits the private capability token.</summary>
+    [TestMethod]
+    public async Task UiAndSessionEndpointsServeExpectedPayloads()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-test");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "UiDemo");
+
+        using var host = new BridgeHost(graph, new("UiDemo", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        var html = await http.GetStringAsync("/");
+        StringAssert.Contains(html, "AlvorBridge");
+        StringAssert.Contains(html, "/api/events");
+
+        var sessionJson = await http.GetStringAsync("/api/session");
+        Assert.IsFalse(sessionJson.Contains(session.Token, StringComparison.Ordinal));
+
+        var summary = JsonSerializer.Deserialize<BridgeSessionSummary>(sessionJson, JsonOptions);
+        Assert.IsNotNull(summary);
+        Assert.AreEqual("UiDemo", summary.Name);
+        Assert.AreEqual(session.Port, summary.Port);
+        Assert.AreEqual(session.SessionId, summary.SessionId);
+    }
+
+    /// <summary>Verifies that non-loopback hosts, cross-site fetches, non-GET methods, and unknown paths are rejected.</summary>
+    [TestMethod]
+    public async Task SecurityGuardRejectsUntrustedHostOriginAndMethods()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-test");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "SecDemo");
+
+        using var host = new BridgeHost(graph, new("SecDemo", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        var badHostStatus = await SendRawRequestStatusAsync(session.Port, "GET /api/scopes HTTP/1.1\r\nHost: evil.example\r\n\r\n");
+        Assert.AreEqual(403, badHostStatus);
+
+        using var crossSite = new HttpRequestMessage(HttpMethod.Get, "/api/scopes");
+        crossSite.Headers.Add("Sec-Fetch-Site", "cross-site");
+        using var crossSiteResponse = await http.SendAsync(crossSite);
+        Assert.AreEqual(HttpStatusCode.Forbidden, crossSiteResponse.StatusCode);
+
+        using var postResponse = await http.PostAsync("/api/scopes", new StringContent("{}"));
+        Assert.AreEqual(HttpStatusCode.MethodNotAllowed, postResponse.StatusCode);
+
+        using var missingResponse = await http.GetAsync("/api/unknown");
+        Assert.AreEqual(HttpStatusCode.NotFound, missingResponse.StatusCode);
+    }
+
+    /// <summary>Verifies that BridgeSetup starts the bridge on a RootHost and disposes it when unloaded.</summary>
+    [TestMethod]
+    public async Task BridgeSetupAttachesToRootHostAndCleansUpOnUnload()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-setup");
+        using var rootHost = RootHost.Start();
+        var setup = new BridgeSetup(new BridgeHostOptions("RootHostGame", 0, workspace.Root));
+        setup.Apply(rootHost.Root);
+
+        var bridge = rootHost.Root.Get<BridgeHost>();
+        var session = bridge.Session;
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        var scopes = await GetScopesAsync(http, "/api/scopes");
+        Assert.AreEqual(1, scopes.Nodes.Length);
+        Assert.AreEqual("RootHostGame", scopes.Nodes[0].Label);
+
+        var scripts = rootHost.Root.Get<RootScripts>();
+        var script = rootHost.Root.Get<RootBridgeScript>();
+        scripts.Remove(script);
+
+        Assert.IsFalse(File.Exists(session.ManifestPath));
+    }
+
+    /// <summary>Verifies sequential port range claiming skips busy ports while exact ports fail fast.</summary>
+    [TestMethod]
+    public void PortRangeIncrementsWhenStartPortIsOccupied()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-ports");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "PortRange");
+
+        var basePort = FindFreeConsecutivePorts(2);
+
+        using var first = new BridgeHost(graph, new("First", basePort, 2, workspace.Root));
+        var firstSession = first.Start();
+        Assert.AreEqual(basePort, firstSession.Port);
+
+        using var second = new BridgeHost(graph, new("Second", basePort, 2, workspace.Root));
+        var secondSession = second.Start();
+        Assert.AreEqual(basePort + 1, secondSession.Port);
+
+        using var exactConflict = new BridgeHost(graph, new("Exact", basePort, workspace.Root));
+        Assert.ThrowsExactly<SocketException>(() => exactConflict.Start());
+
+        using var exhausted = new BridgeHost(graph, new("Exhausted", basePort, 2, workspace.Root));
+        Assert.ThrowsExactly<IOException>(() => exhausted.Start());
+    }
+
+    /// <summary>Verifies option validation, lifecycle guards, and convenience constructors on host and setup.</summary>
+    [TestMethod]
+    public void OptionsValidationAndHostLifecycleGuardsBehaveAsExpected()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-guards");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "Guards");
+
+        var defaultOpts = new BridgeHostOptions("DefaultGame");
+        Assert.AreEqual(BridgeHostOptions.DefaultStartPort, defaultOpts.Port);
+        Assert.AreEqual(BridgeHostOptions.DefaultPortCount, defaultOpts.PortCount);
+
+        var singleOpts = new BridgeHostOptions("SingleGame", 29000);
+        Assert.AreEqual(29000, singleOpts.Port);
+        Assert.AreEqual(1, singleOpts.PortCount);
+
+        var defaultSetup = new BridgeSetup("NamedGame");
+        var portSetup = new BridgeSetup("PortGame", 0);
+        Assert.IsNotNull(defaultSetup);
+        Assert.IsNotNull(portSetup);
+
+        Assert.ThrowsExactly<ArgumentException>(() => new BridgeHost(graph, new(" ", 0, workspace.Root)).Start());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BridgeHost(graph, new("Bad", -1, workspace.Root)).Start());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BridgeHost(graph, new("Bad", 70000, workspace.Root)).Start());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BridgeHost(graph, new("Bad", 1000, 0, workspace.Root)).Start());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BridgeHost(graph, new("Bad", 0, 2, workspace.Root)).Start());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BridgeHost(graph, new("Bad", 65530, 10, workspace.Root)).Start());
+        Assert.ThrowsExactly<ArgumentException>(() => new BridgeHost(graph, new("Bad", 0, "")).Start());
+
+        var host = new BridgeHost(graph, new("Life", 0, workspace.Root));
+        Assert.ThrowsExactly<InvalidOperationException>(() => host.Session.ToString());
+
+        var started = host.Start();
+        Assert.AreEqual(started.SessionId, host.Session.SessionId);
+        Assert.ThrowsExactly<InvalidOperationException>(() => host.Start());
+
+        host.Dispose();
+        host.Dispose();
+        Assert.ThrowsExactly<ObjectDisposedException>(() => host.Start());
+    }
+
+    /// <summary>Verifies discovery handles missing directories, corrupt manifests, dead processes, and missing selectors.</summary>
+    [TestMethod]
+    public void DiscoveryFiltersInvalidManifestsAndDeadProcesses()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-disc");
+        var defaultDiscovery = new BridgeDiscovery();
+        Assert.AreEqual(BridgeDiscovery.DefaultDirectory, defaultDiscovery.Directory);
+
+        var missingDiscovery = new BridgeDiscovery(Path.Join(workspace.Root, "missing"));
+        Assert.AreEqual(0, missingDiscovery.List().Length);
+        Assert.ThrowsExactly<InvalidOperationException>(() => missingDiscovery.Find("anything"));
+
+        workspace.Write("corrupt.json", "{ not json");
+        var deadManifest = new BridgeSessionManifest(
+            BridgeHost.ProtocolVersion,
+            "dead123",
+            "DeadApp",
+            int.MaxValue,
+            27750,
+            "http://127.0.0.1:27750",
+            "tok",
+            DateTimeOffset.UtcNow,
+            workspace.PathFor("dead.json"));
+        File.WriteAllText(deadManifest.ManifestPath, JsonSerializer.Serialize(deadManifest, BridgeJson.Manifest));
+
+        var discovery = new BridgeDiscovery(workspace.Root);
+        Assert.AreEqual(0, discovery.List().Length);
+
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "LiveApp");
+
+        using var host = new BridgeHost(graph, new("LiveApp", 0, workspace.Root));
+        var live = host.Start();
+        Assert.AreEqual(live.SessionId, discovery.Find(live.SessionId).SessionId);
+        Assert.ThrowsExactly<InvalidOperationException>(() => discovery.Find("NoSuchApp"));
+    }
+
+    /// <summary>Verifies origin checks, localhost host headers, query flags, malformed requests, and SSE pings.</summary>
+    [TestMethod]
+    public async Task HttpEdgeCasesOriginChecksQueryFlagsAndSsePingWork()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-http");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "HttpEdge");
+        var child = graph.Scope<BridgeTestChildScope>(root, "temp");
+        graph.End(child);
+
+        using var host = new BridgeHost(graph, new("HttpEdge", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        Assert.AreEqual(2, (await GetScopesAsync(http, "/api/scopes?ended")).Nodes.Length);
+        Assert.AreEqual(2, (await GetScopesAsync(http, "/api/scopes?other=1&ended=1")).Nodes.Length);
+        Assert.AreEqual(1, (await GetScopesAsync(http, "/api/scopes?other&ended=false")).Nodes.Length);
+
+        var indexHtml = await http.GetStringAsync("/index.html");
+        StringAssert.Contains(indexHtml, "AlvorBridge");
+
+        var localhostStatus = await SendRawRequestStatusAsync(
+            session.Port,
+            $"GET /api/scopes HTTP/1.1\r\nHost: localhost:{session.Port}\r\nOrigin: http://localhost:{session.Port}\r\nNoColonLine\r\n\r\n");
+        Assert.AreEqual(200, localhostStatus);
+
+        var badOriginStatus = await SendRawRequestStatusAsync(
+            session.Port,
+            $"GET /api/scopes HTTP/1.1\r\nHost: 127.0.0.1:{session.Port}\r\nOrigin: http://evil.example\r\n\r\n");
+        Assert.AreEqual(403, badOriginStatus);
+
+        var malformedStatus = await SendRawRequestStatusAsync(session.Port, "BADLINE\r\n\r\n");
+        Assert.AreEqual(0, malformedStatus);
+
+        var emptyStatus = await SendRawRequestStatusAsync(session.Port, "");
+        Assert.AreEqual(0, emptyStatus);
+
+        var oversizedStatus = await SendRawRequestStatusAsync(session.Port, new string('A', 20_000));
+        Assert.AreEqual(0, oversizedStatus);
+
+        using var pingBuffer = new MemoryStream();
+        await BridgeHttp.WriteSsePingAsync(pingBuffer, CancellationToken.None);
+        Assert.AreEqual(": ping\n\n", Encoding.UTF8.GetString(pingBuffer.ToArray()));
+    }
+
+    private static int FindFreeConsecutivePorts(int count)
+    {
+        for (var start = 39100; start < 40000; start += count)
+        {
+            var claimed = new List<TcpListener>(count);
+
+            try
+            {
+                for (var offset = 0; offset < count; offset++)
+                {
+                    var probe = new TcpListener(IPAddress.Loopback, start + offset);
+                    probe.Start();
+                    claimed.Add(probe);
+                }
+
+                return start;
+            }
+            catch (SocketException)
+            {
+            }
+            finally
+            {
+                foreach (var probe in claimed)
+                    probe.Stop();
+            }
+        }
+
+        throw new InvalidOperationException("Could not find free consecutive loopback ports for test.");
+    }
+
+    private static async Task<BridgeScopeGraph> GetScopesAsync(HttpClient http, string path)
+    {
+        var json = await http.GetStringAsync(path);
+        return JsonSerializer.Deserialize<BridgeScopeGraph>(json, JsonOptions)
+            ?? throw new InvalidOperationException("Null scope graph response.");
+    }
+
+    private static async Task<BridgeScopeGraph> ReadSseScopeEventAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        string? eventName = null;
+        string? data = null;
+
+        while (true)
+        {
+            var line = await reader.ReadLineAsync(cancellationToken)
+                ?? throw new EndOfStreamException("SSE stream ended before event completed.");
+
+            if (line.Length == 0)
+            {
+                if (eventName == "scopes" && data != null)
+                {
+                    return JsonSerializer.Deserialize<BridgeScopeGraph>(data, JsonOptions)
+                        ?? throw new InvalidOperationException("Null SSE scope payload.");
+                }
+
+                eventName = null;
+                data = null;
+                continue;
+            }
+
+            if (line.StartsWith("event: ", StringComparison.Ordinal))
+                eventName = line["event: ".Length..];
+            else if (line.StartsWith("data: ", StringComparison.Ordinal))
+                data = line["data: ".Length..];
+        }
+    }
+
+    private static async Task<int> SendRawRequestStatusAsync(int port, string rawRequest)
+    {
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, port);
+        await using var stream = client.GetStream();
+        try
+        {
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(rawRequest));
+            await stream.FlushAsync();
+            client.Client.Shutdown(SocketShutdown.Send);
+
+            using var reader = new StreamReader(stream, Encoding.ASCII);
+            var statusLine = await reader.ReadLineAsync() ?? "";
+            var parts = statusLine.Split(' ');
+            return parts.Length >= 2 && int.TryParse(parts[1], out var code) ? code : 0;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+    }
+}

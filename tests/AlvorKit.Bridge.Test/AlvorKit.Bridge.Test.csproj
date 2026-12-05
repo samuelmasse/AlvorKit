@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.Engine.Bridge\AlvorKit.Engine.Bridge.csproj" />
+        <ProjectReference Include="..\..\src\AlvorKit.Engine.Root.Host\AlvorKit.Engine.Root.Host.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Net" />
+        <Using Include="System.Net.Http" />
+        <Using Include="System.Net.Sockets" />
+    </ItemGroup>
+
+</Project>

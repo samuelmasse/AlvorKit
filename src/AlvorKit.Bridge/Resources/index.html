@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlvorBridge — Live Scope Hierarchy</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f8fa;
+      --border: #d0d7de;
+      --fg: #1f2328;
+      --muted: #656d76;
+      --accent: #eef2f6;
+      --selected: #ddf4ff;
+      --primary: #0969da;
+      --primary-fg: #ffffff;
+      --ok: #1a7f37;
+      --warn: #9a6700;
+      --err: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --border: #30363d;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --accent: #21262d;
+        --selected: #1f3349;
+        --primary: #2f81f7;
+        --primary-fg: #ffffff;
+        --ok: #3fb950;
+        --warn: #d29922;
+        --err: #f85149;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+      flex: 0 0 auto;
+    }
+    .dot.live { background: var(--ok); }
+    .dot.down { background: var(--err); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    button {
+      font: inherit;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent); }
+    .seg button { border: 0; border-radius: 0; }
+    .seg button.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    .tree {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .node {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      border-radius: 6px;
+      padding: 6px 10px;
+    }
+    .node:hover { background: var(--accent); }
+    .node.selected { background: var(--selected); }
+    .node.ended { opacity: 0.6; }
+    @keyframes flash {
+      0% { background: var(--selected); }
+      100% { background: transparent; }
+    }
+    .node.changed { animation: flash 0.9s ease-out; }
+    .node-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .node-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 0 0 auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .ndot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      background: var(--muted);
+    }
+    .ndot.Active { background: var(--ok); }
+    .ndot.Ending { background: var(--warn); }
+    .detail {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .detail strong { color: var(--fg); font-weight: 600; }
+    .json-head {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    pre {
+      margin: 8px 0 0;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <div class="title">
+        <span id="connDot" class="dot"></span>
+        <strong id="appName">AlvorBridge</strong>
+        <span id="meta" class="mono small muted">Connecting...</span>
+      </div>
+      <div class="controls">
+        <label class="toggle">
+          <input id="showEnded" type="checkbox" />
+          Ended
+        </label>
+        <div class="seg">
+          <button id="btnHuman" class="active">Human</button>
+          <button id="btnJson">JSON</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="humanView">
+      <div id="tree" class="tree"></div>
+      <div id="detail" class="detail mono"></div>
+    </div>
+
+    <div id="jsonView" class="hidden">
+      <div class="json-head">
+        <span id="jsonEndpoint" class="mono">GET /api/scopes</span>
+        <button id="copyBtn">Copy JSON</button>
+      </div>
+      <pre id="jsonPre" class="mono"></pre>
+    </div>
+  </div>
+
+  <script>
+    let session = null;
+    let graph = null;
+    let mode = 'human';
+    let showEnded = false;
+    let selectedId = null;
+    let prevRevs = new Map();
+    let changedIds = new Set();
+    let eventSource = null;
+    let needsSessionRefresh = true;
+
+    function shortType(fullName) {
+      if (!fullName) return '';
+      const dot = fullName.lastIndexOf('.');
+      return dot >= 0 ? fullName.slice(dot + 1) : fullName;
+    }
+
+    function shortAttr(fullName) {
+      const s = shortType(fullName);
+      return s.endsWith('Attribute') ? s.slice(0, -'Attribute'.length) : s;
+    }
+
+    function orderedNodes(nodes) {
+      const byParent = new Map();
+      for (const n of nodes) {
+        const key = n.parentId === null ? -1 : n.parentId;
+        if (!byParent.has(key)) byParent.set(key, []);
+        byParent.get(key).push(n);
+      }
+      const out = [];
+      const seen = new Set();
+      function walk(parentId, depth) {
+        const kids = byParent.get(parentId) || [];
+        kids.sort((a, b) => (a.lifecycle === 'Active' ? 0 : 1) - (b.lifecycle === 'Active' ? 0 : 1) || a.id - b.id);
+        for (const k of kids) {
+          seen.add(k.id);
+          out.push({ node: k, depth });
+          walk(k.id, depth + 1);
+        }
+      }
+      walk(-1, 0);
+      for (const n of nodes) {
+        if (!seen.has(n.id)) out.push({ node: n, depth: 0 });
+      }
+      return out;
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function render() {
+      document.getElementById('humanView').classList.toggle('hidden', mode !== 'human');
+      document.getElementById('jsonView').classList.toggle('hidden', mode !== 'json');
+      document.getElementById('btnHuman').classList.toggle('active', mode === 'human');
+      document.getElementById('btnJson').classList.toggle('active', mode === 'json');
+      document.getElementById('jsonEndpoint').textContent = showEnded ? 'GET /api/scopes?ended=true' : 'GET /api/scopes';
+
+      if (session) {
+        document.getElementById('appName').textContent = session.name;
+        document.title = `AlvorBridge — ${session.name}`;
+      }
+
+      if (!graph) return;
+
+      const activeCount = graph.nodes.filter(n => n.lifecycle === 'Active').length;
+      const pidPart = session ? `PID ${session.processId} · ` : '';
+      document.getElementById('meta').textContent = `${pidPart}rev ${graph.revision} · ${activeCount} active`;
+
+      const list = orderedNodes(graph.nodes);
+      if (selectedId === null || !graph.nodes.some(n => n.id === selectedId)) {
+        selectedId = list.length > 0 ? list[list.length - 1].node.id : null;
+      }
+
+      document.getElementById('tree').innerHTML = list.map(({ node, depth }) => {
+        const isSel = node.id === selectedId;
+        const isEnded = node.lifecycle === 'Ended';
+        const flash = changedIds.has(node.id) ? 'changed' : '';
+        const pad = 8 + depth * 20;
+        const branch = depth > 0 ? '<span class="mono muted">└</span>' : '';
+        const label = node.label ? `<span class="small muted">${escapeHtml(node.label)}</span>` : '';
+        const attr = node.attributeType ? `<span>[${escapeHtml(shortAttr(node.attributeType))}]</span>` : '';
+
+        return `
+          <button class="node ${isSel ? 'selected' : ''} ${isEnded ? 'ended' : ''} ${flash}"
+            style="padding-left:${pad}px" onclick="selectNode(${node.id})">
+            <span class="node-left">
+              ${branch}
+              <span class="ndot ${escapeHtml(node.lifecycle)}"></span>
+              <span class="mono small"><strong>${escapeHtml(shortType(node.scopeType))}</strong></span>
+              ${label}
+            </span>
+            <span class="node-right mono">
+              ${attr}
+              <span>#${node.id}</span>
+              <span>${escapeHtml(node.lifecycle)}</span>
+            </span>
+          </button>`;
+      }).join('');
+
+      const sel = graph.nodes.find(n => n.id === selectedId);
+      document.getElementById('detail').innerHTML = sel ? `
+        <span>id: <strong>#${sel.id}</strong></span>
+        <span>parent: <strong>${sel.parentId === null ? 'none' : '#' + sel.parentId}</strong></span>
+        <span>type: <strong>${escapeHtml(sel.scopeType)}</strong></span>
+        <span>attr: <strong>${escapeHtml(sel.attributeType || 'none')}</strong></span>
+        <span>lifecycle: <strong>${escapeHtml(sel.lifecycle)}</strong></span>
+        <span>rev: <strong>${sel.createdRevision} &rarr; ${sel.changedRevision}</strong></span>
+      ` : '';
+
+      const lines = graph.nodes.map(n => '    ' + JSON.stringify(n));
+      document.getElementById('jsonPre').textContent =
+        `{\n  "revision": ${graph.revision},\n  "rootId": ${graph.rootId},\n  "nodes": [\n${lines.join(',\n')}\n  ]\n}`;
+    }
+
+    function applyGraph(next) {
+      changedIds = new Set();
+      for (const n of next.nodes) {
+        const prev = prevRevs.get(n.id);
+        if (prev !== undefined && prev !== n.changedRevision) changedIds.add(n.id);
+        else if (prev === undefined && prevRevs.size > 0) changedIds.add(n.id);
+      }
+      prevRevs = new Map(next.nodes.map(n => [n.id, n.changedRevision]));
+      graph = next;
+      render();
+    }
+
+    function setStatus(kind) {
+      const dot = document.getElementById('connDot');
+      dot.className = 'dot' + (kind ? ' ' + kind : '');
+    }
+
+    function refreshSession() {
+      needsSessionRefresh = false;
+      fetch('/api/session').then(r => r.json()).then(next => {
+        if (session && session.sessionId !== next.sessionId) prevRevs.clear();
+        session = next;
+        render();
+      }).catch(() => { needsSessionRefresh = true; });
+    }
+
+    function connectStream() {
+      if (eventSource) eventSource.close();
+      setStatus('');
+      const url = showEnded ? '/api/events?ended=true' : '/api/events';
+      eventSource = new EventSource(url);
+      eventSource.addEventListener('scopes', e => {
+        setStatus('live');
+        if (needsSessionRefresh) refreshSession();
+        applyGraph(JSON.parse(e.data));
+      });
+      eventSource.onerror = () => {
+        needsSessionRefresh = true;
+        setStatus('down');
+      };
+    }
+
+    window.selectNode = function(id) {
+      selectedId = id;
+      changedIds.clear();
+      render();
+    };
+
+    document.getElementById('btnHuman').addEventListener('click', () => { mode = 'human'; render(); });
+    document.getElementById('btnJson').addEventListener('click', () => { mode = 'json'; render(); });
+    document.getElementById('showEnded').addEventListener('change', e => {
+      showEnded = e.target.checked;
+      prevRevs.clear();
+      connectStream();
+    });
+    document.getElementById('copyBtn').addEventListener('click', async e => {
+      try { await navigator.clipboard.writeText(document.getElementById('jsonPre').textContent); } catch {}
+      e.target.textContent = 'Copied';
+      setTimeout(() => { e.target.textContent = 'Copy JSON'; }, 1000);
+    });
+
+    refreshSession();
+    connectStream();
+  </script>
+</body>
+</html>
