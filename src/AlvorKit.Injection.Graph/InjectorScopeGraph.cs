@@ -8,7 +8,7 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
 {
     private readonly Lock gate = new();
     private readonly Dictionary<InjectorScope, InjectorScopeGraphNode> activeByScope =
-        new(ReferenceEqualityComparer.Instance);
+        [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<InjectorScopeId, InjectorScopeGraphNode> nodes = [];
     private readonly ConditionalWeakTable<object, InjectorScopeGraphInstanceOwner> instanceOwners = [];
     private readonly InjectorScopeId rootId;
@@ -49,6 +49,9 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
     /// and before caller teardown begins.
     /// </summary>
     public event Action<InjectorScopeEnding>? ScopeEnding;
+
+    /// <summary>Raised synchronously outside the graph lock whenever a scope is created, relabeled, or ended.</summary>
+    public event Action<InjectorScopeChange>? Changed;
 
     /// <summary>Creates and tracks an unlabeled child scope owned by <paramref name="parent"/>.</summary>
     public T Scope<T>(InjectorScope parent) where T : InjectorScope => CreateScope<T>(parent, null);
@@ -185,13 +188,21 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
 
     private T CreateScope<T>(InjectorScope parent, string? label) where T : InjectorScope
     {
+        T child;
+        InjectorScopeChange? change;
+
         lock (gate)
         {
             var parentNode = RequireActive(parent);
-            var child = parent.Scope<T>();
-            AddNode(parentNode.Id, child, label);
-            return child;
+            child = parent.Scope<T>();
+            var node = AddNode(parentNode.Id, child, label);
+            change = CaptureChange(node, InjectorScopeChangeKind.Created);
         }
+
+        if (change != null)
+            Changed?.Invoke(change);
+
+        return child;
     }
 
     private void RunScope<T>(T scope, Action<T> action) where T : InjectorScope
@@ -208,17 +219,24 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
 
     private void ChangeLabel(InjectorScope scope, string? label)
     {
+        InjectorScopeChange? change;
+
         lock (gate)
         {
             var node = RequireActive(scope);
             node.Label = label;
             node.ChangedRevision = ++revision;
+            change = CaptureChange(node, InjectorScopeChangeKind.Labeled);
         }
+
+        if (change != null)
+            Changed?.Invoke(change);
     }
 
     private void EndScope<T>(T scope, Action<T>? teardown) where T : InjectorScope
     {
         InjectorScopeGraphNode node;
+        InjectorScopeChange? endingChange;
 
         lock (gate)
         {
@@ -226,7 +244,11 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
             RequireNoActiveChildren(node);
             node.Lifecycle = InjectorScopeLifecycle.Ending;
             node.ChangedRevision = ++revision;
+            endingChange = CaptureChange(node, InjectorScopeChangeKind.Ending);
         }
+
+        if (endingChange != null)
+            Changed?.Invoke(endingChange);
 
         try
         {
@@ -235,15 +257,24 @@ public class InjectorScopeGraph : IInjectorInstanceObserver
         }
         finally
         {
+            InjectorScopeChange? endedChange;
+
             lock (gate)
             {
                 node.Lifecycle = InjectorScopeLifecycle.Ended;
                 node.Scope = null;
                 node.ChangedRevision = ++revision;
                 activeByScope.Remove(scope);
+                endedChange = CaptureChange(node, InjectorScopeChangeKind.Ended);
             }
+
+            if (endedChange != null)
+                Changed?.Invoke(endedChange);
         }
     }
+
+    private InjectorScopeChange? CaptureChange(InjectorScopeGraphNode node, InjectorScopeChangeKind kind) =>
+        Changed == null ? null : new(revision, kind, node.Snapshot());
 
     private InjectorScopeGraphNode AddNode(InjectorScopeId? parentId, InjectorScope scope, string? label)
     {

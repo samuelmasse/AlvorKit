@@ -38,4 +38,23 @@ internal record BridgeHttpRequest(
 
         return false;
     }
+
+    /// <summary>Parses a non-negative 64-bit integer query parameter, returning zero when absent or invalid.</summary>
+    internal long GetQueryInt64(string key)
+    {
+        if (Query.Length == 0)
+            return 0;
+
+        foreach (var pair in Query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = pair.IndexOf('=');
+
+            if (separator <= 0 || !pair.AsSpan(0, separator).Equals(key, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            return long.TryParse(pair.AsSpan(separator + 1), out var parsed) && parsed > 0 ? parsed : 0;
+        }
+
+        return 0;
+    }
 }

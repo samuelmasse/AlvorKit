@@ -8,11 +8,11 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
     /// <summary>Current AlvorBridge HTTP and discovery schema version.</summary>
     public const int ProtocolVersion = 1;
 
-    private const int SsePollIntervalMs = 100;
     private const int SsePingIntervalMs = 15_000;
     private const string UiCspHeader = "Content-Security-Policy: default-src 'self' 'unsafe-inline'; connect-src 'self'\r\n";
 
     private readonly CancellationTokenSource stopping = new();
+    private readonly BridgeScopeLog scopeLog = new();
     private TcpListener? listener;
     private Task? acceptLoop;
     private BridgeSessionManifest? session;
@@ -53,6 +53,8 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
             manifestPath);
 
         BridgeListener.WriteManifest(session);
+        scopeLog.SeedActive(graph.Snapshot());
+        graph.Changed += scopeLog.Record;
         acceptLoop = Task.Run(AcceptLoopAsync);
         return session;
     }
@@ -63,6 +65,7 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
 
+        graph.Changed -= scopeLog.Record;
         stopping.Cancel();
         listener?.Stop();
 
@@ -178,6 +181,12 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
             "OK",
             BridgeScopeGraph.From(graph.Snapshot(request.HasQueryFlag("ended"))),
             stopping.Token),
+        "/api/timeline" => BridgeHttp.WriteJsonAsync(
+            stream,
+            200,
+            "OK",
+            scopeLog.SnapshotSince(request.GetQueryInt64("since")),
+            stopping.Token),
         "/api/events" => StreamScopesAsync(stream, request.HasQueryFlag("ended")),
         _ => BridgeHttp.WriteJsonAsync(
             stream,
@@ -191,33 +200,31 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
     {
         await BridgeHttp.WriteSseHeadersAsync(stream, stopping.Token);
 
-        var initial = graph.Snapshot(includeEnded);
-        var lastRevision = initial.Revision;
-        await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(initial), stopping.Token);
+        var initialGraph = graph.Snapshot(includeEnded);
+        var initialTimeline = scopeLog.SnapshotSince(0);
+        var seenSequence = initialTimeline.LatestSequence;
 
-        var elapsedSincePing = 0;
+        await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(initialGraph), stopping.Token);
+        await BridgeHttp.WriteSseEventAsync(stream, "timeline", initialTimeline, stopping.Token);
 
         while (!stopping.IsCancellationRequested)
         {
-            await Task.Delay(SsePollIntervalMs, stopping.Token);
-            elapsedSincePing += SsePollIntervalMs;
+            var changed = await scopeLog.WaitForChangeAsync(seenSequence, SsePingIntervalMs, stopping.Token);
 
-            var currentRevision = graph.Revision;
-
-            if (currentRevision != lastRevision)
+            if (!changed)
             {
-                var snapshot = graph.Snapshot(includeEnded);
-                lastRevision = snapshot.Revision;
-                await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(snapshot), stopping.Token);
-                elapsedSincePing = 0;
+                await BridgeHttp.WriteSsePingAsync(stream, stopping.Token);
                 continue;
             }
 
-            if (elapsedSincePing >= SsePingIntervalMs)
-            {
-                await BridgeHttp.WriteSsePingAsync(stream, stopping.Token);
-                elapsedSincePing = 0;
-            }
+            var page = scopeLog.SnapshotSince(seenSequence);
+            seenSequence = page.LatestSequence;
+
+            if (page.Events.Length == 0)
+                continue;
+
+            await BridgeHttp.WriteSseEventAsync(stream, "scopeEvent", page.Events, stopping.Token);
+            await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(graph.Snapshot(includeEnded)), stopping.Token);
         }
     }
 }

@@ -213,6 +213,43 @@ public class InjectorScopeGraphTest
         Assert.IsFalse(graph.TryGetOwner(instance, out _));
     }
 
+    /// <summary>Verifies Changed fires in lifecycle order outside the graph lock with consistent snapshots.</summary>
+    [TestMethod]
+    public void ChangedRaisesOrderedTransitionsOutsideGraphLock()
+    {
+        var injector = new Injector();
+        var root = injector.Scope<TestScope>();
+        var graph = new InjectorScopeGraph(root, "root");
+        var seen = new List<(InjectorScopeChange Change, long SnapshotRevision)>();
+
+        graph.Changed += change => seen.Add((change, graph.Snapshot(true).Revision));
+
+        var child = graph.Scope<NestedScope>(root, "level-1");
+        graph.Label(child, "level-2");
+        graph.ClearLabel(child);
+        graph.End(child);
+
+        Assert.AreEqual(5, seen.Count);
+        Assert.AreEqual(InjectorScopeChangeKind.Created, seen[0].Change.Kind);
+        Assert.AreEqual("level-1", seen[0].Change.Node.Label);
+        Assert.AreEqual(InjectorScopeChangeKind.Labeled, seen[1].Change.Kind);
+        Assert.AreEqual("level-2", seen[1].Change.Node.Label);
+        Assert.AreEqual(InjectorScopeChangeKind.Labeled, seen[2].Change.Kind);
+        Assert.IsNull(seen[2].Change.Node.Label);
+        Assert.AreEqual(InjectorScopeChangeKind.Ending, seen[3].Change.Kind);
+        Assert.AreEqual(InjectorScopeLifecycle.Ending, seen[3].Change.Node.Lifecycle);
+        Assert.AreEqual(InjectorScopeChangeKind.Ended, seen[4].Change.Kind);
+        Assert.AreEqual(InjectorScopeLifecycle.Ended, seen[4].Change.Node.Lifecycle);
+
+        for (var i = 0; i < seen.Count; i++)
+        {
+            Assert.AreEqual(seen[i].Change.Revision, seen[i].SnapshotRevision);
+
+            if (i > 0)
+                Assert.IsTrue(seen[i].Change.Revision > seen[i - 1].Change.Revision);
+        }
+    }
+
     private static InjectorScope Active(InjectorScopeGraph graph, InjectorScopeId id)
     {
         Assert.IsTrue(graph.TryGetActiveScope(id, out var scope));

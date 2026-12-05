@@ -95,19 +95,117 @@ public class BridgeHostTests
         await using var body = await response.Content.ReadAsStreamAsync(cts.Token);
         using var reader = new StreamReader(body, Encoding.UTF8);
 
-        var first = await ReadSseScopeEventAsync(reader, cts.Token);
+        var first = await ReadSseEventAsync<BridgeScopeGraph>(reader, "scopes", cts.Token);
         Assert.AreEqual(1, first.Nodes.Length);
+        var initialTimeline = await ReadSseEventAsync<BridgeScopeEventPage>(reader, "timeline", cts.Token);
+        Assert.AreEqual(0, initialTimeline.Events.Length);
 
         var child = graph.Scope<BridgeTestChildScope>(root, "live-child");
-        var second = await ReadSseScopeEventAsync(reader, cts.Token);
+        var createdBatch = await ReadSseEventAsync<BridgeScopeEvent[]>(reader, "scopeEvent", cts.Token);
+        Assert.AreEqual(1, createdBatch.Length);
+        Assert.AreEqual("Created", createdBatch[0].Kind);
+        Assert.AreEqual("live-child", createdBatch[0].Label);
+
+        var second = await ReadSseEventAsync<BridgeScopeGraph>(reader, "scopes", cts.Token);
         Assert.AreEqual(2, second.Nodes.Length);
         Assert.IsTrue(second.Revision > first.Revision);
         Assert.AreEqual("live-child", second.Nodes[1].Label);
 
         graph.End(child);
-        var third = await ReadSseScopeEventAsync(reader, cts.Token);
+        var endEvents = new List<BridgeScopeEvent>();
+        BridgeScopeGraph? third = null;
+
+        while (third == null || endEvents.All(static x => x.Kind != "Ended"))
+        {
+            var (eventName, payload) = await ReadRawSseEventAsync(reader, cts.Token);
+
+            if (eventName == "scopeEvent")
+                endEvents.AddRange(JsonSerializer.Deserialize<BridgeScopeEvent[]>(payload, JsonOptions)!);
+            else if (eventName == "scopes")
+                third = JsonSerializer.Deserialize<BridgeScopeGraph>(payload, JsonOptions);
+        }
+
         Assert.AreEqual(1, third.Nodes.Length);
         Assert.IsTrue(third.Revision > second.Revision);
+        Assert.IsTrue(endEvents.Any(static x => x.Kind == "Ending"));
+        Assert.IsTrue(endEvents.Any(static x => x.Kind == "Ended" && x.DurationMs != null));
+    }
+
+    /// <summary>Verifies /api/timeline returns ordered scope transitions with durations and supports ?since= cursors.</summary>
+    [TestMethod]
+    public async Task TimelineEndpointRecordsTransitionsDurationsAndSinceCursor()
+    {
+        using var workspace = TempWorkspace.Create("alvor-bridge-timeline");
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "TimelineDemo");
+
+        using var host = new BridgeHost(graph, new("TimelineDemo", 0, workspace.Root));
+        var session = host.Start();
+        using var http = new HttpClient { BaseAddress = new(session.Url) };
+
+        var empty = await GetTimelineAsync(http, "/api/timeline");
+        Assert.AreEqual(0, empty.LatestSequence);
+        Assert.AreEqual(0, empty.Events.Length);
+
+        var child = graph.Scope<BridgeTestChildScope>(root, "a10");
+        graph.Label(child, "a30");
+        graph.End(child);
+
+        var full = await GetTimelineAsync(http, "/api/timeline");
+        Assert.AreEqual(4, full.LatestSequence);
+        Assert.AreEqual(1, full.OldestSequence);
+        Assert.AreEqual(4, full.Events.Length);
+        Assert.AreEqual("Created", full.Events[0].Kind);
+        Assert.AreEqual("Labeled", full.Events[1].Kind);
+        Assert.AreEqual("Ending", full.Events[2].Kind);
+        Assert.AreEqual("Ended", full.Events[3].Kind);
+        Assert.IsNotNull(full.Events[3].DurationMs);
+        Assert.IsTrue(full.Events[3].DurationMs >= 0);
+
+        var afterTwo = await GetTimelineAsync(http, "/api/timeline?foo=bar&since=2");
+        Assert.AreEqual(2, afterTwo.Events.Length);
+        Assert.AreEqual(3, afterTwo.Events[0].Sequence);
+        Assert.AreEqual(4, afterTwo.Events[1].Sequence);
+
+        var atLatest = await GetTimelineAsync(http, "/api/timeline?since=4");
+        Assert.AreEqual(0, atLatest.Events.Length);
+
+        var invalidSince = await GetTimelineAsync(http, "/api/timeline?since=abc");
+        Assert.AreEqual(4, invalidSince.Events.Length);
+    }
+
+    /// <summary>Verifies BridgeScopeLog ring eviction, capacity validation, and wait timeout behavior.</summary>
+    [TestMethod]
+    public async Task ScopeLogRingBufferEvictsOldestEntriesAndValidatesCapacity()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BridgeScopeLog(0));
+
+        var log = new BridgeScopeLog(3);
+        var injector = new Injector();
+        var root = injector.Scope<BridgeTestRootScope>();
+        var graph = new InjectorScopeGraph(root, "Ring");
+        log.SeedActive(graph.Snapshot());
+        graph.Changed += log.Record;
+
+        Assert.IsFalse(await log.WaitForChangeAsync(0, 15, CancellationToken.None));
+
+        for (var i = 0; i < 5; i++)
+            graph.Label(root, $"label-{i}");
+
+        Assert.IsTrue(await log.WaitForChangeAsync(0, 15, CancellationToken.None));
+
+        var page = log.SnapshotSince(0);
+        Assert.AreEqual(5, page.LatestSequence);
+        Assert.AreEqual(3, page.OldestSequence);
+        Assert.AreEqual(3, page.Capacity);
+        Assert.AreEqual(3, page.Events.Length);
+        Assert.AreEqual("label-2", page.Events[0].Label);
+        Assert.AreEqual("label-4", page.Events[2].Label);
+
+        graph.End(root);
+        var ended = log.SnapshotSince(5);
+        Assert.IsTrue(ended.Events.Any(static x => x.Kind == "Ended" && x.DurationMs != null));
     }
 
     /// <summary>Verifies that the root page serves HTML and /api/session omits the private capability token.</summary>
@@ -378,7 +476,33 @@ public class BridgeHostTests
             ?? throw new InvalidOperationException("Null scope graph response.");
     }
 
-    private static async Task<BridgeScopeGraph> ReadSseScopeEventAsync(StreamReader reader, CancellationToken cancellationToken)
+    private static async Task<BridgeScopeEventPage> GetTimelineAsync(HttpClient http, string path)
+    {
+        var json = await http.GetStringAsync(path);
+        return JsonSerializer.Deserialize<BridgeScopeEventPage>(json, JsonOptions)
+            ?? throw new InvalidOperationException("Null timeline response.");
+    }
+
+    private static async Task<T> ReadSseEventAsync<T>(
+        StreamReader reader,
+        string expectedEvent,
+        CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var (eventName, data) = await ReadRawSseEventAsync(reader, cancellationToken);
+
+            if (eventName != expectedEvent)
+                continue;
+
+            return JsonSerializer.Deserialize<T>(data, JsonOptions)
+                ?? throw new InvalidOperationException($"Null SSE payload for '{expectedEvent}'.");
+        }
+    }
+
+    private static async Task<(string EventName, string Data)> ReadRawSseEventAsync(
+        StreamReader reader,
+        CancellationToken cancellationToken)
     {
         string? eventName = null;
         string? data = null;
@@ -390,11 +514,8 @@ public class BridgeHostTests
 
             if (line.Length == 0)
             {
-                if (eventName == "scopes" && data != null)
-                {
-                    return JsonSerializer.Deserialize<BridgeScopeGraph>(data, JsonOptions)
-                        ?? throw new InvalidOperationException("Null SSE scope payload.");
-                }
+                if (eventName != null && data != null)
+                    return (eventName, data);
 
                 eventName = null;
                 data = null;
