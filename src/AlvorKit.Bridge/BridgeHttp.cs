@@ -4,12 +4,13 @@ namespace AlvorKit;
 internal static class BridgeHttp
 {
     private const int MaxHeaderBytes = 16 * 1024;
+    private const int MaxBodyBytes = 16 * 1024 * 1024;
     private const int HeaderReadTimeoutMs = 5_000;
 
     private static readonly byte[] HeaderTerminator = "\r\n\r\n"u8.ToArray();
     private static readonly byte[] SsePing = ": ping\n\n"u8.ToArray();
 
-    /// <summary>Reads and parses one HTTP/1.1 request header block from <paramref name="stream"/>.</summary>
+    /// <summary>Reads and parses one HTTP/1.1 request header block and optional fixed-length body from <paramref name="stream"/>.</summary>
     internal static async Task<BridgeHttpRequest?> ReadRequestAsync(Stream stream, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -29,10 +30,45 @@ internal static class BridgeHttp
             var end = buffer.AsSpan(0, total).IndexOf(HeaderTerminator);
 
             if (end >= 0)
-                return ParseHeaders(Encoding.ASCII.GetString(buffer, 0, end));
+            {
+                var parsed = ParseHeaders(Encoding.ASCII.GetString(buffer, 0, end));
+
+                if (parsed == null)
+                    return null;
+
+                var bodyStart = end + HeaderTerminator.Length;
+                var body = await ReadBodyAsync(stream, parsed.Headers, buffer, bodyStart, total - bodyStart, timeout.Token);
+
+                if (body == null)
+                    return null;
+
+                return parsed with { Body = body };
+            }
         }
 
         return null;
+    }
+
+    /// <summary>Verifies that <paramref name="request"/> carries the expected per-session bearer token.</summary>
+    internal static bool HasValidToken(BridgeHttpRequest request, string expectedToken)
+    {
+        if (string.IsNullOrEmpty(expectedToken))
+            return false;
+
+        string? supplied = null;
+
+        if (request.Headers.TryGetValue("X-Bridge-Token", out var headerToken))
+            supplied = headerToken;
+        else if (request.Headers.TryGetValue("Authorization", out var auth) &&
+            auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            supplied = auth[7..].Trim();
+
+        if (string.IsNullOrEmpty(supplied))
+            return false;
+
+        var left = Encoding.UTF8.GetBytes(supplied);
+        var right = Encoding.UTF8.GetBytes(expectedToken);
+        return left.Length == right.Length && CryptographicOperations.FixedTimeEquals(left, right);
     }
 
     /// <summary>Verifies loopback host binding and rejects cross-site browser access.</summary>
@@ -161,7 +197,44 @@ internal static class BridgeHttp
             headers[name] = value;
         }
 
-        return new(method, path, query, headers);
+        return new(method, path, query, headers, []);
+    }
+
+    private static async Task<byte[]?> ReadBodyAsync(
+        Stream stream,
+        Dictionary<string, string> headers,
+        byte[] headerBuffer,
+        int bodyOffset,
+        int bufferedLength,
+        CancellationToken cancellationToken)
+    {
+        if (!headers.TryGetValue("Content-Length", out var rawLength))
+            return [];
+
+        if (!int.TryParse(rawLength, NumberStyles.Integer, CultureInfo.InvariantCulture, out var contentLength)
+            || contentLength < 0 || contentLength > MaxBodyBytes)
+            return null;
+
+        if (contentLength == 0)
+            return [];
+
+        var body = new byte[contentLength];
+        var copied = Math.Min(bufferedLength, contentLength);
+
+        if (copied > 0)
+            headerBuffer.AsSpan(bodyOffset, copied).CopyTo(body);
+
+        while (copied < contentLength)
+        {
+            var read = await stream.ReadAsync(body.AsMemory(copied, contentLength - copied), cancellationToken);
+
+            if (read == 0)
+                return null;
+
+            copied += read;
+        }
+
+        return body;
     }
 
     private static bool IsLoopbackHost(string host, int port) =>

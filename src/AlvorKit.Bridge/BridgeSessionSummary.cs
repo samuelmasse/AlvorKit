@@ -8,6 +8,10 @@ namespace AlvorKit;
 /// <param name="Port">Bound loopback TCP port.</param>
 /// <param name="Url">Base loopback HTTP URL for this session.</param>
 /// <param name="StartedUtc">UTC timestamp when the host started listening.</param>
+/// <param name="HasClock">Whether a simulation clock controller is registered on this host.</param>
+/// <param name="HasActions">Whether any discoverable dev actions are registered on this host.</param>
+/// <param name="HasPatch">Whether Debug EnC hot patching is enabled on this host.</param>
+/// <param name="HasUi">Whether a UI debug view provider is registered on this host.</param>
 public record BridgeSessionSummary(
     int ProtocolVersion,
     string SessionId,
@@ -15,10 +19,17 @@ public record BridgeSessionSummary(
     int ProcessId,
     int Port,
     string Url,
-    DateTimeOffset StartedUtc)
+    DateTimeOffset StartedUtc,
+    bool HasClock,
+    bool HasActions,
+    bool HasPatch,
+    bool HasUi)
 {
-    /// <summary>Creates a token-free summary from a running session manifest.</summary>
-    internal static BridgeSessionSummary From(BridgeSessionManifest manifest) =>
+    /// <summary>Creates a token-free summary from a running session manifest, extensions, and live code state.</summary>
+    internal static BridgeSessionSummary From(
+        BridgeSessionManifest manifest,
+        BridgeExtensions extensions,
+        BridgeTelemetry telemetry) =>
         new(
             manifest.ProtocolVersion,
             manifest.SessionId,
@@ -26,5 +37,9 @@ public record BridgeSessionSummary(
             manifest.ProcessId,
             manifest.Port,
             manifest.Url,
-            manifest.StartedUtc);
+            manifest.StartedUtc,
+            extensions.Runtime.HasClock,
+            extensions.Runtime.HasActions,
+            telemetry.Code.HasPatch,
+            extensions.HasUiViews);
 }

@@ -1,89 +1,83 @@
 namespace AlvorKit;
 
-/// <summary>Owns a loopback HTTP and SSE AlvorBridge host exposing a running process's live scope hierarchy.</summary>
+/// <summary>Owns a loopback HTTP and SSE AlvorBridge host exposing a running process's live scope hierarchy and ECS state.</summary>
 /// <param name="graph">Authoritative tracked injector scope graph observed by this host.</param>
 /// <param name="options">Loopback binding and discovery manifest configuration.</param>
-public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : IDisposable
+public partial class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : IDisposable
 {
     /// <summary>Current AlvorBridge HTTP and discovery schema version.</summary>
     public const int ProtocolVersion = 1;
 
-    private const int SsePingIntervalMs = 15_000;
-    private const string UiCspHeader = "Content-Security-Policy: default-src 'self' 'unsafe-inline'; connect-src 'self'\r\n";
-
     private readonly CancellationTokenSource stopping = new();
-    private readonly BridgeScopeLog scopeLog = new();
-    private TcpListener? listener;
-    private Task? acceptLoop;
-    private BridgeSessionManifest? session;
-    private int disposed;
+    private readonly BridgeTelemetry telemetry = new();
+    private readonly BridgeExtensions extensions = new();
+    private BridgeFramePump? framePump;
+    private BridgeRouteDispatcher? dispatcher;
+    private RuntimeState runtime;
 
     /// <summary>Gets the active session manifest after <see cref="Start"/> completes.</summary>
     public BridgeSessionManifest Session =>
-        session ?? throw new InvalidOperationException("AlvorBridge host has not started.");
+        runtime.Session ?? throw new InvalidOperationException("AlvorBridge host has not started.");
+
+    /// <summary>Creates an AlvorBridge host that marshals live ECS reads and writes onto <paramref name="framePump"/>.</summary>
+    public BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options, BridgeFramePump framePump)
+        : this(graph, options)
+    {
+        ArgumentNullException.ThrowIfNull(framePump);
+        this.framePump = framePump;
+    }
 
     /// <summary>Starts listening on loopback, writes the per-user discovery manifest, and returns the session.</summary>
     public BridgeSessionManifest Start()
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref runtime.Disposed) != 0, this);
 
-        if (listener != null)
+        if (runtime.Listener != null)
             throw new InvalidOperationException("AlvorBridge host is already running.");
 
         BridgeListener.Validate(options);
         Directory.CreateDirectory(options.DiscoveryDirectory);
 
-        listener = BridgeListener.Bind(options.Port, options.PortCount);
+        runtime.Listener = BridgeListener.Bind(options.Port, options.PortCount);
 
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var port = ((IPEndPoint)runtime.Listener.LocalEndpoint).Port;
         var sessionId = Guid.NewGuid().ToString("N");
         var manifestPath = Path.Join(options.DiscoveryDirectory, sessionId + ".json");
         var url = $"http://127.0.0.1:{port}";
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
-        session = new(
-            ProtocolVersion,
-            sessionId,
-            options.Name,
-            Environment.ProcessId,
-            port,
-            url,
-            token,
-            DateTimeOffset.UtcNow,
-            manifestPath);
+        runtime.Session = new(
+            ProtocolVersion, sessionId, options.Name, Environment.ProcessId,
+            port, url, token, DateTimeOffset.UtcNow, manifestPath);
 
-        BridgeListener.WriteManifest(session);
-        scopeLog.SeedActive(graph.Snapshot());
-        graph.Changed += scopeLog.Record;
+        dispatcher = new(graph, telemetry, extensions, framePump);
+        BridgeListener.WriteManifest(runtime.Session);
+        telemetry.ScopeLog.SeedActive(graph.Snapshot());
+        telemetry.Code.Heartbeat.Start();
+        graph.Changed += RecordScopeChange;
         graph.InstanceOwned += RecordServiceInstance;
-        acceptLoop = Task.Run(AcceptLoopAsync);
-        return session;
+        runtime.AcceptLoop = Task.Run(AcceptLoopAsync);
+        return runtime.Session;
     }
 
-    /// <summary>Stops listening, closes active SSE streams, and removes the discovery manifest.</summary>
+    /// <summary>Stops listening, closes active SSE streams, cancels frame work, and removes the discovery manifest.</summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0)
+        if (Interlocked.Exchange(ref runtime.Disposed, 1) != 0)
             return;
 
-        graph.Changed -= scopeLog.Record;
+        graph.Changed -= RecordScopeChange;
         graph.InstanceOwned -= RecordServiceInstance;
+        framePump?.Cancel();
+        telemetry.Code.Dispose();
         stopping.Cancel();
-        listener?.Stop();
+        runtime.Listener?.Stop();
 
-        try
-        {
-            acceptLoop?.GetAwaiter().GetResult();
-        }
-        catch (Exception exception) when (
-            exception is OperationCanceledException
-            or ObjectDisposedException
-            or SocketException)
-        {
-        }
+        try { runtime.AcceptLoop?.GetAwaiter().GetResult(); }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SocketException) { }
 
-        if (session != null && File.Exists(session.ManifestPath))
-            File.Delete(session.ManifestPath);
+        if (runtime.Session != null && File.Exists(runtime.Session.ManifestPath))
+            File.Delete(runtime.Session.ManifestPath);
 
         stopping.Dispose();
     }
@@ -94,14 +88,10 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
         {
             TcpClient client;
 
-            try
-            {
-                client = await listener!.AcceptTcpClientAsync(stopping.Token);
-            }
+            try { client = await runtime.Listener!.AcceptTcpClientAsync(stopping.Token); }
             catch (Exception exception) when (
-                exception is OperationCanceledException
-                or ObjectDisposedException
-                or SocketException && stopping.IsCancellationRequested)
+                exception is OperationCanceledException or ObjectDisposedException or SocketException
+                && stopping.IsCancellationRequested)
             {
                 break;
             }
@@ -125,148 +115,75 @@ public class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions options) : I
                 if (request == null)
                     return;
 
-                var active = session!;
+                var active = runtime.Session!;
 
                 if (!BridgeHttp.IsAllowedLoopbackRequest(request, active.Port))
                 {
                     await BridgeHttp.WriteJsonAsync(
-                        stream,
-                        403,
-                        "Forbidden",
-                        new { error = "Forbidden loopback host or cross-site origin." },
-                        stopping.Token);
+                        stream, 403, "Forbidden", new { error = "Forbidden loopback host or cross-site origin." }, stopping.Token);
                     return;
                 }
 
-                if (!request.Method.Equals("GET", StringComparison.Ordinal))
+                if (request.Method.Equals("GET", StringComparison.Ordinal))
                 {
-                    await BridgeHttp.WriteJsonAsync(
-                        stream,
-                        405,
-                        "Method Not Allowed",
-                        new { error = "Only GET requests are supported." },
-                        stopping.Token);
+                    await dispatcher!.RouteGetAsync(stream, request, active, stopping.Token);
                     return;
                 }
 
-                await RouteGetAsync(stream, request, active);
+                if (IsMutationMethod(request.Method))
+                {
+                    if (!BridgeHttp.HasValidToken(request, active.Token))
+                    {
+                        await BridgeHttp.WriteJsonAsync(
+                            stream, 401, "Unauthorized", new { error = "Missing or invalid X-Bridge-Token." }, stopping.Token);
+                        return;
+                    }
+
+                    await BridgeMutationDispatcher.RouteAsync(
+                        stream, request, graph, telemetry, extensions, framePump, stopping.Token);
+                    return;
+                }
+
+                await BridgeHttp.WriteJsonAsync(
+                    stream, 405, "Method Not Allowed", new { error = $"Method '{request.Method}' is not supported." }, stopping.Token);
             }
             catch (Exception exception) when (
-                exception is IOException
-                or SocketException
-                or OperationCanceledException
-                or ObjectDisposedException)
+                exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
             {
             }
+            catch (Exception exception)
+            {
+                try
+                {
+                    await BridgeHttp.WriteJsonAsync(
+                        stream, 500, "Internal Server Error", new { error = exception.Message }, stopping.Token);
+                }
+                catch { }
+            }
         }
+    }
+
+    private static bool IsMutationMethod(string method) =>
+        method.Equals("POST", StringComparison.Ordinal)
+        || method.Equals("PATCH", StringComparison.Ordinal)
+        || method.Equals("DELETE", StringComparison.Ordinal);
+
+    private void RecordScopeChange(InjectorScopeChange change)
+    {
+        if (change.Kind == InjectorScopeChangeKind.Ended)
+            telemetry.EntTable.RemoveScope(change.Node.Id.Value);
+
+        telemetry.ScopeLog.Record(change);
     }
 
     private void RecordServiceInstance(InjectorScopeInstanceAdded added) =>
-        scopeLog.RecordService(added, graph.Revision);
+        telemetry.ScopeLog.RecordService(added, graph.Revision);
 
-    private Task RouteGetAsync(Stream stream, BridgeHttpRequest request, BridgeSessionManifest active)
+    private struct RuntimeState
     {
-        if (TryParseScopeServicesId(request.Path, out var scopeId))
-            return WriteScopeServicesAsync(stream, scopeId);
-
-        return request.Path switch
-        {
-            "/" or "/index.html" => BridgeHttp.WriteResponseAsync(
-                stream,
-                200,
-                "OK",
-                "text/html; charset=utf-8",
-                BridgeUiPage.Html,
-                UiCspHeader,
-                stopping.Token),
-            "/api/session" => BridgeHttp.WriteJsonAsync(
-                stream,
-                200,
-                "OK",
-                BridgeSessionSummary.From(active),
-                stopping.Token),
-            "/api/scopes" => BridgeHttp.WriteJsonAsync(
-                stream,
-                200,
-                "OK",
-                BridgeScopeGraph.From(graph, graph.Snapshot(request.HasQueryFlag("ended"))),
-                stopping.Token),
-            "/api/timeline" => BridgeHttp.WriteJsonAsync(
-                stream,
-                200,
-                "OK",
-                scopeLog.SnapshotSince(request.GetQueryInt64("since"), request.HasQueryFlag("services")),
-                stopping.Token),
-            "/api/events" => StreamScopesAsync(stream, request.HasQueryFlag("ended"), request.HasQueryFlag("services")),
-            _ => BridgeHttp.WriteJsonAsync(
-                stream,
-                404,
-                "Not Found",
-                new { error = $"Unknown route '{request.Path}'." },
-                stopping.Token),
-        };
-    }
-
-    private Task WriteScopeServicesAsync(Stream stream, long scopeId)
-    {
-        var services = BridgeServiceInspector.InspectScope(graph, scopeId);
-
-        if (services == null)
-        {
-            return BridgeHttp.WriteJsonAsync(
-                stream,
-                404,
-                "Not Found",
-                new { error = $"Unknown scope id '{scopeId}'." },
-                stopping.Token);
-        }
-
-        return BridgeHttp.WriteJsonAsync(stream, 200, "OK", services, stopping.Token);
-    }
-
-    private static bool TryParseScopeServicesId(string path, out long scopeId)
-    {
-        const string Prefix = "/api/scopes/";
-        const string Suffix = "/services";
-
-        if (path.StartsWith(Prefix, StringComparison.Ordinal) && path.EndsWith(Suffix, StringComparison.Ordinal))
-        {
-            var idSlice = path.AsSpan(Prefix.Length, path.Length - Prefix.Length - Suffix.Length);
-            return long.TryParse(idSlice, out scopeId) && scopeId > 0;
-        }
-
-        scopeId = 0;
-        return false;
-    }
-
-    private async Task StreamScopesAsync(Stream stream, bool includeEnded, bool includeServices)
-    {
-        await BridgeHttp.WriteSseHeadersAsync(stream, stopping.Token);
-
-        var initialGraph = graph.Snapshot(includeEnded);
-        var initialTimeline = scopeLog.SnapshotSince(0, includeServices);
-        var seenSequence = initialTimeline.LatestSequence;
-
-        await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(graph, initialGraph), stopping.Token);
-        await BridgeHttp.WriteSseEventAsync(stream, "timeline", initialTimeline, stopping.Token);
-
-        while (!stopping.IsCancellationRequested)
-        {
-            var changed = await scopeLog.WaitForChangeAsync(seenSequence, SsePingIntervalMs, stopping.Token);
-
-            if (!changed)
-            {
-                await BridgeHttp.WriteSsePingAsync(stream, stopping.Token);
-                continue;
-            }
-
-            var page = scopeLog.SnapshotSince(seenSequence, includeServices);
-            seenSequence = page.LatestSequence;
-
-            if (page.Events.Length > 0)
-                await BridgeHttp.WriteSseEventAsync(stream, "scopeEvent", page.Events, stopping.Token);
-
-            await BridgeHttp.WriteSseEventAsync(stream, "scopes", BridgeScopeGraph.From(graph, graph.Snapshot(includeEnded)), stopping.Token);
-        }
+        public TcpListener? Listener;
+        public Task? AcceptLoop;
+        public BridgeSessionManifest? Session;
+        public int Disposed;
     }
 }

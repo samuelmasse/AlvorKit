@@ -3,58 +3,75 @@ namespace AlvorKit;
 /// <summary>Inspects cached service instances, runtime roles, aliases, and dependency owners for tracked scopes.</summary>
 internal static class BridgeServiceInspector
 {
-    /// <summary>Returns the cached service count for an active scope, or zero if the scope has ended.</summary>
-    internal static int CountServices(InjectorScopeGraph graph, InjectorScopeId scopeId) =>
-        graph.TryGetActiveScope(scopeId, out var scope) ? scope.SnapshotInstances().Length : 0;
+    /// <summary>Returns cached service and live Ent counts for an active scope, or zeros if ended.</summary>
+    internal static (int ServiceCount, int EntCount) CountScope(InjectorScopeGraph graph, InjectorScopeId scopeId)
+    {
+        if (!graph.TryGetActiveScope(scopeId, out var scope))
+            return (0, 0);
+
+        var instances = scope.SnapshotInstances();
+        var ents = 0;
+        var seen = new HashSet<IEntArena>(ReferenceEqualityComparer.Instance);
+        List<EntArenaEntry> sourceBuffer = [];
+
+        foreach (var entry in instances)
+        {
+            if (entry.Instance is IEntArena arena && arena.IsAlive && seen.Add(arena))
+            {
+                ents += arena.Allocated;
+            }
+            else if (entry.Instance is IEntArenaSource source)
+            {
+                sourceBuffer.Clear();
+                source.CopyArenas(sourceBuffer);
+
+                foreach (var child in sourceBuffer)
+                {
+                    if (child.Arena.IsAlive && seen.Add(child.Arena))
+                        ents += child.Arena.Allocated;
+                }
+            }
+        }
+
+        return (instances.Length, ents);
+    }
 
     /// <summary>Builds a read-only service snapshot for <paramref name="scopeId"/>, or null when the scope does not exist.</summary>
     internal static BridgeScopeServices? InspectScope(InjectorScopeGraph graph, long scopeId)
     {
         var snapshot = graph.Snapshot(true);
-        InjectorScopeGraphNodeSnapshot? targetNode = null;
+        var node = FindScopeNode(snapshot.Nodes, scopeId);
 
-        foreach (var candidate in snapshot.Nodes)
-        {
-            if (candidate.Id.Value == scopeId)
-            {
-                targetNode = candidate;
-                break;
-            }
-        }
-
-        if (targetNode == null)
+        if (node == null)
             return null;
 
-        if (!graph.TryGetActiveScope(targetNode.Id, out var activeScope))
-        {
-            return new(
-                scopeId,
-                targetNode.ScopeType,
-                targetNode.Label,
-                targetNode.Lifecycle.ToString(),
-                0,
-                []);
-        }
+        if (!graph.TryGetActiveScope(node.Id, out var activeScope))
+            return new(scopeId, node.ScopeType, node.Label, node.Lifecycle.ToString(), 0, []);
 
         Dictionary<long, InjectorScopeGraphNodeSnapshot> byId = [];
 
-        foreach (var node in snapshot.Nodes)
-            byId[node.Id.Value] = node;
+        foreach (var item in snapshot.Nodes)
+            byId[item.Id.Value] = item;
 
-        var resolvedByType = BuildChainLookup(graph, byId, targetNode);
+        var resolvedByType = BuildChainLookup(graph, byId, node);
         var instances = activeScope.SnapshotInstances();
         var services = new BridgeServiceInfo[instances.Length];
 
         for (var i = 0; i < instances.Length; i++)
             services[i] = DescribeService(instances[i], resolvedByType);
 
-        return new(
-            scopeId,
-            targetNode.ScopeType,
-            targetNode.Label,
-            targetNode.Lifecycle.ToString(),
-            services.Length,
-            services);
+        return new(scopeId, node.ScopeType, node.Label, node.Lifecycle.ToString(), services.Length, services);
+    }
+
+    private static InjectorScopeGraphNodeSnapshot? FindScopeNode(InjectorScopeGraphNodeSnapshot[] nodes, long scopeId)
+    {
+        foreach (var candidate in nodes)
+        {
+            if (candidate.Id.Value == scopeId)
+                return candidate;
+        }
+
+        return null;
     }
 
     private static Dictionary<Type, (long ScopeId, Type ImplType)> BuildChainLookup(
@@ -149,29 +166,23 @@ internal static class BridgeServiceInspector
 
     private static (string Role, string? Summary) Classify(object instance, Type type)
     {
+        if (instance is IEntArena arena)
+            return ("ECS Arena", arena.IsAlive ? $"{arena.Allocated} Ents" : "Disposed");
+
+        if (instance is IEntArenaSource source)
+            return ("ECS Arena", FormatArenaSourceSummary(source));
+
+        if (instance is EntIdxContext context)
+            return ("ECS Context", context.IsAlive ? "Active" : "Disposed");
+
+        if (instance is IEntIdxBag bag)
+            return ("ECS Bag", FormatBagSummary(bag.Count, type));
+
         for (var current = type; current != null; current = current.BaseType)
         {
             var fullName = current.IsGenericType
                 ? current.GetGenericTypeDefinition().FullName
                 : current.FullName;
-
-            if (fullName == "AlvorKit.EntIdxArena")
-                return ("ECS Arena", $"{ReadIntProperty(instance, "Allocated")} Ents");
-
-            if (fullName == "AlvorKit.EntIdxContext")
-                return ("ECS Context", ReadBoolProperty(instance, "IsAlive") ? "Active" : "Disposed");
-
-            if (fullName == "AlvorKit.EntIdxBag`1")
-            {
-                var marker = ShortName(current.GetGenericArguments()[0]);
-                return ("ECS Bag", $"{ReadIntProperty(instance, "Count")} Ents ({marker})");
-            }
-
-            if (fullName == "AlvorKit.EntIdxGatedBag`2")
-            {
-                var args = current.GetGenericArguments();
-                return ("ECS Bag", $"{ReadIntProperty(instance, "Count")} Ents ({ShortName(args[0])} & {ShortName(args[1])})");
-            }
 
             if (fullName == "AlvorKit.GlLayer")
                 return ("GPU", "GlLayer");
@@ -192,18 +203,43 @@ internal static class BridgeServiceInspector
     private static int ReadIntProperty(object instance, string name) =>
         instance.GetType().GetProperty(name)?.GetValue(instance) is int value ? value : 0;
 
-    private static bool ReadBoolProperty(object instance, string name) =>
-        instance.GetType().GetProperty(name)?.GetValue(instance) is true;
-
     private static string? ReadCurrentStateName(object instance) =>
         instance.GetType().GetProperty("Current")?.GetValue(instance)?.GetType().Name;
 
-    private static string FormatTypeName(Type type) => type.FullName ?? type.Name;
-
-    private static string ShortName(Type type)
+    private static string FormatArenaSourceSummary(IEntArenaSource source)
     {
-        var name = type.Name;
-        var tick = name.IndexOf('`');
-        return tick >= 0 ? name[..tick] : name;
+        List<EntArenaEntry> entries = [];
+        source.CopyArenas(entries);
+        var total = 0;
+
+        foreach (var entry in entries)
+        {
+            if (entry.Arena.IsAlive)
+                total += entry.Arena.Allocated;
+        }
+
+        return entries.Count == 1 ? $"{total} Ents" : $"{total} Ents ({entries.Count} arenas)";
     }
+
+    private static string FormatBagSummary(int count, Type type)
+    {
+        for (var current = type; current != null; current = current.BaseType)
+        {
+            if (!current.IsGenericType)
+                continue;
+
+            var def = current.GetGenericTypeDefinition();
+            var args = current.GetGenericArguments();
+
+            if (def == typeof(EntIdxBag<>))
+                return $"{count} Ents ({BridgeComponentMeta.ShortTypeName(args[0])})";
+
+            if (def == typeof(EntIdxGatedBag<,>))
+                return $"{count} Ents ({BridgeComponentMeta.ShortTypeName(args[0])} & {BridgeComponentMeta.ShortTypeName(args[1])})";
+        }
+
+        return $"{count} Ents";
+    }
+
+    private static string FormatTypeName(Type type) => type.FullName ?? type.Name;
 }

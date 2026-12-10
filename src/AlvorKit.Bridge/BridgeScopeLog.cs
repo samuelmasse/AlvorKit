@@ -94,6 +94,27 @@ internal class BridgeScopeLog(int capacity)
         previousSignal.TrySetResult();
     }
 
+    /// <summary>Appends one operational Bridge event (such as Eval or Patch) and wakes waiting SSE streams.</summary>
+    internal void RecordDiagnostic(
+        string category,
+        string kind,
+        long scopeId,
+        string label,
+        double? durationMs,
+        long revision)
+    {
+        var nowUtc = DateTimeOffset.UtcNow;
+        TaskCompletionSource previousSignal;
+
+        lock (gate)
+        {
+            previousSignal = AppendLocked(
+                nowUtc, revision, category, kind, scopeId, null, category, label, null, durationMs);
+        }
+
+        previousSignal.TrySetResult();
+    }
+
     /// <summary>Returns retained events strictly newer than <paramref name="sinceSequence"/>, optionally including services.</summary>
     internal BridgeScopeEventPage SnapshotSince(long sinceSequence, bool includeServices)
     {
@@ -114,12 +135,19 @@ internal class BridgeScopeLog(int capacity)
             {
                 var entry = ring[(seq - 1) % ring.Length];
 
-                if (includeServices || entry.Category == "Scope")
+                if (includeServices || entry.Category != "Service")
                     events.Add(entry);
             }
 
             return new(latestSequence, oldest, ring.Length, [.. events]);
         }
+    }
+
+    /// <summary>Returns a task that completes as soon as an event newer than <paramref name="seenSequence"/> exists.</summary>
+    internal Task GetChangeTask(long seenSequence)
+    {
+        lock (gate)
+            return latestSequence > seenSequence ? Task.CompletedTask : signal.Task;
     }
 
     /// <summary>Waits until a newer event arrives or <paramref name="timeoutMs"/> elapses.</summary>

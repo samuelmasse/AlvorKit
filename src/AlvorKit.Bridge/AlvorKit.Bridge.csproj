@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.ECS.Indexed\AlvorKit.ECS.Indexed.csproj" />
         <ProjectReference Include="..\AlvorKit.Injection.Graph\AlvorKit.Injection.Graph.csproj" />
+        <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -9,8 +11,17 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Using Include="System.Buffers" />
+        <Using Include="System.Buffers.Binary" />
+        <Using Include="System.Collections" />
+        <Using Include="System.Collections.Concurrent" />
+        <Using Include="System.Globalization" />
         <Using Include="System.Net" />
         <Using Include="System.Net.Sockets" />
+        <Using Include="System.Reflection" />
+        <Using Include="System.Reflection.Metadata" />
+        <Using Include="System.Reflection.PortableExecutable" />
+        <Using Include="System.Runtime.Loader" />
         <Using Include="System.Security.Cryptography" />
         <Using Include="System.Text.Json" />
         <Using Include="System.Text.Json.Serialization" />

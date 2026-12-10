@@ -341,7 +341,10 @@ public class BridgeHostTests
         Assert.AreEqual(HttpStatusCode.Forbidden, crossSiteResponse.StatusCode);
 
         using var postResponse = await http.PostAsync("/api/scopes", new StringContent("{}"));
-        Assert.AreEqual(HttpStatusCode.MethodNotAllowed, postResponse.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, postResponse.StatusCode);
+
+        using var putResponse = await http.PutAsync("/api/scopes", new StringContent("{}"));
+        Assert.AreEqual(HttpStatusCode.MethodNotAllowed, putResponse.StatusCode);
 
         using var missingResponse = await http.GetAsync("/api/unknown");
         Assert.AreEqual(HttpStatusCode.NotFound, missingResponse.StatusCode);

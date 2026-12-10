@@ -6,7 +6,7 @@ namespace AlvorKit;
 /// <param name="Nodes">Ordered scope nodes included in this snapshot.</param>
 public record BridgeScopeGraph(long Revision, long RootId, BridgeScopeNode[] Nodes)
 {
-    /// <summary>Projects an immutable injector scope graph snapshot and live service counts into a wire-safe payload.</summary>
+    /// <summary>Projects an immutable injector scope graph snapshot and live service/Ent counts into a wire-safe payload.</summary>
     internal static BridgeScopeGraph From(InjectorScopeGraph graph, InjectorScopeGraphSnapshot snapshot)
     {
         var nodes = new BridgeScopeNode[snapshot.Nodes.Length];
@@ -14,12 +14,27 @@ public record BridgeScopeGraph(long Revision, long RootId, BridgeScopeNode[] Nod
         for (var i = 0; i < snapshot.Nodes.Length; i++)
         {
             var node = snapshot.Nodes[i];
-            var serviceCount = node.Lifecycle == InjectorScopeLifecycle.Ended
-                ? 0
-                : BridgeServiceInspector.CountServices(graph, node.Id);
-            nodes[i] = BridgeScopeNode.From(node, serviceCount);
+            var (serviceCount, entCount) = node.Lifecycle == InjectorScopeLifecycle.Ended
+                ? (0, 0)
+                : BridgeServiceInspector.CountScope(graph, node.Id);
+            nodes[i] = BridgeScopeNode.From(node, serviceCount, entCount);
         }
 
         return new(snapshot.Revision, snapshot.RootId.Value, nodes);
+    }
+
+    /// <summary>Returns whether two scope graph snapshots have identical structure, labels, and live service/Ent counts.</summary>
+    internal static bool StructurallyEqual(BridgeScopeGraph left, BridgeScopeGraph right)
+    {
+        if (left.Revision != right.Revision || left.RootId != right.RootId || left.Nodes.Length != right.Nodes.Length)
+            return false;
+
+        for (var i = 0; i < left.Nodes.Length; i++)
+        {
+            if (!left.Nodes[i].Equals(right.Nodes[i]))
+                return false;
+        }
+
+        return true;
     }
 }
