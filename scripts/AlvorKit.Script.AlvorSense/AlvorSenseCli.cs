@@ -4,8 +4,6 @@ namespace AlvorKit;
 [ExcludeFromCodeCoverage(Justification = "Coordinates external host processes and filesystem mailbox waits.")]
 internal static class AlvorSenseCli
 {
-    private static readonly LiveWorkspaceStore Workspaces = new(Directory.GetCurrentDirectory());
-
     /// <summary>Runs the AlvorSense session command line.</summary>
     /// <param name="args">Command-line arguments supplied by the caller.</param>
     /// <param name="input">Input stream used for send commands.</param>
@@ -82,18 +80,6 @@ internal static class AlvorSenseCli
         var request = new AlvorSenseRequest(Guid.NewGuid().ToString("N"), command.Commands, Stop: false, AppendState: true);
         var response = AlvorSenseRequestStore.Send(sessionDir, request, command.Timeout);
         var result = AlvorSenseForegroundResponses.Result(response, command, sessionDir);
-        Record(
-            command.Workspace,
-            command.Id,
-            "alvorsense-send",
-            new
-            {
-                sessionId = command.Id,
-                commands = command.Commands,
-                timeoutSeconds = command.Timeout.TotalSeconds,
-                command.StderrTailLines
-            },
-            result);
         WriteResult(result, output);
         return response.Ok ? 0 : 1;
     }
@@ -107,16 +93,6 @@ internal static class AlvorSenseCli
         var sessionDir = AlvorSensePaths.SessionDir(command.Id);
         var request = new AlvorSenseRequest(Guid.NewGuid().ToString("N"), [], Stop: true, AppendState: false);
         var response = AlvorSenseRequestStore.Send(sessionDir, request, command.Timeout);
-        Record(
-            command.Workspace,
-            command.Id,
-            "alvorsense-stop",
-            new
-            {
-                sessionId = command.Id,
-                timeoutSeconds = command.Timeout.TotalSeconds
-            },
-            response);
         WriteResult(response, output);
         return response.Ok ? 0 : 1;
     }
@@ -138,12 +114,6 @@ internal static class AlvorSenseCli
     private static int Status(AlvorSenseStatusCommand command, TextWriter output)
     {
         var result = AlvorSenseSessionRegistry.Get(command.Id);
-        Record(
-            command.Workspace,
-            command.Id,
-            "alvorsense-status",
-            new { sessionId = command.Id },
-            result);
         WriteResult(result, output);
         return 0;
     }
@@ -166,25 +136,5 @@ internal static class AlvorSenseCli
     {
         output.WriteLine(AlvorSenseJson.ToJson(response));
         output.Flush();
-    }
-
-    /// <summary>Records one exact AlvorSense request after verifying its workspace association.</summary>
-    private static void Record<TRequest, TResult>(
-        string? workspace,
-        string sessionId,
-        string operation,
-        TRequest request,
-        TResult result)
-    {
-        if (workspace is null)
-            return;
-        var manifest = Workspaces.Read(workspace);
-        if (manifest.AlvorSenseSessionId != sessionId)
-        {
-            throw new InvalidOperationException(
-                $"Live workspace '{manifest.Id}' is associated with AlvorSense session " +
-                $"'{manifest.AlvorSenseSessionId ?? "none"}', not '{sessionId}'.");
-        }
-        Workspaces.Record(workspace, operation, request, result);
     }
 }

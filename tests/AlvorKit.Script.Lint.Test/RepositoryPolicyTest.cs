@@ -120,9 +120,6 @@ public class RepositoryPolicyTest
         workspace.Write("res/templates/new-game/source/src/Game.cs", "namespace AlvorStarter; public sealed class Game;");
         workspace.Write("src/Generator/IsExternalInit.cs",
             "namespace System.Runtime.CompilerServices; public sealed class IsExternalInit;");
-        workspace.Write(
-            "demos/AlvorKit.Engine.LiveCode.Demo/Submissions/Command.cs",
-            "namespace AgentSubmissions; public sealed class Command;");
 
         var violations = RepositoryPolicy.FindNamespaceViolations(workspace.Root);
 

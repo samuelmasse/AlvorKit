@@ -252,7 +252,7 @@ requirements but must not relax them.
   compiler-generated top-level `Program` type is not an authored declaration.
   Externally owned contracts may use their required namespace only when the
   host contract demands it, such as compiler shims in
-  `System.Runtime.CompilerServices` and checked-in LiveCode submission inputs.
+  `System.Runtime.CompilerServices`.
 - Prefer repository-level and project-level global usings over ordinary
   file-level `using` directives. Before adding a file-level import, check
   implicit usings and existing `<Using Include="..." />` entries. Add broadly

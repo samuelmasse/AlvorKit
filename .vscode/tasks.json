@@ -88,28 +88,6 @@
       "group": "build"
     },
     {
-      "label": "build AlvorKit.Engine.LiveCode.Demo",
-      "type": "process",
-      "command": "dotnet",
-      "args": ["build", "${workspaceFolder}/demos/AlvorKit.Engine.LiveCode.Demo/AlvorKit.Engine.LiveCode.Demo.csproj", "--configuration", "Release", "--nologo"],
-      "problemMatcher": "$msCompile",
-      "group": "build"
-    },
-    {
-      "label": "build AlvorKit.LiveCode.SourceUpdate.Demo",
-      "type": "process",
-      "command": "dotnet",
-      "args": [
-        "build",
-        "${workspaceFolder}/demos/AlvorKit.LiveCode.SourceUpdate.Demo/AlvorKit.LiveCode.SourceUpdate.Demo.csproj",
-        "--configuration",
-        "Release",
-        "--nologo"
-      ],
-      "problemMatcher": "$msCompile",
-      "group": "build"
-    },
-    {
       "label": "build AlvorKit.FastNoise2.Demo",
       "type": "process",
       "command": "dotnet",
@@ -378,14 +356,6 @@
       "type": "process",
       "command": "dotnet",
       "args": ["build", "${workspaceFolder}/scripts/AlvorKit.Script.AlvorBridge/AlvorKit.Script.AlvorBridge.csproj", "--configuration", "Release", "--nologo"],
-      "problemMatcher": "$msCompile",
-      "group": "build"
-    },
-    {
-      "label": "build AlvorKit.Script.LiveCode",
-      "type": "process",
-      "command": "dotnet",
-      "args": ["build", "${workspaceFolder}/scripts/AlvorKit.Script.LiveCode/AlvorKit.Script.LiveCode.csproj", "--configuration", "Release", "--nologo"],
       "problemMatcher": "$msCompile",
       "group": "build"
     },

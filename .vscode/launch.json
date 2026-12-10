@@ -92,26 +92,6 @@
       "stopAtEntry": false
     },
     {
-      "name": "AlvorKit.Engine.LiveCode.Demo",
-      "type": "coreclr",
-      "request": "launch",
-      "preLaunchTask": "build AlvorKit.Engine.LiveCode.Demo",
-      "program": "${workspaceFolder}/bin/AlvorKit.Engine.LiveCode.Demo/Release/AlvorKit.Engine.LiveCode.Demo.dll",
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "stopAtEntry": false
-    },
-    {
-      "name": "AlvorKit.LiveCode.SourceUpdate.Demo",
-      "type": "coreclr",
-      "request": "launch",
-      "preLaunchTask": "build AlvorKit.LiveCode.SourceUpdate.Demo",
-      "program": "${workspaceFolder}/bin/AlvorKit.LiveCode.SourceUpdate.Demo/Release/AlvorKit.LiveCode.SourceUpdate.Demo.dll",
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "stopAtEntry": false
-    },
-    {
       "name": "AlvorKit.FastNoise2.Demo",
       "type": "coreclr",
       "request": "launch",
@@ -427,16 +407,6 @@
       "request": "launch",
       "preLaunchTask": "build AlvorKit.Script.AlvorBridge",
       "program": "${workspaceFolder}/bin/AlvorKit.Script.AlvorBridge/Release/AlvorKit.Script.AlvorBridge.dll",
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "stopAtEntry": false
-    },
-    {
-      "name": "AlvorKit.Script.LiveCode",
-      "type": "coreclr",
-      "request": "launch",
-      "preLaunchTask": "build AlvorKit.Script.LiveCode",
-      "program": "${workspaceFolder}/bin/AlvorKit.Script.LiveCode/Release/AlvorKit.Script.LiveCode.dll",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "stopAtEntry": false

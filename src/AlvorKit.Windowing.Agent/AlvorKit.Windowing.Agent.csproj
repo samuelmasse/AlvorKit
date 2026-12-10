@@ -25,7 +25,6 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="AlvorKit.Windowing.Test" />
-        <InternalsVisibleTo Include="AlvorKit.Engine.LiveCode" />
         <Using Include="BigGustave" />
         <Using Include="System.CommandLine" />
         <Using Include="System.CommandLine.Parsing" />

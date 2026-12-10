@@ -7,7 +7,6 @@
     <ItemGroup>
         <InternalsVisibleTo Include="AlvorKit.Windowing.Test" />
         <InternalsVisibleTo Include="AlvorKit.Windowing.Agent" />
-        <InternalsVisibleTo Include="AlvorKit.Engine.LiveCode" />
     </ItemGroup>
 
 </Project>

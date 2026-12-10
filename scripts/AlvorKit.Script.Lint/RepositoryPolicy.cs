@@ -118,12 +118,10 @@ internal static class RepositoryPolicy
     /// <summary>Returns the root namespace from authored project names, independently of solution generation.</summary>
     private static string? FindRepositoryNamespace(string repoRoot) => RepositoryProjects.Namespace(repoRoot);
 
-    /// <summary>Allows the two intentional external contracts that must use namespaces owned by their hosts.</summary>
+    /// <summary>Allows the intentional external compiler-services contracts that must use namespaces owned by their hosts.</summary>
     private static bool IsExternalNamespaceException(string file, string actualNamespace) =>
-        (actualNamespace == "System.Runtime.CompilerServices" &&
-            (Path.GetFileName(file) is "IsExternalInit.cs" or "IgnoresAccessChecksToAttribute.cs"))
-        || (actualNamespace == "AgentSubmissions" &&
-            file.StartsWith("demos/AlvorKit.Engine.LiveCode.Demo/Submissions/", StringComparison.OrdinalIgnoreCase));
+        actualNamespace == "System.Runtime.CompilerServices" &&
+            (Path.GetFileName(file) is "IsExternalInit.cs" or "IgnoresAccessChecksToAttribute.cs");
 
     /// <summary>Returns true for C# files and repository templates that emit C# source.</summary>
     private static bool IsCSharpSource(string file) =>
