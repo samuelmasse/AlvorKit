@@ -7,11 +7,50 @@ public partial class Log
     private readonly LogStream logStream;
     /// <summary>Stores the current minimum severity for lock-free access.</summary>
     private int level = (int)LogLevel.All;
+    /// <summary>Stores optional subscribers notified when entries are published.</summary>
+    private Action<LogPublishedEntry>? published;
 
     /// <summary>Creates a producer API over <paramref name="logStream"/>.</summary>
     internal Log(LogStream logStream)
     {
         this.logStream = logStream;
+    }
+
+    /// <summary>Raised on the log drain thread after each formatted entry is published.</summary>
+    public event Action<LogPublishedEntry>? Published
+    {
+        add
+        {
+            Action<LogPublishedEntry>? current;
+            Action<LogPublishedEntry>? updated;
+            do
+            {
+                current = Volatile.Read(ref published);
+                updated = (Action<LogPublishedEntry>?)Delegate.Combine(current, value);
+            }
+            while (Interlocked.CompareExchange(ref published, updated, current) != current);
+        }
+        remove
+        {
+            Action<LogPublishedEntry>? current;
+            Action<LogPublishedEntry>? updated;
+            do
+            {
+                current = Volatile.Read(ref published);
+                updated = (Action<LogPublishedEntry>?)Delegate.Remove(current, value);
+            }
+            while (Interlocked.CompareExchange(ref published, updated, current) != current);
+        }
+    }
+
+    /// <summary>Forwards a published entry to registered observers when any are attached.</summary>
+    internal void NotifyPublished(in LogEntry entry, ReadOnlySpan<char> chars)
+    {
+        var handler = Volatile.Read(ref published);
+        if (handler == null)
+            return;
+
+        handler(new(entry.Time, entry.Level, entry.File, entry.Line, new(chars)));
     }
 
     /// <summary>Gets or sets the least-severe level accepted by this log.</summary>

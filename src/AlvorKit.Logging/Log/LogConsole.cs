@@ -37,8 +37,8 @@ internal sealed class LogConsole(LogStream logStream, TextWriter output)
     /// <summary>Gets the number of entries written to the destination.</summary>
     public long LogCount => logCount;
 
-    /// <summary>Writes every currently available segment entry.</summary>
-    public void Print()
+    /// <summary>Writes every currently available segment entry and notifies any observers on <paramref name="log"/>.</summary>
+    public void Print(Log log)
     {
         long nextIndex = logStream.SegmentIndex;
         long oldestIndex = Math.Max(0, nextIndex - logStream.Segments.Length + 1);
@@ -71,6 +71,7 @@ internal sealed class LogConsole(LogStream logStream, TextWriter output)
                 };
 
                 WriteEntry(entry.Chars.Span, color);
+                log.NotifyPublished(entry.Entry, entry.Chars.Span);
             }
 
             logCount += entries.Length;

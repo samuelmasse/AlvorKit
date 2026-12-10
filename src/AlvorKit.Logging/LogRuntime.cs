@@ -30,9 +30,9 @@ public sealed class LogRuntime : IDisposable
     /// <summary>Creates a runtime that writes to <paramref name="output"/>.</summary>
     public LogRuntime(TextWriter output)
     {
-        console = new(stream, output);
-        print = console.Print;
         Log = new(stream);
+        console = new(stream, output);
+        print = Print;
     }
 
     /// <summary>Gets the producer API shared by the application.</summary>
@@ -171,6 +171,9 @@ public sealed class LogRuntime : IDisposable
     private void Drain(bool all)
     {
         stream.Collect(all ? 0 : 5, print);
-        console.Print();
+        console.Print(Log);
     }
+
+    /// <summary>Forwards a segment-close callback to the console writer.</summary>
+    private void Print() => console.Print(Log);
 }
