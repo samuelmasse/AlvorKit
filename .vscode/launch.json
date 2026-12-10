@@ -422,6 +422,16 @@
       "stopAtEntry": false
     },
     {
+      "name": "AlvorKit.Script.AlvorBridge",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build AlvorKit.Script.AlvorBridge",
+      "program": "${workspaceFolder}/bin/AlvorKit.Script.AlvorBridge/Release/AlvorKit.Script.AlvorBridge.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    },
+    {
       "name": "AlvorKit.Script.LiveCode",
       "type": "coreclr",
       "request": "launch",

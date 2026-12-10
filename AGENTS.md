@@ -143,9 +143,9 @@ Read the closest scoped instructions under `src/`, `scripts/`, `demos/`,
 
 - Use `scripts/AlvorKit.Script.AlvorSense` and read `docs/AlvorSense.md` for
   engine-native visual automation.
-- Read `docs/AgentLiveDevelopment.md` before using LiveCode, frozen inspection,
-  Source Update, or combined live workflows. Agent-authored live files belong
-  under `tmp/live/<workspace-id>/`; never expose capability tokens.
+- Read `docs/AlvorBridge.md` and `docs/AgentLiveDevelopment.md` before using
+  AlvorBridge inspection, scoped C# eval, frozen inspection, or Debug hot
+  patching. Never expose capability tokens in logs or tracked files.
 - Read `docs/GeneratedOutputChecks.md` when generated-output review applies.
 - Read `docs/AgentVerification.md` for lint, timing, coverage, and artifacts.
 - Sibling game repositories route to `docs/GameRepositoryInstructions.md` and

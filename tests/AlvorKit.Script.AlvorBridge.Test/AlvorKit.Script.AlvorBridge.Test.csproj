@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <BridgeRoslynPath>$(MSBuildBinPath)\DotnetTools\dotnet-format</BridgeRoslynPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="Microsoft.CodeAnalysis">
+            <HintPath>$(BridgeRoslynPath)\Microsoft.CodeAnalysis.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.CSharp">
+            <HintPath>$(BridgeRoslynPath)\Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\scripts\AlvorKit.Script.AlvorBridge\AlvorKit.Script.AlvorBridge.csproj" />
+        <ProjectReference Include="..\..\src\AlvorKit.Bridge.Generator\AlvorKit.Bridge.Generator.csproj"
+            OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Microsoft.CodeAnalysis" />
+        <Using Include="Microsoft.CodeAnalysis.CSharp" />
+    </ItemGroup>
+
+</Project>

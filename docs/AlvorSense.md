@@ -56,11 +56,10 @@ while the agent is reading output, inspecting screenshots, or deciding what to
 do next.
 
 When visible behavior needs internal diagnosis, keep the AlvorSense target
-alive and follow [`AgentLiveDevelopment.md`](AgentLiveDevelopment.md). Associate
-the AlvorSense ID with a LiveCode workspace, pass `--workspace` to `send`,
-`status`, and `stop`, and use LiveCode against that workspace's exact process
-identity. AlvorSense remains the user-visible source of truth before and after
-any internal inspection or intervention.
+alive and pair it with **AlvorBridge** as described in
+[`AgentLiveDevelopment.md`](AgentLiveDevelopment.md) and
+[`AlvorBridge.md`](AlvorBridge.md). AlvorSense remains the user-visible source
+of truth before and after any internal inspection, `eval`, or hot `patch`.
 
 Rendering is also explicit. Use `render` when a frame should be drawn, and
 `screenshot <path.png>` when the agent needs visual evidence. The hidden render
@@ -141,7 +140,8 @@ Useful options:
 - `--id <id>` chooses a stable session id.
 - `--project <project.csproj>` selects the target game project.
 - `--editable-project <project.csproj>` creates and launches an immutable Debug
-  PE/PDB baseline for Source Update.
+  PE/PDB baseline with `DOTNET_MODIFIABLE_ASSEMBLIES=debug` and
+  `ALVORKIT_BRIDGE_PATCH_MANIFEST` for AlvorBridge hot patching.
 - `--assembly <game.dll>` launches an already-built managed game assembly
   instead of running a project. Use this for exact prebuilt artifacts.
 - `--workdir <dir>` sets the target working directory. The default is the

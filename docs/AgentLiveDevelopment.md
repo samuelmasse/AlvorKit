@@ -1,175 +1,82 @@
 # Agent Live Development
 
-Use one ignored workspace to coordinate visual observation, scoped diagnostics,
-structured bridges, and source-file updates against one exact running AlvorKit
-development process.
+AlvorKit live development rests on two clean pillars:
 
-The mechanisms have distinct roles:
-
-- AlvorSense owns deterministic input, time, rendering, and screenshots.
-- LiveCode inspects exact injection scopes and runs short-lived diagnostic
-  commands or predefined bridges.
-- Source Update compiles a unified diff to an original project `.cs` file and
-  updates one existing method definition in the loaded module.
+- **AlvorSense** (`scripts/AlvorKit.Script.AlvorSense`): black-box visual harness owning
+  deterministic clock ticks, input injection, rendering, screenshots, and video recording.
+- **AlvorBridge** (`scripts/AlvorKit.Script.AlvorBridge`): white-box loopback HTTP/SSE
+  runtime and CLI owning live scope/Ent/UI/GPU/perf/log inspection, live Ent mutation,
+  simulation clock control, typed dev actions, scoped C# `eval`, frozen-frame inspection,
+  and Debug EnC `patch` hot-reloading.
 
 Choose the narrowest mechanism that answers the question:
 
-- Use AlvorSense for deterministic input, updates, rendering, screenshots, and
-  user-visible proof.
-- Use a predefined LiveCode bridge for a stable allowlisted operation.
-- Use ordinary LiveCode for exact-scope inspection or a short-lived diagnostic
-  command.
-- Use frozen inspection only after the game-frame heartbeat is stale.
-- Use Source Update when the intended effect is a normal edit to one existing
-  method in its original `.cs` file.
+1. Use **AlvorSense** for deterministic input, updates, rendering, screenshots, and
+   user-visible proof.
+2. Use **AlvorBridge inspect / mutate / actions / clock / diff** when structured Bridge
+   endpoints already expose the state or mutation you need.
+3. Use **AlvorBridge `eval`** when you need custom ad-hoc C# inspection or scripting inside
+   an active DI scope (or `--frozen` only after `heartbeat` reports the main loop stalled).
+4. Use **AlvorBridge `patch`** when you want to test an ordinary single-method body edit
+   in its original `.cs` file inside a running editable Debug session.
 
-Source Update is the normal choice when the desired result is “this method in
-the original file now has this body.” The replacement is ordinary compiler
-output for the declaring type. Private fields, properties, methods, and captured
-primary-constructor parameters therefore use their normal metadata tokens and
-direct IL access. There is no handler ABI, reflection lookup, private-field
-mapping, per-instance dispatch, or call-site redirection.
+## Editable Debug Launch For Hot Patching
 
-## Start an editable process
-
-An editable target must be launched from an immutable Debug PE/PDB pair. Do not
-run a normal project build behind a process and assume it is the same baseline.
+Launch an editable target through AlvorSense `--editable-project`:
 
 ```powershell
-dotnet run --project scripts\AlvorKit.Script.AlvorSense -- start `
-  --id source-demo `
-  --editable-project demos\AlvorKit.LiveCode.SourceUpdate.Demo\AlvorKit.LiveCode.SourceUpdate.Demo.csproj
+dotnet run --project ..\AlvorKit\scripts\AlvorKit.Script.AlvorSense -- start `
+  --id live-dev `
+  --editable-project scripts\MyGame.Dev\MyGame.Dev.csproj
 ```
 
-`--editable-project` builds with portable PDBs and optimizations disabled,
-copies the complete output into the AlvorSense session, records PE/PDB hashes,
-MVID, SDK identity, and CodeView path, and launches that immutable copy with
-`DOTNET_MODIFIABLE_ASSEMBLIES=debug`.
+`--editable-project` builds with Debug portable PDBs and optimizations disabled, copies the
+immutable output into the AlvorSense session directory, writes the launch manifest, and
+starts the target with `DOTNET_MODIFIABLE_ASSEMBLIES=debug` and
+`ALVORKIT_BRIDGE_PATCH_MANIFEST` set. `BridgeSetup` automatically verifies the PE/PDB
+hashes and MVID on startup and enables `GET/POST /api/patch`.
 
-The target must explicitly enable `RootLiveCode` and `SourceUpdateRegistration`.
-`SourceUpdateHostOptions.FromEnvironment` rejects a normal launch without the
-immutable manifest.
-
-## Create and bind a workspace
-
-Find the target's LiveCode session, then bind both process identities:
+## Inspect, Eval, And Hot-Patch Loop
 
 ```powershell
-dotnet run --project scripts\AlvorKit.Script.LiveCode -- workspace init `
-  --id source-demo `
-  --purpose "Adjust the pulse service" `
-  --session source-update-demo `
-  --alvorsense source-demo
+$bridge = '..\AlvorKit\scripts\AlvorKit.Script.AlvorBridge'
+$sense  = '..\AlvorKit\scripts\AlvorKit.Script.AlvorSense'
 
-dotnet run --project scripts\AlvorKit.Script.LiveCode -- source start `
-  --workspace source-demo
+# 1. Inspect scopes and live state
+dotnet run --project $bridge -- scopes --session MyGame
+
+# 2. Run a concise scoped C# diagnostic snippet
+dotnet run --project $bridge -- eval --session MyGame --scope WorldScope `
+  --inject 'WorldEnts ents' `
+  --code 'output.Value("ents", ents.Count);'
+
+# 3. Edit an ordinary method body in a .cs file, then apply directly from disk
+dotnet run --project $bridge -- patch apply --session MyGame src\MyGame.World\Step.cs
+
+# 4. Advance frames and capture visual proof in AlvorSense
+@'
+update 0.016
+render
+screenshot out\alvorsense-sessions\live-dev\after.png
+'@ | dotnet run --project $sense -- send --id live-dev
 ```
 
-The detached coordinator owns the loaded Roslyn project, exact PE baseline, and
-every acknowledged generation for the workspace. Its token-free manifest lives
-at:
+The first `patch apply` automatically starts a detached per-session Roslyn coordinator that
+reads the immutable launch manifest directly from `GET /api/patch`, diffs the edited file
+against the last acknowledged source generation, validates the single-method-body EnC
+boundary, and posts the delta to `POST /api/patch`.
 
-```text
-tmp/live/<workspace-id>/source/coordinator.json
-```
+## Guardrails And Cleanup
 
-The LiveCode capability token remains only in process memory and per-user
-discovery storage. Never copy it into a workspace, log, diff, or document.
-
-## Edit the original file
-
-Make a normal code edit to the real project file. Save a unified diff from the
-last acknowledged source to that exact current file. Then submit both:
+- Never copy the AlvorBridge capability token into tracked files, logs, or chat handoffs.
+- Hot-patch edits are forward runtime generations; if `status` reports `restart-required`,
+  restart the target process before applying further patches.
+- Stop agent-owned patch coordinators and AlvorSense sessions when finished:
 
 ```powershell
-dotnet run --project scripts\AlvorKit.Script.LiveCode -- source apply `
-  --workspace source-demo `
-  --source demos\AlvorKit.LiveCode.SourceUpdate.Demo\PulseService.cs `
-  --diff path\to\pulse-update.diff `
-  --update-id pulse-generation-1
+dotnet run --project $bridge -- patch stop --session MyGame
+dotnet run --project $sense  -- stop --id live-dev
 ```
 
-The CLI copies the diff immutably beneath
-`tmp/live/<workspace-id>/source/diffs/`. The compiler applies the diff to its
-acknowledged source snapshot and requires the result to byte-match the current
-file before emitting a delta.
-
-Version 1 accepts exactly one existing ordinary method-body change. It rejects
-declaration, signature, field, constructor, primary-constructor-capture,
-attribute, base type, interface, generic-shape, async/iterator, unsafe, dynamic,
-lambda, anonymous-function, and local-function changes.
-
-An accepted command returns `queued` immediately. Advance the game through
-AlvorSense so the target reaches its next safe-frame pump, then read status:
-
-```powershell
-'update 0.016' | dotnet run --project scripts\AlvorKit.Script.AlvorSense -- send `
-  --id source-demo --workspace source-demo
-
-dotnet run --project scripts\AlvorKit.Script.LiveCode -- source status `
-  --workspace source-demo
-```
-
-The coordinator advances its compiler generation only after the target returns
-`applied`. Exact source and delta hashes plus method/type tokens are retained in:
-
-```text
-tmp/live/<workspace-id>/source/evidence/
-```
-
-If transport or runtime state becomes ambiguous, the status is
-`restart-required`; do not emit another generation from that coordinator.
-
-## Observe, diagnose, update, verify
-
-Use this order:
-
-1. Capture current visible behavior through AlvorSense.
-2. Use LiveCode graph or a predefined bridge only when internal state is needed.
-3. Edit the original `.cs` file and create its exact diff.
-4. Submit with `source apply`.
-5. Advance a safe frame and require terminal evidence.
-6. Capture the visible result in the same AlvorSense session.
-
-Use ordinary `lc/` submissions for diagnostic commands. Use `bridge/` and
-`puppet/` for their respective recorded payloads. Source Update diffs belong
-only under `source/diffs/`.
-
-Agent-authored files belong only beneath `tmp/live/<workspace-id>/lc/`,
-`bridge/`, `puppet/`, or `source/diffs/`. Do not put disposable submissions in
-production or demo directories; the intentional original `.cs` edit is the
-only exception.
-
-## Generation and cleanup rules
-
-Every successful update is a forward runtime generation. A later edit may
-restore the original source text, but it is still another forward generation,
-not a runtime rollback.
-
-An applied generation is tracked as `restart-required` in `session.json`.
-Before closing:
-
-1. Wait for every pending update to become terminal.
-2. Stop the idle source coordinator.
-3. Stop or intentionally restart the target process.
-4. Resolve the Source Update intervention after process exit is proved.
-5. Capture any required final screenshot and close the workspace.
-
-Stop sessions started by the agent. Leave user-owned sessions running unless
-the user asks otherwise. Report the original source path, immutable diff path,
-runtime generation, terminal evidence path, and visible proof.
-
-```powershell
-dotnet run --project scripts\AlvorKit.Script.LiveCode -- source stop `
-  --workspace source-demo
-
-dotnet run --project scripts\AlvorKit.Script.AlvorSense -- stop `
-  --id source-demo --workspace source-demo
-
-dotnet run --project scripts\AlvorKit.Script.LiveCode -- workspace close `
-  --workspace source-demo
-```
-
-See [`AlvorSense.md`](AlvorSense.md) for visual control and
-[`LiveCode.md`](LiveCode.md) for scope, bridge, and frozen-inspection commands.
-See [`SourceUpdate.md`](SourceUpdate.md) for the public method-update contract.
+See [`AlvorSense.md`](AlvorSense.md) and [`AlvorBridge.md`](AlvorBridge.md) for complete
+command references.

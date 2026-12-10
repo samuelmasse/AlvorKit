@@ -374,6 +374,14 @@
       "group": "build"
     },
     {
+      "label": "build AlvorKit.Script.AlvorBridge",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/scripts/AlvorKit.Script.AlvorBridge/AlvorKit.Script.AlvorBridge.csproj", "--configuration", "Release", "--nologo"],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
       "label": "build AlvorKit.Script.LiveCode",
       "type": "process",
       "command": "dotnet",

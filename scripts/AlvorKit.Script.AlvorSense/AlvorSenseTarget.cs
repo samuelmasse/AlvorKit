@@ -76,6 +76,7 @@ internal class AlvorSenseTarget : IDisposable
         if (manifest.EditableLaunchManifestPath != null)
         {
             start.Environment["DOTNET_MODIFIABLE_ASSEMBLIES"] = "debug";
+            start.Environment["ALVORKIT_BRIDGE_PATCH_MANIFEST"] = manifest.EditableLaunchManifestPath;
             start.Environment["ALVORKIT_SOURCE_UPDATE_MANIFEST"] = manifest.EditableLaunchManifestPath;
         }
 
