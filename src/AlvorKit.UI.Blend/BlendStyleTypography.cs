@@ -114,17 +114,4 @@ internal class BlendStyleTypography
         .ColorV(s.Palette.Panel)
         .TextColorV(s.Palette.Text)
         .Mutate(s.RightRule);
-
-    /// <summary>Applies the emphasized first line of a tooltip.</summary>
-    internal void TooltipTitle(EntMut ent) => ent.Mutate()
-        .Mutate(s.EmphasisText)
-        .FontSizeV(s.Metrics.MutedFontSize)
-        .SizeRelativeV((0, 0))
-        .SizeTextRelativeV((1, 1));
-
-    /// <summary>Applies a muted tooltip detail line.</summary>
-    internal void TooltipLine(EntMut ent) => ent.Mutate()
-        .Mutate(s.MutedText)
-        .SizeRelativeV((0, 0))
-        .SizeTextRelativeV((1, 1));
 }

@@ -11,9 +11,11 @@ public class UiMouse
 
     private Vec2 position;
     private EntMut prevHovered;
+    private EntMut tooltipTarget;
     private EntMut pressedMain;
     private EntMut pressedSecondary;
     private UiSurface? hoveredSurface;
+    private UiSurface? tooltipSurface;
     private bool prevMainDown;
     private bool prevSecondaryDown;
     private EntMut lastClickTarget;
@@ -28,6 +30,8 @@ public class UiMouse
 
     public Vec2 Position => position;
     public EntMut Hovered => prevHovered;
+    internal EntMut TooltipTarget => tooltipTarget;
+    internal UiSurface? TooltipSurface => tooltipSurface;
 
     internal void Hover(UiSurfaces surfaces)
     {
@@ -38,7 +42,9 @@ public class UiMouse
         }
 
         var hovered = default(EntMut);
+        var tip = default(EntMut);
         UiSurface? surface = null;
+        UiSurface? tipSurface = null;
         var span = surfaces.Span;
         for (var index = span.Length - 1; index >= 0; index--)
         {
@@ -48,6 +54,16 @@ public class UiMouse
             {
                 position = LocalPosition(candidate);
                 hovered = hitSearch.Hovered(position, candidate.Root);
+                if (tipSurface is null)
+                {
+                    var foundTip = hitSearch.TooltipTarget(position, candidate.Root);
+                    if (foundTip != default)
+                    {
+                        tip = foundTip;
+                        tipSurface = candidate;
+                    }
+                }
+
                 if (hovered != default)
                 {
                     surface = candidate;
@@ -61,8 +77,10 @@ public class UiMouse
         }
 
         hoveredSurface = surface;
+        tooltipTarget = tip;
+        tooltipSurface = tipSurface;
         if (surface is null)
-            position = LocalPosition(surfaces.Default);
+            position = LocalPosition(tipSurface ?? surfaces.Default);
 
         if (hovered != prevHovered)
         {
@@ -104,53 +122,44 @@ public class UiMouse
             : surfaces.Activate(hoveredSurface);
         try
         {
-            if (mouse.IsMainDown())
-            {
-                if (!prevMainDown)
-                {
-                    pressedMain = prevHovered;
-                    if (pressedMain != default)
-                        OnLeftPress(pressedMain);
-                }
-
-                prevMainDown = true;
-            }
-            else
-            {
-                if (prevMainDown && pressedMain != default && pressedMain == prevHovered)
-                    OnLeftClick(pressedMain);
-
-                pressedMain.IsPressedR = false;
-                pressedMain = default;
-                prevMainDown = false;
-            }
-
-            if (mouse.IsSecondaryDown())
-            {
-                if (!prevSecondaryDown)
-                {
-                    pressedSecondary = prevHovered;
-                    if (pressedSecondary != default)
-                        OnRightPress(pressedSecondary);
-                }
-
-                prevSecondaryDown = true;
-            }
-            else
-            {
-                if (prevSecondaryDown && pressedSecondary != default && pressedSecondary == prevHovered)
-                    OnRightClick(pressedSecondary);
-
-                pressedSecondary.IsSecondaryPressedR = false;
-                pressedSecondary = default;
-                prevSecondaryDown = false;
-            }
+            UpdateButton(mouse.IsMainDown(), ref prevMainDown, ref pressedMain, false);
+            UpdateButton(mouse.IsSecondaryDown(), ref prevSecondaryDown, ref pressedSecondary, true);
         }
         finally
         {
             if (active.HasValue)
                 surfaces.Restore(active.GetValueOrDefault());
         }
+    }
+
+    private void UpdateButton(bool down, ref bool wasDown, ref EntMut pressed, bool secondary)
+    {
+        if (down)
+        {
+            if (!wasDown)
+            {
+                pressed = prevHovered;
+                if (pressed != default)
+                {
+                    if (secondary) OnRightPress(pressed);
+                    else OnLeftPress(pressed);
+                }
+            }
+
+            wasDown = true;
+            return;
+        }
+
+        if (wasDown && pressed != default && pressed == prevHovered)
+        {
+            if (secondary) OnRightClick(pressed);
+            else OnLeftClick(pressed);
+        }
+
+        if (secondary) pressed.IsSecondaryPressedR = false;
+        else pressed.IsPressedR = false;
+        pressed = default;
+        wasDown = false;
     }
 
     private void DispatchScroll(UiSurfaces surfaces)
@@ -182,30 +191,20 @@ public class UiMouse
         }
     }
 
-    private Vec2 LocalPosition(UiSurface surface) =>
-        (mouse.Position - surface.CurrentViewport.Min)
-        / surface.CurrentScale;
+    private Vec2 LocalPosition(UiSurface surface) => (mouse.Position - surface.CurrentViewport.Min) / surface.CurrentScale;
 
     private void OnLeftPress(EntMut e)
     {
-        if (!InputEnabled(e))
-            return;
-
-        if (e.IsFocusableFV.Resolve() || e.IsSilentFocusableFV.Resolve())
-            focus.Focus(e, false);
-
-        if (!InputEnabled(e))
-            return;
-
+        if (!InputEnabled(e)) return;
+        if (e.IsFocusableFV.Resolve() || e.IsSilentFocusableFV.Resolve()) focus.Focus(e, false);
+        if (!InputEnabled(e)) return;
         e.IsPressedR = true;
         e.OnPressFV.Resolve()?.Invoke();
     }
 
     private void OnLeftClick(EntMut e)
     {
-        if (!InputEnabled(e))
-            return;
-
+        if (!InputEnabled(e)) return;
         var now = Environment.TickCount64;
 
         if (lastClickTarget == e && now - lastClickTicks <= DoubleClickMs && e.OnDoubleClickFV.Resolve() != null)
@@ -213,30 +212,25 @@ public class UiMouse
             e.OnDoubleClickFV.Resolve()?.Invoke();
             lastClickTarget = default;
             lastClickTicks = 0;
+            return;
         }
-        else
-        {
-            e.OnClickFV.Resolve()?.Invoke();
-            lastClickTarget = e;
-            lastClickTicks = now;
-        }
+
+        e.OnClickFV.Resolve()?.Invoke();
+        lastClickTarget = e;
+        lastClickTicks = now;
     }
 
     private void OnRightPress(EntMut e)
     {
-        if (!InputEnabled(e))
-            return;
-
+        if (!InputEnabled(e)) return;
         e.IsSecondaryPressedR = true;
         e.OnSecondaryPressFV.Resolve()?.Invoke();
     }
 
     private void OnRightClick(EntMut e)
     {
-        if (!InputEnabled(e))
-            return;
-
-        e.OnSecondaryClickFV.Resolve()?.Invoke();
+        if (InputEnabled(e))
+            e.OnSecondaryClickFV.Resolve()?.Invoke();
     }
 
     private bool InputEnabled(EntMut n) => UiTree.IsActive(n) && !n.IsInputDisabledFV.Resolve();
@@ -248,6 +242,8 @@ public class UiMouse
         prevHovered.IsHoveredR = false;
         prevHovered = default;
         hoveredSurface = null;
+        tooltipTarget = default;
+        tooltipSurface = null;
     }
 
     private void ClearPressed()

@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Builds independent popup layers; mount each above its fields and below any tooltip layer.</summary>
+/// <summary>Builds independent popup layers; mount each above its fields.</summary>
 public class BlendDropdownMenu(Keyboard keyboard, BlendStyle s)
 {
     /// <summary>Mounts a popup and returns the handle that its dropdown fields share.</summary>

@@ -9,7 +9,6 @@ public class BlendUi : IDisposable
     private readonly BlendScrollView scrollView;
     private readonly BlendFields fields;
     private readonly BlendDropdownMenu dropdown;
-    private readonly BlendTooltipMenu tooltip;
 
     /// <summary>Gets the standard recipes and appearance shared by every builder in this toolkit.</summary>
     public BlendStyle S => s;
@@ -23,9 +22,6 @@ public class BlendUi : IDisposable
     /// <summary>Gets the builder for independently mounted dropdown popups.</summary>
     public BlendDropdownMenu Dropdown => dropdown;
 
-    /// <summary>Gets the mouse-following tooltip builder.</summary>
-    public BlendTooltipMenu Tooltip => tooltip;
-
     /// <summary>Creates a toolkit with the default appearance and control textures created by <paramref name="graphics"/>.</summary>
     public BlendUi(UiRuntime ui, BlendFonts fonts, IGraphics2DBackend graphics)
         : this(ui, fonts, graphics, BlendPalette.Default, new BlendMetrics()) { }
@@ -37,7 +33,6 @@ public class BlendUi : IDisposable
         scrollView = new(s);
         fields = new(s, ui.Scale, ui.Sprites, ui.Mouse, ui.Keyboard);
         dropdown = new(ui.Keyboard, s);
-        tooltip = new(ui.Mouse, s);
     }
 
     /// <summary>Releases cached control textures created by this toolkit.</summary>

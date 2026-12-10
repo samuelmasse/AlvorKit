@@ -16,7 +16,6 @@ public class AppState(
     private EntMut dashboardNode;
     private EntMut pickerNode;
     private EntMut uiScaleNode;
-    private EntMut tooltipNode;
 
     /// <summary>Initializes the first scenario, builds the UI, and shows the window.</summary>
     public override void Load()
@@ -42,12 +41,6 @@ public class AppState(
             uiScaleMenu.Create(uiScaleNode);
         }
 
-        tooltipNode = Node(ui.Default.Root)
-            .OrderValueV(3)
-            .SizeRelativeV((1, 1));
-        {
-            bl.Tooltip.Create(tooltipNode);
-        }
         screen.IsVisible = true;
     }
 
@@ -62,9 +55,6 @@ public class AppState(
 
         if (uiScaleNode != default)
             NodesRemove(ui.Default.Root, uiScaleNode);
-
-        if (tooltipNode != default)
-            NodesRemove(ui.Default.Root, tooltipNode);
 
         ui.Mouse.Release();
     }

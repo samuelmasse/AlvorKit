@@ -10,6 +10,7 @@ public class UiRuntime : IEntArenaSource, IDisposable
     private readonly UiContext context;
     private readonly UiFocus focus;
     private readonly UiMouse mouse;
+    private readonly UiTooltip tooltip;
     private readonly UiSurfaces surfaces;
 
     /// <summary>Gets the keyboard used for focus and text input.</summary>
@@ -24,6 +25,8 @@ public class UiRuntime : IEntArenaSource, IDisposable
     public UiFocus Focus => focus;
     /// <summary>Gets pointer dispatch and hover state for this runtime.</summary>
     public UiMouse Mouse => mouse;
+    /// <summary>Gets shared hover tooltip state across all surfaces in this runtime.</summary>
+    public UiTooltip Tooltip => tooltip;
     /// <summary>Gets the independently ordered surfaces in this window.</summary>
     public UiSurfaces Surfaces => surfaces;
     /// <summary>Gets the default full-window surface.</summary>
@@ -39,6 +42,7 @@ public class UiRuntime : IEntArenaSource, IDisposable
         focus = new(keyboard);
         var clipping = new UiClipping();
         this.mouse = new(mouse, focus, clipping);
+        tooltip = new(mouse);
         surfaces = new(canvas, scale, context, update, sprites, clipping);
     }
 
@@ -50,6 +54,7 @@ public class UiRuntime : IEntArenaSource, IDisposable
         surfaces.PrepareAll();
         mouse.Hover(surfaces);
         mouse.Update(surfaces);
+        tooltip.Update(delta, mouse.TooltipTarget, mouse.TooltipSurface);
         focus.Update(surfaces);
         surfaces.UpdateAll(update);
     }
@@ -98,6 +103,7 @@ public class UiRuntime : IEntArenaSource, IDisposable
             return;
 
         mouse.Release();
+        tooltip.Hide();
         surfaces.Dispose();
     }
 }

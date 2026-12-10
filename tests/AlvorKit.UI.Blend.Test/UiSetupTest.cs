@@ -14,8 +14,9 @@ public class UiSetupTest
         var aliveDuringGameUnload = false;
         h.Root.Get<RootUnload>().Add(() => aliveDuringGameUnload = ui.IsAlive);
 
-        Assert.AreEqual(1, scripts.Span.Length);
+        Assert.AreEqual(2, scripts.Span.Length);
         Assert.AreSame(h.Root.Get<RootUiScript>(), scripts.Span[0]);
+        Assert.AreEqual(RootUiScript.TooltipSurfaceOrder, scripts.Span[1].Order);
         scripts.Remove(scripts.Span[0]);
         h.Root.Get<RootUnload>().Run();
 
@@ -79,7 +80,8 @@ public class UiSetupTest
         later.Dispose();
         later.Dispose();
         Assert.IsFalse(later.Root.IsAlive);
-        Assert.AreEqual(3, scripts.Span.Length);
+        Assert.AreEqual(4, scripts.Span.Length);
+        Assert.AreEqual(RootUiScript.TooltipSurfaceOrder, scripts.Span[3].Order);
         scripts.Remove(game);
     }
 

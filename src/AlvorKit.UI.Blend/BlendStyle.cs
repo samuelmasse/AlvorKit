@@ -5,6 +5,7 @@ public class BlendStyle : IDisposable
 {
     /// <summary>Regular font exposed to style collaborators and callers that measure text.</summary>
     private readonly Font font;
+    private readonly Font emphasisFont;
 
     /// <summary>Layout recipes backing the public style façade.</summary>
     private readonly BlendStyleLayout layout;
@@ -36,6 +37,7 @@ public class BlendStyle : IDisposable
         this.palette = palette;
         this.metrics = metrics;
         font = fonts.Regular;
+        emphasisFont = fonts.SemiBold;
         layout = new(this);
         typography = new(this, font, fonts.SemiBold);
         controls = new(this, font, graphics, ui.Scale, ui.Keyboard);
@@ -138,12 +140,6 @@ public class BlendStyle : IDisposable
     /// <summary>Applies an active bottom-dock tab surface sized from its text.</summary>
     public void ActiveTab(EntMut ent) => typography.ActiveTab(ent);
 
-    /// <summary>Applies the emphasized first line of a tooltip.</summary>
-    public void TooltipTitle(EntMut ent) => typography.TooltipTitle(ent);
-
-    /// <summary>Applies a muted tooltip detail line.</summary>
-    public void TooltipLine(EntMut ent) => typography.TooltipLine(ent);
-
     /// <summary>Builds a compact rounded button using the standard Blend button font size.</summary>
     public void Button(EntMut ent) => controls.Button(ent);
 
@@ -216,8 +212,12 @@ public class BlendStyle : IDisposable
     /// <summary>Applies a modal dialog's padded content area.</summary>
     public void ModalContent(EntMut ent) => surfaces.ModalContent(ent);
 
-    /// <summary>Applies a floating tooltip surface that sizes to its line children.</summary>
-    public void Tooltip(EntMut ent) => surfaces.Tooltip(ent);
+    /// <summary>Creates a <see cref="UiTooltipTheme"/> matching Blend's Inter typography, palette, and spacing.</summary>
+    public UiTooltipTheme CreateTooltipTheme() => new(
+        emphasisFont, font, metrics.MutedFontSize, metrics.MutedFontSize,
+        palette.Raised, palette.StrongBorder, palette.WithAlpha(default, 0.35f),
+        palette.Text, palette.MutedText, metrics.TooltipPadding, metrics.TooltipLineSpacing,
+        new(metrics.SwatchWidth, metrics.SwatchHeight));
 
     /// <summary>Applies a small legend swatch; set the color at the call site.</summary>
     public void Swatch(EntMut ent) => surfaces.Swatch(ent);

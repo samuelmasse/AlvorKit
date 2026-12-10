@@ -1,10 +1,18 @@
 namespace AlvorKit;
 
-/// <summary>Runs UI input on engine ticks and gives each surface its own ordered draw pass.</summary>
+/// <summary>Runs UI input on engine ticks, manages per-surface ordered draw passes, and hosts the automatic top-most tooltip surface.</summary>
 [Root]
-public class RootUiScript(RootUi ui, RootScripts scripts) : Script
+public class RootUiScript(
+    RootUi ui,
+    RootScripts scripts,
+    UiTooltipHost tooltipHost,
+    UiTooltipMenu tooltipMenu) : Script
 {
+    /// <summary>Draw order placing tooltips above all ordinary UI, dropdowns, modals, and engine diagnostic overlays.</summary>
+    public const float TooltipSurfaceOrder = 100_000f;
+
     private readonly Dictionary<UiSurface, UiSurfaceScript> passes = [];
+    private UiSurface? tooltipSurface;
 
     public override Vec2? DrawArea => ui.Default.Size;
 
@@ -18,6 +26,10 @@ public class RootUiScript(RootUi ui, RootScripts scripts) : Script
             if (surface != ui.Default)
                 AddSurface(surface);
         }
+
+        tooltipSurface = ui.Surfaces.Create(ResolveTooltipScale, TooltipSurfaceOrder);
+        tooltipHost.Changed += RebuildTooltip;
+        RebuildTooltip();
     }
 
     public override void Update(double delta) => ui.Update(delta);
@@ -26,6 +38,10 @@ public class RootUiScript(RootUi ui, RootScripts scripts) : Script
 
     public override void Unload()
     {
+        tooltipHost.Changed -= RebuildTooltip;
+        tooltipSurface?.Dispose();
+        tooltipSurface = null;
+
         ui.Surfaces.Added -= AddSurface;
         ui.Surfaces.Removed -= RemoveSurface;
 
@@ -34,6 +50,22 @@ public class RootUiScript(RootUi ui, RootScripts scripts) : Script
 
         passes.Clear();
         ui.Mouse.Release();
+        ui.Tooltip.Hide();
+    }
+
+    private float ResolveTooltipScale() => ui.Tooltip.TargetSurface?.CurrentScale ?? ui.Default.CurrentScale;
+
+    private void RebuildTooltip()
+    {
+        if (tooltipSurface == null || !tooltipSurface.Root.IsAlive)
+            return;
+
+        NodesClear(tooltipSurface.Root);
+        tooltipSurface.Root.Mutate().IsInputDisabledV(true);
+
+        if (tooltipHost.CustomBuilder != null)
+            tooltipHost.CustomBuilder(tooltipSurface.Root, tooltipSurface, ui.Tooltip);
+        else tooltipMenu.Mount(tooltipSurface.Root, tooltipSurface);
     }
 
     private void AddSurface(UiSurface surface)

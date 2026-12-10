@@ -16,6 +16,7 @@ public readonly struct UiText(string value, Func<ReadOnlySpan<char>>? func)
     public static implicit operator UiText(string value) => new(value, null);
     public static implicit operator UiText(Func<ReadOnlySpan<char>> func) => new(null!, func);
 
+    public bool IsSet => func != null || !string.IsNullOrEmpty(value);
     public ReadOnlySpan<char> Resolve() => func != null ? func() : value;
     public override string ToString() => DebugDisplay;
 

@@ -117,14 +117,6 @@ internal class BlendStyleSurfaces
         .InnerLayoutV(InnerLayout.VerticalList)
         .InnerAlignmentSnapV(1f);
 
-    /// <summary>Applies a floating tooltip surface that sizes to its line children.</summary>
-    internal void Tooltip(EntMut ent) => ent.Mutate()
-        .Mutate(s.VerticalList)
-        .InnerSpacingV(s.Metrics.TooltipLineSpacing)
-        .PaddingV(s.Metrics.TooltipPadding)
-        .ColorV(s.Palette.Raised)
-        .Mutate(s.StrongBorder);
-
     /// <summary>Applies a small legend swatch; set the color at the call site.</summary>
     internal void Swatch(EntMut ent) => ent.Mutate()
         .SizeRelativeV((0, 0))
