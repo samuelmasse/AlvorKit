@@ -7,8 +7,9 @@ public class OpenGLGraphicsSession(
     GlfwWindow window,
     RootGl gl,
     OpenGLGraphics2DBackend graphics2D,
-    RootScope root) : IGraphicsSession
+    RootScope root) : IGraphicsSession, IScaledFramebufferCapture
 {
+    private readonly OpenGLAsyncFrameCapture asyncCapture = new(gl);
     private RootBinEmptyer? binEmptyer;
     private Vec2u canvasSize;
     private bool disposed;
@@ -71,12 +72,23 @@ public class OpenGLGraphicsSession(
     }
 
     /// <inheritdoc />
+    public bool TryCaptureBgr24(
+        Vec2u sourceSize,
+        int maxWidth,
+        int leadingOffset,
+        out int width,
+        out int height,
+        out byte[] buffer) =>
+        asyncCapture.TryCaptureBgr24(sourceSize, maxWidth, leadingOffset, out width, out height, out buffer);
+
+    /// <inheritdoc />
     public void Dispose()
     {
         if (disposed)
             return;
 
         disposed = true;
+        asyncCapture.Dispose();
         graphics2D.Dispose();
         gl.Dispose();
     }
