@@ -14,8 +14,9 @@
         <_AlvorIconEnabled Condition="'$(_AlvorIconEnabled)' == ''">false</_AlvorIconEnabled>
 
         <_AlvorIconKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_AlvorIconKitRoot>
-        <_AlvorIconDefaultIco>$(_AlvorIconKitRoot)\res\icons\AlvorKit.ico</_AlvorIconDefaultIco>
-        <_AlvorIconBuilderProject>$(_AlvorIconKitRoot)\scripts\AlvorKit.Script.IconBuild\AlvorKit.Script.IconBuild.csproj</_AlvorIconBuilderProject>
+        <_AlvorIconDefaultIco>$([System.IO.Path]::GetFullPath('$(_AlvorIconKitRoot)\res\icons\AlvorKit.ico'))</_AlvorIconDefaultIco>
+        <_AlvorIconBuilderRel>$(_AlvorIconKitRoot)\scripts\AlvorKit.Script.IconBuild\AlvorKit.Script.IconBuild.csproj</_AlvorIconBuilderRel>
+        <_AlvorIconBuilderProject>$([System.IO.Path]::GetFullPath('$(_AlvorIconBuilderRel)'))</_AlvorIconBuilderProject>
         <_AlvorIconConventionPng>$([System.IO.Path]::GetFullPath('$([System.IO.Path]::Combine('$(_AlvorIconRepoRoot)', 'res\Icon.png'))'))</_AlvorIconConventionPng>
 
         <_AlvorIconExplicit Condition="'$(_AlvorIconEnabled)' == 'true' and '$(AlvorIcon)' != ''">true</_AlvorIconExplicit>
@@ -39,6 +40,17 @@
     <PropertyGroup Condition="'$(_AlvorIconEnabled)' == 'true' and '$(ApplicationIcon)' == '' and '$(_AlvorIconSourceAbs)' != '' and '$(DesignTimeBuild)' != 'true'">
         <ApplicationIcon>$(_AlvorIconGeneratedIco)</ApplicationIcon>
     </PropertyGroup>
+
+    <ItemGroup Condition="'$(_AlvorIconEnabled)' == 'true' and '$(_AlvorIconSourceAbs)' != '' and '$(MSBuildProjectFullPath)' != '$(_AlvorIconBuilderProject)'">
+        <ProjectReference Include="$(_AlvorIconBuilderProject)"
+                          ReferenceOutputAssembly="false"
+                          OutputItemType="AlvorIconBuildTool"
+                          Private="false"
+                          PrivateAssets="all"
+                          ExcludeAssets="all"
+                          SkipGetTargetFrameworkProperties="true"
+                          GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework" />
+    </ItemGroup>
 
     <Target Name="AlvorValidateIcon"
             BeforeTargets="AlvorGenerateIcon;PrepareResources;CoreCompile"

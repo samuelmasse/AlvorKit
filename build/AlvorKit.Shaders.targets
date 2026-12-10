@@ -6,6 +6,17 @@
         <_AlvorShaderCompilerProject>$([System.IO.Path]::GetFullPath('$(_AlvorShaderCompilerRel)'))</_AlvorShaderCompilerProject>
     </PropertyGroup>
 
+    <ItemGroup Condition="'@(AlvorShader)' != '' and '$(MSBuildProjectFullPath)' != '$(_AlvorShaderCompilerProject)'">
+        <ProjectReference Include="$(_AlvorShaderCompilerProject)"
+                          ReferenceOutputAssembly="false"
+                          OutputItemType="AlvorShaderCompilerTool"
+                          Private="false"
+                          PrivateAssets="all"
+                          ExcludeAssets="all"
+                          SkipGetTargetFrameworkProperties="true"
+                          GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework" />
+    </ItemGroup>
+
     <Target Name="AlvorCompileShaders"
             BeforeTargets="AssignTargetPaths;PrepareResources;CoreCompile;GetCopyToOutputDirectoryItems"
             Condition="'@(AlvorShader)' != '' AND '$(DesignTimeBuild)' != 'true'">
