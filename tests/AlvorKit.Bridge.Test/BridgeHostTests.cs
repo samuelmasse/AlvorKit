@@ -115,7 +115,7 @@ public class BridgeHostTests
         var endEvents = new List<BridgeScopeEvent>();
         BridgeScopeGraph? third = null;
 
-        while (third == null || endEvents.All(static x => x.Kind != "Ended"))
+        while (third == null || third.Nodes.Length != 1 || endEvents.All(static x => x.Kind != "Ended"))
         {
             var (eventName, payload) = await ReadRawSseEventAsync(reader, cts.Token);
 
