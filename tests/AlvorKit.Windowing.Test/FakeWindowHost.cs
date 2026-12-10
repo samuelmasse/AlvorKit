@@ -26,7 +26,11 @@ internal sealed class FakeWindowHost : IWindowHost
     public WindowState WindowState { get; set; }
     public CursorMode CursorMode { get; set; }
     public CursorShape CursorShape { get; set; }
-    public bool IsVSyncEnabled { get; set; }
+    public VSyncMode VSyncMode { get; set; }
+    public int MaxFps { get; set; }
+    public int BackgroundMaxFps { get; set; } = 30;
+    public int MonitorIndex { get; set; }
+    public List<MonitorInfo> Monitors { get; } = [new("Primary", 0, Vec2i.Zero, (1920, 1080), 60, true)];
     public string Title { get; set; } = string.Empty;
     public string Clipboard { get; set; } = string.Empty;
     public int CloseCount { get; private set; }
@@ -37,6 +41,12 @@ internal sealed class FakeWindowHost : IWindowHost
     public Vec2u LastIconSize { get; private set; }
     public Vec4u8[] LastIconPixels { get; private set; } = [];
     public WindowIconImage[] LastIcons { get; private set; } = [];
+
+    public void GetMonitors(List<MonitorInfo> destination)
+    {
+        destination.Clear();
+        destination.AddRange(Monitors);
+    }
 
     public void Close()
     {

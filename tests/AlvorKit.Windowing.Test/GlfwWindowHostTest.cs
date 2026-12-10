@@ -258,7 +258,7 @@ public class GlfwWindowHostTest
         Assert.AreEqual(0, glfw.SetWindowIconCalls);
     }
 
-    /// <summary>Verifies custom graphics presenters receive present and vsync calls without touching GLFW GL swaps.</summary>
+    /// <summary>Verifies custom graphics presenters receive present and vsync mode calls without touching GLFW GL swaps.</summary>
     [TestMethod]
     public void GlfwWindowHost_CustomPresenter_ReceivesPresentAndVSync()
     {
@@ -266,12 +266,12 @@ public class GlfwWindowHostTest
         var presenter = new FakeGraphicsPresenter();
         using var host = new GlfwWindowHost(glfw, glfw.Window, presenter);
 
-        host.IsVSyncEnabled = true;
+        host.VSyncMode = VSyncMode.On;
         host.SwapBuffers();
 
         Assert.AreEqual(1, presenter.PresentCalls);
         Assert.AreEqual(1, presenter.VSyncCalls);
-        Assert.IsTrue(presenter.LastVSync);
+        Assert.AreEqual(VSyncMode.On, presenter.LastVSync);
         Assert.AreEqual(0, glfw.SwapBufferCalls);
     }
 
@@ -343,18 +343,18 @@ public class GlfwWindowHostTest
     {
         private int presentCalls;
         private int vsyncCalls;
-        private bool lastVSync;
+        private VSyncMode lastVSync;
 
         public int PresentCalls => presentCalls;
         public int VSyncCalls => vsyncCalls;
-        public bool LastVSync => lastVSync;
+        public VSyncMode LastVSync => lastVSync;
 
         public void Present() => presentCalls++;
 
-        public void SetVSync(bool enabled)
+        public void SetVSyncMode(VSyncMode mode)
         {
             vsyncCalls++;
-            lastVSync = enabled;
+            lastVSync = mode;
         }
     }
 }

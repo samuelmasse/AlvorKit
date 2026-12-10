@@ -8,6 +8,8 @@ internal unsafe class VulkanSwapchain : IDisposable
     private readonly VkDevice device;
     private readonly VkSurfaceKHR surface;
     private readonly VulkanMemoryAllocator allocator;
+    private readonly bool supportsImmediate;
+    private readonly bool supportsMailbox;
     private SwapchainState state;
     private bool disposed;
 
@@ -32,21 +34,22 @@ internal unsafe class VulkanSwapchain : IDisposable
         VkSurfaceKHR surface,
         VulkanMemoryAllocator allocator,
         Vec2u requestedSize,
-        bool vsync)
+        VSyncMode vsyncMode)
     {
         this.vk = vk;
         this.physicalDevice = physicalDevice;
         this.device = device;
         this.surface = surface;
         this.allocator = allocator;
+        QueryPresentModeSupport(vk, physicalDevice, surface, out supportsImmediate, out supportsMailbox);
         state = new() { DepthFormat = SelectDepthFormat(vk, physicalDevice) };
-        Build(requestedSize, vsync);
+        Build(requestedSize, vsyncMode);
     }
 
-    internal void Recreate(Vec2u requestedSize, bool vsync)
+    internal void Recreate(Vec2u requestedSize, VSyncMode vsyncMode)
     {
         vk.DeviceWaitIdle(device).EnsureSuccess("vkDeviceWaitIdle");
-        Build(requestedSize, vsync);
+        Build(requestedSize, vsyncMode);
     }
 
     public void Dispose()
@@ -58,19 +61,24 @@ internal unsafe class VulkanSwapchain : IDisposable
         DestroyCurrent(destroySwapchain: true);
     }
 
-    private void Build(Vec2u requestedSize, bool vsync)
+    private void Build(Vec2u requestedSize, VSyncMode vsyncMode)
     {
         VkSurfaceCapabilitiesKHR caps = default;
         vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &caps).EnsureSuccess("vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
 
         var surfaceFormat = ChooseSurfaceFormat(vk, physicalDevice, surface);
-        var presentMode = ChoosePresentMode(vk, physicalDevice, surface, vsync);
+        var presentMode = ChoosePresentMode(vsyncMode);
         var extent = ChooseExtent(caps, requestedSize);
 
         var imageCount = caps.MinImageCount + 1;
 
         if (caps.MaxImageCount > 0 && imageCount > caps.MaxImageCount)
             imageCount = caps.MaxImageCount;
+
+        var imageUsage = VkImageUsageFlags.ColorAttachment | VkImageUsageFlags.TransferSrc;
+
+        if ((caps.SupportedUsageFlags & VkImageUsageFlags.TransferDst) != 0)
+            imageUsage |= VkImageUsageFlags.TransferDst;
 
         var oldSwapchain = state.Swapchain;
         var createInfo = new VkSwapchainCreateInfoKHR
@@ -81,7 +89,7 @@ internal unsafe class VulkanSwapchain : IDisposable
             ImageColorSpace = surfaceFormat.ColorSpace,
             ImageExtent = extent,
             ImageArrayLayers = 1,
-            ImageUsage = VkImageUsageFlags.ColorAttachment | VkImageUsageFlags.TransferSrc,
+            ImageUsage = imageUsage,
             ImageSharingMode = VkSharingMode.Exclusive,
             PreTransform = caps.CurrentTransform,
             CompositeAlpha = ChooseCompositeAlpha(caps),
@@ -256,11 +264,22 @@ internal unsafe class VulkanSwapchain : IDisposable
         return formats[0];
     }
 
-    private static VkPresentModeKHR ChoosePresentMode(Vk vk, VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, bool vsync)
+    private VkPresentModeKHR ChoosePresentMode(VSyncMode mode) => mode switch
     {
-        if (vsync)
-            return VkPresentModeKHR.FifoKhr;
+        VSyncMode.On => VkPresentModeKHR.FifoKhr,
+        VSyncMode.Off => supportsImmediate
+            ? VkPresentModeKHR.ImmediateKhr
+            : (supportsMailbox ? VkPresentModeKHR.MailboxKhr : VkPresentModeKHR.FifoKhr),
+        _ => VkPresentModeKHR.FifoKhr,
+    };
 
+    private static void QueryPresentModeSupport(
+        Vk vk,
+        VkPhysicalDevice physicalDevice,
+        VkSurfaceKHR surface,
+        out bool immediate,
+        out bool mailbox)
+    {
         uint count = 0;
         vk.GetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &count, null).EnsureSuccess("vkGetPhysicalDeviceSurfacePresentModesKHR");
         var modes = new VkPresentModeKHR[count];
@@ -268,13 +287,8 @@ internal unsafe class VulkanSwapchain : IDisposable
         fixed (VkPresentModeKHR* pModes = modes)
             vk.GetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &count, pModes).EnsureSuccess("vkGetPhysicalDeviceSurfacePresentModesKHR");
 
-        if (modes.Contains(VkPresentModeKHR.MailboxKhr))
-            return VkPresentModeKHR.MailboxKhr;
-
-        if (modes.Contains(VkPresentModeKHR.ImmediateKhr))
-            return VkPresentModeKHR.ImmediateKhr;
-
-        return VkPresentModeKHR.FifoKhr;
+        immediate = modes.Contains(VkPresentModeKHR.ImmediateKhr);
+        mailbox = modes.Contains(VkPresentModeKHR.MailboxKhr);
     }
 
     private static VkExtent2D ChooseExtent(VkSurfaceCapabilitiesKHR caps, Vec2u requestedSize)

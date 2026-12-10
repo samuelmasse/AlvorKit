@@ -42,6 +42,7 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     public Vec2i WindowPosition { get; set; }
     public Vec2 ContentScale { get; set; } = Vec2.One;
     public int LastRefreshRate { get; private set; }
+    public bool Decorated { get; private set; } = true;
     public Vec2u WindowSize => clientSize;
 
     private static GlfwMonitor[] CreateMonitors()
@@ -78,6 +79,8 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
         ypos = WindowPosition.Y;
     }
 
+    public override void SetWindowPos(GlfwWindow window, int xpos, int ypos) => WindowPosition = new(xpos, ypos);
+
     public override void GetWindowSize(GlfwWindow window, out int width, out int height)
     {
         width = ((int)clientSize.X);
@@ -87,12 +90,18 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     public override void SetWindowSize(GlfwWindow window, int width, int height)
     {
         var scale = new Vec2(
-            framebufferSize.X / (float)clientSize.X,
-            framebufferSize.Y / (float)clientSize.Y);
+            clientSize.X > 0 ? framebufferSize.X / (float)clientSize.X : 1f,
+            clientSize.Y > 0 ? framebufferSize.Y / (float)clientSize.Y : 1f);
         clientSize = (((uint)width), ((uint)height));
         framebufferSize = new(
             (uint)MathF.Round(width * scale.X),
             (uint)MathF.Round(height * scale.Y));
+
+        if (framebufferSizeCallback != 0)
+        {
+            var callback = Marshal.GetDelegateForFunctionPointer<GlfwFramebufferSizeDelegate>(framebufferSizeCallback);
+            callback(window, (int)framebufferSize.X, (int)framebufferSize.Y);
+        }
     }
 
     public override void GetFramebufferSize(GlfwWindow window, out int width, out int height)
@@ -192,7 +201,15 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     }
 
     public override int GetWindowAttrib(GlfwWindow window, int attrib) =>
-        (attrib == (int)GlfwWindowHint.Focused && IsFocused) || (attrib == (int)GlfwWindowHint.Visible && isVisible) ? 1 : 0;
+        (attrib == (int)GlfwWindowHint.Focused && IsFocused)
+        || (attrib == (int)GlfwWindowHint.Visible && isVisible)
+        || (attrib == (int)GlfwWindowHint.Decorated && Decorated) ? 1 : 0;
+
+    public override void SetWindowAttrib(GlfwWindow window, int attrib, int value)
+    {
+        if (attrib == (int)GlfwWindowHint.Decorated)
+            Decorated = value != 0;
+    }
 
     public override GlfwMonitor GetPrimaryMonitor() => new((nint)2);
 
@@ -248,10 +265,11 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
 
     public override void GetMonitorWorkarea(GlfwMonitor monitor, out int xpos, out int ypos, out int width, out int height)
     {
-        xpos = 0;
+        var isPrimary = monitor == monitors[0];
+        xpos = isPrimary ? 0 : 1920;
         ypos = 0;
-        width = 1920;
-        height = 1080;
+        width = isPrimary ? 1920 : 3840;
+        height = isPrimary ? 1080 : 2160;
     }
 
     public override void GetMonitorContentScale(GlfwMonitor monitor, out float xscale, out float yscale)

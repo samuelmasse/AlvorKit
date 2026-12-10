@@ -133,15 +133,15 @@ public class WindowLoopTest
 
         Assert.AreEqual(1, updateInvoked);
         Assert.AreEqual(1, renderInvoked);
-        Assert.IsFalse(screen.IsVSyncEnabled);
-        Assert.IsTrue(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
+        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
 
         host.IsFocused = true;
         host.RaiseUpdate();
 
         Assert.AreEqual(2, updateInvoked);
-        Assert.IsFalse(screen.IsVSyncEnabled);
-        Assert.IsFalse(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
+        Assert.AreEqual(VSyncMode.Off, host.VSyncMode);
     }
 
     [TestMethod]
@@ -231,9 +231,9 @@ public class WindowLoopTest
         host.RaiseRender();
 
         Assert.IsTrue(screen.IsFullscreen);
-        Assert.IsTrue(screen.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.On, screen.VSyncMode);
         Assert.AreEqual(WindowState.Fullscreen, host.WindowState);
-        Assert.IsTrue(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
     }
 
     [TestMethod]

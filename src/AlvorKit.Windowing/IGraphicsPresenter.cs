@@ -1,11 +1,11 @@
 namespace AlvorKit;
 
-/// <summary>Presents completed frames and applies vertical synchronization for a graphics backend.</summary>
+/// <summary>Presents completed frames and applies presentation synchronization for a graphics backend.</summary>
 public interface IGraphicsPresenter
 {
     /// <summary>Presents the rendered frame to the window surface.</summary>
     void Present();
 
-    /// <summary>Applies vertical synchronization state for subsequent presents.</summary>
-    void SetVSync(bool enabled);
+    /// <summary>Applies presentation synchronization mode for subsequent presents.</summary>
+    void SetVSyncMode(VSyncMode mode);
 }

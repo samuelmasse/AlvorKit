@@ -45,7 +45,7 @@ public interface IWindowHost
     /// <summary>Gets whether the hosted window currently has input focus.</summary>
     bool IsFocused { get; }
 
-    /// <summary>Gets whether the hosted window is currently fullscreen.</summary>
+    /// <summary>Gets whether the hosted window is currently borderless fullscreen.</summary>
     bool IsFullscreen { get; }
 
     /// <summary>Gets or sets whether the hosted window is visible.</summary>
@@ -60,6 +60,9 @@ public interface IWindowHost
     /// <summary>Gets the window horizontal content scale.</summary>
     float MonitorScale { get; }
 
+    /// <summary>Gets or sets the zero-based display index hosting this window.</summary>
+    int MonitorIndex { get; set; }
+
     /// <summary>Gets or sets the current cursor position in drawable client coordinates.</summary>
     Vec2 MousePosition { get; set; }
 
@@ -72,14 +75,23 @@ public interface IWindowHost
     /// <summary>Gets or sets the requested visual cursor shape.</summary>
     CursorShape CursorShape { get; set; }
 
-    /// <summary>Gets or sets whether vertical synchronization is enabled for buffer swaps.</summary>
-    bool IsVSyncEnabled { get; set; }
+    /// <summary>Gets or sets the active presentation synchronization mode.</summary>
+    VSyncMode VSyncMode { get; set; }
+
+    /// <summary>Gets or sets the foreground frame-rate cap in frames per second (0 disables capping).</summary>
+    int MaxFps { get; set; }
+
+    /// <summary>Gets or sets the unfocused background frame-rate cap in frames per second (0 matches foreground).</summary>
+    int BackgroundMaxFps { get; set; }
 
     /// <summary>Gets or sets the window title.</summary>
     string Title { get; set; }
 
     /// <summary>Gets or sets the clipboard text for this window.</summary>
     string Clipboard { get; set; }
+
+    /// <summary>Populates <paramref name="destination"/> with all currently connected monitors.</summary>
+    void GetMonitors(List<MonitorInfo> destination);
 
     /// <summary>Requests that the window close.</summary>
     void Close();

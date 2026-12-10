@@ -1,8 +1,8 @@
 namespace AlvorKit;
 
-/// <summary>Opt-in root setup that restores and saves window placement (mode, monitor, and proportional bounds).</summary>
-/// <param name="filePath">Path to the TOML file storing persisted window placement.</param>
-public class WindowPlacementSetup(string filePath) : IRootSetup
+/// <summary>Opt-in root setup that restores and persists window mode, display, bounds, VSync, and FPS limits.</summary>
+/// <param name="filePath">Path to the TOML file storing persisted window configuration.</param>
+public class WindowConfigSetup(string filePath) : IRootSetup
 {
     private readonly string path = ValidatePath(filePath);
 
@@ -12,7 +12,7 @@ public class WindowPlacementSetup(string filePath) : IRootSetup
         if (RootLoop.IsAgentEnvironmentPresent())
             return;
 
-        var tracker = new WindowPlacementTracker(
+        var tracker = new WindowConfigTracker(
             root.Get<Glfw>(),
             root.Get<GlfwWindow>(),
             root.Get<IWindowHost>(),

@@ -8,5 +8,5 @@ public class GlfwOpenGLPresenter(Glfw glfw, GlfwWindow window) : IGraphicsPresen
     public void Present() => glfw.SwapBuffers(window);
 
     /// <inheritdoc />
-    public void SetVSync(bool enabled) => glfw.SwapInterval(enabled ? 1 : 0);
+    public void SetVSyncMode(VSyncMode mode) => glfw.SwapInterval(mode == VSyncMode.Off ? 0 : 1);
 }

@@ -1,13 +1,7 @@
 namespace AlvorKit;
 
-/// <summary>Restores, tracks, and saves GLFW window placement across desktop launches.</summary>
-/// <param name="glfw">GLFW binding used to inspect monitors and apply window bounds.</param>
-/// <param name="window">Native GLFW window handle owned by the host loop.</param>
-/// <param name="host">Window host supplying state transitions and move/resize events.</param>
-/// <param name="screen">High-level screen controller used to sync size, maximize, and fullscreen state.</param>
-/// <param name="log">Diagnostic logger used when saved placement files cannot be read or written.</param>
-/// <param name="filePath">Target TOML file path where window placement is persisted.</param>
-internal class WindowPlacementTracker(
+/// <summary>Restores, tracks, and saves GLFW window placement, VSync mode, and FPS limits across desktop launches.</summary>
+internal class WindowConfigTracker(
     Glfw glfw,
     GlfwWindow window,
     IWindowHost host,
@@ -17,11 +11,11 @@ internal class WindowPlacementTracker(
 {
     private readonly List<WindowMonitorArea> monitorScratch = [];
     private WindowState lastNonMinimizedMode = WindowState.Normal;
-    private WindowPlacement? lastNormalPlacement;
+    private WindowConfig? lastNormalConfig;
     private WindowMonitorArea? lastKnownMonitor;
     private bool attached;
 
-    /// <summary>Loads persisted placement from disk if present and applies it before the window is shown.</summary>
+    /// <summary>Loads persisted window config from disk if present and applies it before the window is shown.</summary>
     internal void Restore()
     {
         if (!TrySnapshotMonitors(out var primaryIndex))
@@ -41,19 +35,19 @@ internal class WindowPlacementTracker(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.Warn("Could not read window placement from '{0}': {1}", filePath, ex.Message);
+            log.Warn("Could not read window config from '{0}': {1}", filePath, ex.Message);
             CaptureLiveState(primaryIndex);
             return;
         }
 
-        if (!WindowPlacementStore.TryParse(text, out var placement))
+        if (!WindowConfigStore.TryParse(text, out var config))
         {
-            log.Warn("Ignoring invalid window placement file '{0}'.", filePath);
+            log.Warn("Ignoring invalid window config file '{0}'.", filePath);
             CaptureLiveState(primaryIndex);
             return;
         }
 
-        ApplyPlacement(placement, primaryIndex);
+        ApplyConfig(config, primaryIndex);
     }
 
     /// <summary>Subscribes to window move and resize events so normal bounds stay recorded before maximize or minimize.</summary>
@@ -67,7 +61,7 @@ internal class WindowPlacementTracker(
         host.Resize += OnWindowResized;
     }
 
-    /// <summary>Detaches event handlers and persists the final non-minimized window placement to disk.</summary>
+    /// <summary>Detaches event handlers and persists the final non-minimized window configuration to disk.</summary>
     internal void Save()
     {
         Detach();
@@ -75,9 +69,9 @@ internal class WindowPlacementTracker(
         if (TrySnapshotMonitors(out var primaryIndex))
             CaptureLiveState(primaryIndex);
 
-        var placement = BuildPlacementToSave();
+        var config = BuildConfigToSave();
 
-        if (placement == null)
+        if (config == null)
             return;
 
         try
@@ -87,11 +81,11 @@ internal class WindowPlacementTracker(
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
 
-            File.WriteAllText(filePath, WindowPlacementStore.Serialize(placement));
+            File.WriteAllText(filePath, WindowConfigStore.Serialize(config));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.Warn("Could not write window placement to '{0}': {1}", filePath, ex.Message);
+            log.Warn("Could not write window config to '{0}': {1}", filePath, ex.Message);
         }
     }
 
@@ -115,26 +109,29 @@ internal class WindowPlacementTracker(
             CaptureLiveState(primaryIndex);
     }
 
-    private void ApplyPlacement(WindowPlacement placement, int primaryIndex)
+    private void ApplyConfig(WindowConfig config, int primaryIndex)
     {
         var monitors = CollectionsMarshal.AsSpan(monitorScratch);
-        var targetMonitor = WindowPlacementMath.ResolveMonitor(monitors, primaryIndex, placement.Monitor, placement.MonitorIndex);
+        var targetMonitor = WindowConfigMath.ResolveMonitor(monitors, primaryIndex, config.Monitor, config.MonitorIndex);
         var frame = ReadFrameInsets();
-        var bounds = placement.Mode == WindowState.Normal
-            ? WindowPlacementMath.ResolveNormalBounds(placement, targetMonitor, frame)
-            : WindowPlacementMath.CenterDefault(targetMonitor.WorkPosition, targetMonitor.WorkSize, frame);
+        var bounds = config.Mode == WindowState.Normal
+            ? WindowConfigMath.ResolveNormalBounds(config, targetMonitor, frame)
+            : WindowConfigMath.CenterDefault(targetMonitor.WorkPosition, targetMonitor.WorkSize, frame);
 
         glfw.SetWindowSize(window, bounds.ClientSize.X, bounds.ClientSize.Y);
         glfw.SetWindowPos(window, bounds.ClientPosition.X, bounds.ClientPosition.Y);
         screen.Size = host.ClientSize;
+        screen.VSyncMode = config.VSync;
+        screen.MaxFps = config.MaxFps;
+        screen.BackgroundMaxFps = config.BackgroundMaxFps;
 
         lastKnownMonitor = targetMonitor;
-        lastNonMinimizedMode = placement.Mode;
-        lastNormalPlacement = WindowPlacementMath.CaptureNormal(bounds, frame, targetMonitor);
+        lastNonMinimizedMode = config.Mode;
+        lastNormalConfig = WindowConfigMath.CaptureNormal(bounds, frame, targetMonitor, screen.VSyncMode, screen.MaxFps, screen.BackgroundMaxFps);
 
-        if (placement.Mode == WindowState.Maximized)
+        if (config.Mode == WindowState.Maximized)
             screen.Maximize();
-        else if (placement.Mode == WindowState.Fullscreen)
+        else if (config.Mode == WindowState.Fullscreen)
             screen.IsFullscreen = true;
     }
 
@@ -146,24 +143,24 @@ internal class WindowPlacementTracker(
             return;
 
         lastNonMinimizedMode = liveMode;
-        var frame = ReadFrameInsets();
+        var frame = liveMode == WindowState.Fullscreen ? default : ReadFrameInsets();
         var bounds = ReadClientBounds();
-        var monitor = ResolveCurrentMonitor(primaryIndex, bounds, frame);
+        var monitor = WindowConfigMath.FindMonitorForWindow(CollectionsMarshal.AsSpan(monitorScratch), primaryIndex, bounds, frame);
         lastKnownMonitor = monitor;
 
         if (liveMode == WindowState.Normal && bounds.ClientSize.X > 0 && bounds.ClientSize.Y > 0)
-            lastNormalPlacement = WindowPlacementMath.CaptureNormal(bounds, frame, monitor);
+            lastNormalConfig = WindowConfigMath.CaptureNormal(bounds, frame, monitor, screen.VSyncMode, screen.MaxFps, screen.BackgroundMaxFps);
     }
 
-    private WindowPlacement? BuildPlacementToSave()
+    private WindowConfig? BuildConfigToSave()
     {
-        if (lastNonMinimizedMode == WindowState.Normal)
-            return lastNormalPlacement;
+        if (lastNonMinimizedMode == WindowState.Normal && lastNormalConfig != null)
+            return lastNormalConfig with { VSync = screen.VSyncMode, MaxFps = screen.MaxFps, BackgroundMaxFps = screen.BackgroundMaxFps };
 
         if (lastKnownMonitor == null)
             return null;
 
-        return WindowPlacementMath.CaptureMode(lastNonMinimizedMode, lastKnownMonitor.Value);
+        return WindowConfigMath.CaptureMode(lastNonMinimizedMode, lastKnownMonitor.Value, screen.VSyncMode, screen.MaxFps, screen.BackgroundMaxFps);
     }
 
     private WindowState ResolveLiveMode()
@@ -171,36 +168,13 @@ internal class WindowPlacementTracker(
         if (host.IsFullscreen || host.WindowState == WindowState.Fullscreen)
             return WindowState.Fullscreen;
 
-        var isMinimized = host.WindowState == WindowState.Minimized || glfw.GetWindowAttrib(window, GlfwWindowHint.Iconified) != 0;
-
-        if (isMinimized)
+        if (host.WindowState == WindowState.Minimized || glfw.GetWindowAttrib(window, GlfwWindowHint.Iconified) != 0)
             return WindowState.Minimized;
 
-        var isMaximized = host.WindowState == WindowState.Maximized || glfw.GetWindowAttrib(window, GlfwWindowHint.Maximized) != 0;
-
-        if (isMaximized)
+        if (host.WindowState == WindowState.Maximized || glfw.GetWindowAttrib(window, GlfwWindowHint.Maximized) != 0)
             return WindowState.Maximized;
 
         return WindowState.Normal;
-    }
-
-    private WindowMonitorArea ResolveCurrentMonitor(int primaryIndex, WindowBounds bounds, WindowFrameInsets frame)
-    {
-        var monitors = CollectionsMarshal.AsSpan(monitorScratch);
-        var attachedMonitor = glfw.GetWindowMonitor(window);
-
-        if (attachedMonitor != default)
-        {
-            var rawMonitors = glfw.GetMonitors();
-
-            for (var i = 0; i < rawMonitors.Length && i < monitors.Length; i++)
-            {
-                if (rawMonitors[i] == attachedMonitor)
-                    return monitors[i];
-            }
-        }
-
-        return WindowPlacementMath.FindMonitorForWindow(monitors, primaryIndex, bounds, frame);
     }
 
     private bool TrySnapshotMonitors(out int primaryIndex)

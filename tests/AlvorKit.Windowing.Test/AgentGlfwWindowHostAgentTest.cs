@@ -55,7 +55,7 @@ public class AgentGlfwWindowHostAgentTest
     [TestMethod]
     public void AgentGlfwWindowHost_UpdateWithMouseDelta_PansPerUpdate()
     {
-        var host = CreateAgent(new(100, 100), "mouse test", false, true);
+        var host = CreateAgent(new(100, 100), "mouse test", false, VSyncMode.On);
         var loop = new WindowLoop(host);
         var mouse = new Mouse(loop);
         var input = new WindowInput(loop);
@@ -118,7 +118,7 @@ public class AgentGlfwWindowHostAgentTest
     [TestMethod]
     public void AgentGlfwWindowHost_Properties_Work()
     {
-        var host = CreateAgent(new(3, 4), "agent", false, false, 2f);
+        var host = CreateAgent(new(3, 4), "agent", false, VSyncMode.Off, 2f);
 
         host.IsVisible = true;
         host.ClientSize = new(5, 7);
@@ -126,7 +126,7 @@ public class AgentGlfwWindowHostAgentTest
         host.WindowState = WindowState.Fullscreen;
         host.CursorMode = CursorMode.Disabled;
         host.CursorShape = CursorShape.Crosshair;
-        host.IsVSyncEnabled = true;
+        host.VSyncMode = VSyncMode.On;
         host.Title = "renamed";
         Assert.IsTrue(host.IsVisible);
         Assert.IsTrue(host.IsFocused);
@@ -137,7 +137,7 @@ public class AgentGlfwWindowHostAgentTest
         Assert.AreEqual(new Vec2(5, 6), host.MousePosition);
         Assert.AreEqual(CursorMode.Disabled, host.CursorMode);
         Assert.AreEqual(CursorShape.Crosshair, host.CursorShape);
-        Assert.IsTrue(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
         Assert.AreEqual("renamed", host.Title);
     }
 
@@ -281,12 +281,12 @@ public class AgentGlfwWindowHostAgentTest
         Vec2u? clientSize = null,
         string title = "AlvorKit.Windowing",
         bool isVisible = false,
-        bool isVSyncEnabled = true,
+        VSyncMode vsyncMode = VSyncMode.On,
         float monitorScale = 1f)
     {
         var size = clientSize ?? new(800, 600);
         var glfw = new WindowingTestGlfw(size, isVisible);
         IFramebufferCapture capture = new DelegateFramebufferCapture(s => new byte[(int)s.X * (int)s.Y * 4]);
-        return new(glfw, glfw.Window, capture, size, title, isVisible, isVSyncEnabled, monitorScale);
+        return new(glfw, glfw.Window, capture, size, title, isVisible, vsyncMode, monitorScale);
     }
 }

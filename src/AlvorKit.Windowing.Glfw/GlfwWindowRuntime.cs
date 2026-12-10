@@ -4,6 +4,9 @@ namespace AlvorKit;
 [ExcludeFromCodeCoverage]
 internal class GlfwWindowRuntime
 {
+    /// <summary>Default unfocused background frame-rate cap in frames per second.</summary>
+    internal const int DefaultBackgroundMaxFps = 30;
+
     private readonly Glfw glfw;
     private readonly GlfwWindow window;
     private readonly IGraphicsPresenter presenter;
@@ -22,13 +25,14 @@ internal class GlfwWindowRuntime
     internal bool IsExiting => glfw.WindowShouldClose(window);
     /// <summary>Gets whether GLFW reports the window is focused.</summary>
     internal bool IsFocused => flags.IsFocused;
-    /// <summary>Gets whether the runtime has placed the window in fullscreen mode.</summary>
+    /// <summary>Gets whether the runtime has placed the window in borderless fullscreen mode.</summary>
     internal bool IsFullscreen => mode.IsFullscreen;
     /// <summary>Gets the current monitor work area size in drawable pixels.</summary>
     internal Vec2u MonitorSize => sizes.MonitorWorkareaSize;
     /// <summary>Gets the window horizontal content scale.</summary>
     internal float MonitorScale => sizes.MonitorContentScale;
-
+    /// <summary>Gets or sets the zero-based display index hosting the window.</summary>
+    internal int MonitorIndex { get => mode.GetMonitorIndex(); set => mode.SetMonitorIndex(value); }
     /// <summary>Gets or sets whether the GLFW window is visible.</summary>
     internal bool IsVisible { get => flags.IsVisible; set => SetVisible(value); }
     /// <summary>Gets or sets the drawable client size.</summary>
@@ -41,8 +45,12 @@ internal class GlfwWindowRuntime
     internal CursorMode CursorMode { get => cursor.Mode; set => cursor.SetMode(value, flags.IsFocused); }
     /// <summary>Gets or sets the last requested visual cursor shape represented by a GLFW cursor handle.</summary>
     internal CursorShape CursorShape { get => cursor.Shape; set => cursor.SetShape(value); }
-    /// <summary>Gets or sets the last requested swap interval state.</summary>
-    internal bool IsVSyncEnabled { get => flags.IsVSyncEnabled; set => SetVSync(value); }
+    /// <summary>Gets or sets the active presentation synchronization mode.</summary>
+    internal VSyncMode VSyncMode { get => flags.VSyncMode; set => SetVSyncMode(value); }
+    /// <summary>Gets or sets the foreground frame-rate cap in frames per second (0 disables capping).</summary>
+    internal int MaxFps { get => flags.MaxFps; set => flags.MaxFps = Math.Max(0, value); }
+    /// <summary>Gets or sets the unfocused background frame-rate cap in frames per second (0 matches foreground).</summary>
+    internal int BackgroundMaxFps { get => flags.BackgroundMaxFps; set => flags.BackgroundMaxFps = Math.Max(0, value); }
     /// <summary>Gets or sets the last requested window title.</summary>
     internal string Title { get => title; set => SetTitle(value); }
     /// <summary>Gets or sets the GLFW clipboard text for this window.</summary>
@@ -64,11 +72,14 @@ internal class GlfwWindowRuntime
         cursor = new(glfw, window);
         flags.IsFocused = glfw.GetWindowAttrib(window, GlfwWindowHint.Focused) != 0;
         flags.IsVisible = glfw.GetWindowAttrib(window, GlfwWindowHint.Visible) != 0;
+        flags.VSyncMode = VSyncMode.Off;
+        flags.BackgroundMaxFps = DefaultBackgroundMaxFps;
     }
 
+    /// <summary>Populates <paramref name="destination"/> with all currently connected monitors.</summary>
+    internal void GetMonitors(List<MonitorInfo> destination) => mode.GetMonitors(destination);
     /// <summary>Marks the GLFW window for closing.</summary>
     internal void Close() => glfw.SetWindowShouldClose(window, true);
-
     /// <summary>Presents the current frame through the configured graphics presenter.</summary>
     internal void SwapBuffers() => presenter.Present();
 
@@ -143,51 +154,47 @@ internal class GlfwWindowRuntime
         }
     }
 
-    /// <summary>Releases standard cursor handles created by this runtime.</summary>
+    /// <summary>Releases cursor and timer resources created by this runtime.</summary>
     internal void Dispose()
     {
         if (flags.Disposed)
             return;
 
         flags.Disposed = true;
+        pump.Dispose();
         cursor.Dispose();
     }
 
-    /// <summary>Runs the GLFW polling loop and forwards update and render frames.</summary>
+    /// <summary>Runs the GLFW polling loop with precision frame pacing.</summary>
     internal void Run(
         Action beforePollEvents,
         Action afterPollEvents,
         Action<WindowFrameEvent> updateFrame,
         Action<WindowFrameEvent> renderFrame) =>
-        pump.Run(beforePollEvents, afterPollEvents, updateFrame, renderFrame);
+        pump.Run(
+            beforePollEvents,
+            afterPollEvents,
+            updateFrame,
+            renderFrame,
+            () => FramePacer.ResolveEffectiveLimit(flags.IsFocused, flags.MaxFps, flags.BackgroundMaxFps));
 
     /// <summary>Clears a native close request that was discarded during an exclusive reservation.</summary>
     internal void CancelClose() => glfw.SetWindowShouldClose(window, false);
-
     /// <summary>Accepts a GLFW focus callback, updates cached focus state, and reconciles cursor capture.</summary>
-    internal void AcceptFocus(bool value)
-    {
-        flags.IsFocused = value;
-        cursor.SyncFocus(value);
-    }
-
+    internal void AcceptFocus(bool value) { flags.IsFocused = value; cursor.SyncFocus(value); }
     /// <summary>Accepts a GLFW iconify callback and updates the cached observed window state.</summary>
     internal void AcceptIconify(bool value) => mode.AcceptIconify(value);
-
     /// <summary>Accepts a GLFW maximize callback and updates the cached observed window state.</summary>
     internal void AcceptMaximize(bool value) => mode.AcceptMaximize(value);
-
     /// <summary>Converts GLFW window coordinates to drawable framebuffer coordinates.</summary>
     internal Vec2 WindowToFramebuffer(Vec2 value) => sizes.WindowToFramebuffer(value);
 
-    /// <summary>Reads the GLFW cursor position and converts it to drawable framebuffer coordinates.</summary>
     private Vec2 GetMousePosition()
     {
         glfw.GetCursorPos(window, out var x, out var y);
         return sizes.WindowToFramebuffer(new((float)x, (float)y));
     }
 
-    /// <summary>Moves the GLFW cursor to the corresponding window position when the window is focused.</summary>
     private void SetMousePosition(Vec2 value)
     {
         if (!flags.IsFocused)
@@ -197,7 +204,6 @@ internal class GlfwWindowRuntime
         glfw.SetCursorPos(window, position.X, position.Y);
     }
 
-    /// <summary>Applies the requested visibility through GLFW show and hide calls.</summary>
     private void SetVisible(bool value)
     {
         if (flags.IsVisible == value)
@@ -215,17 +221,18 @@ internal class GlfwWindowRuntime
         flags.IsVisible = value;
     }
 
-    /// <summary>Applies the requested vertical synchronization state when it differs from the cached state.</summary>
-    private void SetVSync(bool value)
+    private void SetVSyncMode(VSyncMode value)
     {
-        if (flags.IsVSyncEnabled == value)
+        if (!Enum.IsDefined(value))
+            throw new ArgumentOutOfRangeException(nameof(value), value, "VSync mode must be a defined value.");
+        if (flags.HasAppliedVSync && flags.VSyncMode == value)
             return;
 
-        presenter.SetVSync(value);
-        flags.IsVSyncEnabled = value;
+        presenter.SetVSyncMode(value);
+        flags.VSyncMode = value;
+        flags.HasAppliedVSync = true;
     }
 
-    /// <summary>Applies the requested title when it differs from the cached requested title.</summary>
     private void SetTitle(string value)
     {
         if (title == value)
@@ -235,11 +242,5 @@ internal class GlfwWindowRuntime
         title = value;
     }
 
-    private struct WindowFlags
-    {
-        public bool IsFocused;
-        public bool IsVisible;
-        public bool IsVSyncEnabled;
-        public bool Disposed;
-    }
+    private struct WindowFlags { public bool IsFocused, IsVisible, Disposed, HasAppliedVSync; public VSyncMode VSyncMode; public int MaxFps, BackgroundMaxFps; }
 }

@@ -124,7 +124,7 @@ public static class RootLoop
     {
         glfw.GetWindowFrameSize(window, out var left, out var top, out var right, out var bottom);
         var frame = new WindowFrameInsets(Math.Max(0, left), Math.Max(0, top), Math.Max(0, right), Math.Max(0, bottom));
-        var centered = WindowPlacementMath.CenterDefault(workPosition, workSize, frame);
+        var centered = WindowConfigMath.CenterDefault(workPosition, workSize, frame);
         glfw.SetWindowSize(window, centered.ClientSize.X, centered.ClientSize.Y);
         glfw.SetWindowPos(window, centered.ClientPosition.X, centered.ClientPosition.Y);
     }
@@ -151,6 +151,7 @@ public static class RootLoop
         using var fileDialogs = new GlfwFileDialogHost(glfw, nativeWindow);
         using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, session, session, audio as IOfflineAudioSinkHost);
         windowHost.Title = title;
+        ApplyOptimalDisplayDefaults(windowHost);
         RootWindowIcon.Apply(windowHost);
         var window = new WindowLoop(windowHost);
 
@@ -162,6 +163,14 @@ public static class RootLoop
         ConfigureWindowServices(root, window, fileDialogs, session.Graphics2D);
         injector.Handler(root.Get<RootControlListInjector>());
         RunLoop(window, root, bootState, setups, configureRoot);
+    }
+
+    private static void ApplyOptimalDisplayDefaults(IWindowHost windowHost)
+    {
+        var (vsync, maxFps, bgMaxFps) = WindowScreen.ResolveOptimalDefaults();
+        windowHost.VSyncMode = vsync;
+        windowHost.MaxFps = maxFps;
+        windowHost.BackgroundMaxFps = bgMaxFps;
     }
 
     private static void ConfigureWindowServices(

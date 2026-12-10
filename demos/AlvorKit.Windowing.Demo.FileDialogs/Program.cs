@@ -38,7 +38,7 @@ var capture = new DelegateFramebufferCapture(size =>
 
     return topDown;
 });
-using var host = new AgentGlfwWindowHost(glfw, window, capture) { IsVSyncEnabled = true };
+using var host = new AgentGlfwWindowHost(glfw, window, capture) { VSyncMode = VSyncMode.On };
 using var fileDialogHost = new GlfwFileDialogHost(glfw, window);
 var dialogs = new FileDialogs(fileDialogHost);
 var loop = new WindowLoop(host);

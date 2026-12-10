@@ -7,14 +7,14 @@ public class AgentGlfwWindowHostTest
     [TestMethod]
     public void AgentGlfwWindowHost_WhenAgentPresent_DerivesFromGlfwHost()
     {
-        var host = CreateAgent(new(321, 234), "Game host", true, false);
+        var host = CreateAgent(new(321, 234), "Game host", true, VSyncMode.Off);
 
         Assert.IsInstanceOfType<GlfwWindowHost>(host);
         Assert.IsTrue(host.IsAgentMode);
         Assert.AreEqual(new Vec2u(321u, 234u), host.ClientSize);
         Assert.AreEqual("Game host", host.Title);
         Assert.IsTrue(host.IsVisible);
-        Assert.IsFalse(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.Off, host.VSyncMode);
     }
 
     /// <summary>Verifies that agent mode owns deterministic state directly on the GLFW-derived host.</summary>
@@ -29,7 +29,9 @@ public class AgentGlfwWindowHostTest
         host.WindowState = WindowState.Fullscreen;
         host.CursorMode = CursorMode.Hidden;
         host.CursorShape = CursorShape.Hand;
-        host.IsVSyncEnabled = false;
+        host.VSyncMode = VSyncMode.On;
+        host.MaxFps = 120;
+        host.BackgroundMaxFps = 20;
         host.Title = "Outer";
         host.Clipboard = "Board";
         host.SwapBuffers();
@@ -43,7 +45,9 @@ public class AgentGlfwWindowHostTest
         Assert.AreEqual(new Vec2(7, 8), host.MousePosition);
         Assert.AreEqual(CursorMode.Hidden, host.CursorMode);
         Assert.AreEqual(CursorShape.Hand, host.CursorShape);
-        Assert.IsFalse(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
+        Assert.AreEqual(120, host.MaxFps);
+        Assert.AreEqual(20, host.BackgroundMaxFps);
         Assert.AreEqual("Outer", host.Title);
         Assert.AreEqual("Board", host.Clipboard);
         Assert.AreEqual(1, host.SwapBuffersCount);
@@ -118,7 +122,7 @@ public class AgentGlfwWindowHostTest
         Vec2u clientSize,
         string title = "AlvorKit.Windowing",
         bool isVisible = false,
-        bool isVSyncEnabled = true,
+        VSyncMode vsyncMode = VSyncMode.On,
         IFramebufferCapture? capture = null,
         float monitorScale = 1f,
         TextReader? agentInput = null,
@@ -133,7 +137,7 @@ public class AgentGlfwWindowHostTest
             clientSize,
             title,
             isVisible,
-            isVSyncEnabled,
+            vsyncMode,
             monitorScale,
             agentInput,
             agentOutput,

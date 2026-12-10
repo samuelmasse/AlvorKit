@@ -38,6 +38,12 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     public override Vec2u MonitorSize => useAgent ? state.MonitorSize : base.MonitorSize;
     /// <inheritdoc />
     public override float MonitorScale => useAgent ? state.MonitorScale : base.MonitorScale;
+    /// <inheritdoc />
+    public override int MonitorIndex
+    {
+        get => IsSynthetic ? state.MonitorIndex : base.MonitorIndex;
+        set { if (IsSynthetic) state.MonitorIndex = Math.Max(0, value); else base.MonitorIndex = value; }
+    }
 
     /// <inheritdoc />
     public override bool IsVisible
@@ -70,10 +76,22 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         set { if (IsSynthetic) state.CursorShape = value; else base.CursorShape = value; }
     }
     /// <inheritdoc />
-    public override bool IsVSyncEnabled
+    public override VSyncMode VSyncMode
     {
-        get => IsSynthetic ? state.IsVSyncEnabled : base.IsVSyncEnabled;
-        set { if (IsSynthetic) state.IsVSyncEnabled = value; else base.IsVSyncEnabled = value; }
+        get => IsSynthetic ? state.VSyncMode : base.VSyncMode;
+        set { if (IsSynthetic) state.VSyncMode = value; else base.VSyncMode = value; }
+    }
+    /// <inheritdoc />
+    public override int MaxFps
+    {
+        get => IsSynthetic ? state.MaxFps : base.MaxFps;
+        set { if (IsSynthetic) state.MaxFps = Math.Max(0, value); else base.MaxFps = value; }
+    }
+    /// <inheritdoc />
+    public override int BackgroundMaxFps
+    {
+        get => IsSynthetic ? state.BackgroundMaxFps : base.BackgroundMaxFps;
+        set { if (IsSynthetic) state.BackgroundMaxFps = Math.Max(0, value); else base.BackgroundMaxFps = value; }
     }
     /// <inheritdoc />
     public override string Title
@@ -120,7 +138,7 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     {
         useAgent = IsAgentEnvironmentPresent();
         state = new(useAgent ? ReadAgentMonitorScale() : 1f);
-        state.Initialize(base.ClientSize, base.Title, base.IsVisible, base.IsVSyncEnabled);
+        state.Initialize(base.ClientSize, base.Title, base.IsVisible, base.VSyncMode);
 
         if (!useAgent)
         {
@@ -143,7 +161,7 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         Vec2u clientSize,
         string title = "AlvorKit.Windowing",
         bool isVisible = false,
-        bool isVSyncEnabled = true,
+        VSyncMode vsyncMode = VSyncMode.On,
         float monitorScale = 1f,
         TextReader? agentInput = null,
         TextWriter? agentOutput = null,
@@ -153,9 +171,22 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     {
         useAgent = true;
         state = new(monitorScale);
-        state.Initialize(clientSize, title, isVisible, isVSyncEnabled);
+        state.Initialize(clientSize, title, isVisible, vsyncMode);
         commandLoop = new(this, capture, audioSinkHost, agentInput, agentOutput, screenshotSave);
         agent = CreateEventDriver();
+    }
+
+    /// <inheritdoc />
+    public override void GetMonitors(List<MonitorInfo> destination)
+    {
+        if (!useAgent)
+        {
+            base.GetMonitors(destination);
+            return;
+        }
+
+        destination.Clear();
+        destination.Add(new("Agent Display", 0, Vec2i.Zero, ((int)state.MonitorSize.X, (int)state.MonitorSize.Y), 60, true));
     }
 
     /// <inheritdoc />
@@ -242,7 +273,7 @@ public class AgentGlfwWindowHost : GlfwWindowHost
 
     private void SnapshotNativeState()
     {
-        state.Initialize(base.ClientSize, base.Title, base.IsVisible, base.IsVSyncEnabled);
+        state.Initialize(base.ClientSize, base.Title, base.IsVisible, base.VSyncMode);
         state.WindowState = base.WindowState;
         state.CursorMode = base.CursorMode;
         state.CursorShape = base.CursorShape;

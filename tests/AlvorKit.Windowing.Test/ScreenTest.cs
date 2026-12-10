@@ -170,34 +170,103 @@ public class ScreenTest
     }
 
     [TestMethod]
-    public void Screen_VSync_CanToggle()
+    public void Screen_VSyncMode_TogglesBetweenOffAndOn()
     {
         var (host, loop) = WindowingTestFactory.Create();
         var screen = new WindowScreen(loop)
         {
-            IsVSyncEnabled = false
+            VSyncMode = VSyncMode.Off
         };
-        screen.ToggleVSync();
 
-        Assert.IsTrue(screen.IsVSyncEnabled);
-        Assert.IsTrue(host.IsVSyncEnabled);
+        screen.CycleVSyncMode();
+        Assert.AreEqual(VSyncMode.On, screen.VSyncMode);
+        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
 
-        screen.IsVSyncEnabled = true;
-        screen.ToggleVSync();
-
-        Assert.IsFalse(screen.IsVSyncEnabled);
-        Assert.IsFalse(host.IsVSyncEnabled);
+        screen.CycleVSyncMode();
+        Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
+        Assert.AreEqual(VSyncMode.Off, host.VSyncMode);
     }
 
     [TestMethod]
-    public void Screen_VSync_SetterIgnoresMatchingState()
+    public void Screen_VSyncMode_SetterIgnoresMatchingStateAndForwardsFpsLimits()
     {
         var (host, loop) = WindowingTestFactory.Create();
         var screen = new WindowScreen(loop);
-        host.IsVSyncEnabled = true;
+        host.VSyncMode = VSyncMode.On;
 
-        screen.IsVSyncEnabled = true;
+        screen.VSyncMode = VSyncMode.On;
+        screen.MaxFps = 144;
+        screen.BackgroundMaxFps = 15;
+        screen.MonitorIndex = 1;
 
-        Assert.IsTrue(host.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
+        Assert.AreEqual(144, host.MaxFps);
+        Assert.AreEqual(15, host.BackgroundMaxFps);
+        Assert.AreEqual(1, host.MonitorIndex);
+    }
+
+    /// <summary>Verifies default display settings select VSync Off, uncapped foreground, and 30 FPS background.</summary>
+    [TestMethod]
+    public void Screen_ApplyOptimalDefaults_PreservesLowLatencyDefaults()
+    {
+        var (_, loop) = WindowingTestFactory.Create();
+        var screen = new WindowScreen(loop)
+        {
+            VSyncMode = VSyncMode.On,
+            MaxFps = 144,
+            BackgroundMaxFps = 0,
+        };
+
+        screen.ApplyOptimalDefaults();
+        Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
+        Assert.AreEqual(0, screen.MaxFps);
+        Assert.AreEqual(30, screen.BackgroundMaxFps);
+    }
+
+    /// <summary>Verifies <see cref="WindowScreen.Restore"/> returns the window to normal state from maximized or fullscreen.</summary>
+    [TestMethod]
+    public void Screen_Restore_ExitsFullscreenAndMaximized()
+    {
+        var (_, loop) = WindowingTestFactory.Create();
+        var screen = new WindowScreen(loop);
+
+        screen.Maximize();
+        Assert.AreEqual(WindowState.Maximized, screen.WindowState);
+        screen.Restore();
+        Assert.AreEqual(WindowState.Normal, screen.WindowState);
+
+        screen.IsFullscreen = true;
+        Assert.AreEqual(WindowState.Fullscreen, screen.WindowState);
+        screen.Restore();
+        Assert.IsFalse(screen.IsFullscreen);
+        Assert.AreEqual(WindowState.Normal, screen.WindowState);
+    }
+
+    /// <summary>Verifies positive foreground and background FPS caps enforce safe minimums and step cleanly across 0.</summary>
+    [TestMethod]
+    public void Screen_FpsCaps_EnforceSafeFloorAndStepCleanly()
+    {
+        var (_, loop) = WindowingTestFactory.Create();
+        var screen = new WindowScreen(loop)
+        {
+            MaxFps = 1,
+            BackgroundMaxFps = 1,
+        };
+
+        Assert.AreEqual(WindowScreen.MinMaxFps, screen.MaxFps);
+        Assert.AreEqual(WindowScreen.MinBackgroundMaxFps, screen.BackgroundMaxFps);
+
+        screen.MaxFps = 0;
+        screen.BackgroundMaxFps = 0;
+        Assert.AreEqual(0, screen.MaxFps);
+        Assert.AreEqual(0, screen.BackgroundMaxFps);
+
+        Assert.AreEqual(30, WindowScreen.StepFpsCap(0, 1, WindowScreen.MinMaxFps, 1000));
+        Assert.AreEqual(0, WindowScreen.StepFpsCap(0, -1, WindowScreen.MinMaxFps, 1000));
+        Assert.AreEqual(31, WindowScreen.StepFpsCap(30, 1, WindowScreen.MinMaxFps, 1000));
+        Assert.AreEqual(0, WindowScreen.StepFpsCap(30, -1, WindowScreen.MinMaxFps, 1000));
+        Assert.AreEqual(30, WindowScreen.StepFpsCap(35, -10, WindowScreen.MinMaxFps, 1000));
+        Assert.AreEqual(15, WindowScreen.StepFpsCap(0, 1, WindowScreen.MinBackgroundMaxFps, 1000));
+        Assert.AreEqual(0, WindowScreen.StepFpsCap(15, -1, WindowScreen.MinBackgroundMaxFps, 1000));
     }
 }

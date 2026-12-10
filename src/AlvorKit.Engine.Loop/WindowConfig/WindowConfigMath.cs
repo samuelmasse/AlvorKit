@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Pure geometry calculations for centering, normalizing, and restoring window placement.</summary>
-internal static class WindowPlacementMath
+internal static class WindowConfigMath
 {
     internal const int MinimumClientWidth = 320;
     internal const int MinimumClientHeight = 200;
@@ -21,10 +21,13 @@ internal static class WindowPlacementMath
     }
 
     /// <summary>Normalizes a windowed outer-frame rectangle relative to its monitor work area.</summary>
-    internal static WindowPlacement CaptureNormal(
+    internal static WindowConfig CaptureNormal(
         WindowBounds bounds,
         WindowFrameInsets frame,
-        WindowMonitorArea monitor)
+        WindowMonitorArea monitor,
+        VSyncMode vsync,
+        int maxFps,
+        int backgroundMaxFps)
     {
         var workWidth = Math.Max(1, monitor.WorkSize.X);
         var workHeight = Math.Max(1, monitor.WorkSize.Y);
@@ -36,12 +39,17 @@ internal static class WindowPlacementMath
             (outerX - monitor.WorkPosition.X) / (float)workWidth,
             (outerY - monitor.WorkPosition.Y) / (float)workHeight);
         var size = new Vec2(outerWidth / (float)workWidth, outerHeight / (float)workHeight);
-        return new(WindowState.Normal, monitor.Name, monitor.Index, position, size);
+        return new(WindowState.Normal, monitor.Name, monitor.Index, position, size, vsync, Math.Max(0, maxFps), Math.Max(0, backgroundMaxFps));
     }
 
-    /// <summary>Creates a mode-only placement for maximized or fullscreen states without proportional bounds.</summary>
-    internal static WindowPlacement CaptureMode(WindowState mode, WindowMonitorArea monitor) =>
-        new(mode, monitor.Name, monitor.Index, null, null);
+    /// <summary>Creates a mode-only config for maximized or fullscreen states without proportional bounds.</summary>
+    internal static WindowConfig CaptureMode(
+        WindowState mode,
+        WindowMonitorArea monitor,
+        VSyncMode vsync,
+        int maxFps,
+        int backgroundMaxFps) =>
+        new(mode, monitor.Name, monitor.Index, null, null, vsync, Math.Max(0, maxFps), Math.Max(0, backgroundMaxFps));
 
     /// <summary>Selects the saved monitor by index and name, falling back to name match and then the primary monitor.</summary>
     internal static WindowMonitorArea ResolveMonitor(
@@ -110,15 +118,15 @@ internal static class WindowPlacementMath
 
     /// <summary>Converts saved proportional bounds into clamped client bounds inside <paramref name="monitor"/>.</summary>
     internal static WindowBounds ResolveNormalBounds(
-        WindowPlacement placement,
+        WindowConfig config,
         WindowMonitorArea monitor,
         WindowFrameInsets frame)
     {
-        if (placement.Position == null || placement.Size == null)
+        if (config.Position == null || config.Size == null)
             return CenterDefault(monitor.WorkPosition, monitor.WorkSize, frame);
 
-        var position = placement.Position.Value;
-        var size = placement.Size.Value;
+        var position = config.Position.Value;
+        var size = config.Size.Value;
 
         if (!IsFinite(position) || !IsFinite(size) || size.X <= 0f || size.Y <= 0f)
             return CenterDefault(monitor.WorkPosition, monitor.WorkSize, frame);

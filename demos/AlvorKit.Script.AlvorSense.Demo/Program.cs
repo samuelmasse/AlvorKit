@@ -34,7 +34,7 @@ var capture = new DelegateFramebufferCapture(size =>
 });
 using var host = new AgentGlfwWindowHost(glfw, window, capture)
 {
-    IsVSyncEnabled = true
+    VSyncMode = VSyncMode.On
 };
 var loop = new WindowLoop(host);
 var canvas = new WindowCanvas(loop);

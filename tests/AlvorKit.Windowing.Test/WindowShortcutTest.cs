@@ -25,7 +25,7 @@ public class WindowShortcutTest
 
         Assert.AreEqual(1, presses);
         Assert.IsFalse(screen.IsFullscreen);
-        Assert.IsFalse(screen.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
 
         host.RaiseKeyUp(Keys.F11);
         host.RaiseKeyUp(Keys.F12);
@@ -37,6 +37,6 @@ public class WindowShortcutTest
 
         Assert.AreEqual(2, presses);
         Assert.IsTrue(screen.IsFullscreen);
-        Assert.IsTrue(screen.IsVSyncEnabled);
+        Assert.AreEqual(VSyncMode.On, screen.VSyncMode);
     }
 }

@@ -38,7 +38,7 @@ var capture = new DelegateFramebufferCapture(size =>
 });
 using var host = new AgentGlfwWindowHost(glfw, window, capture)
 {
-    IsVSyncEnabled = true
+    VSyncMode = VSyncMode.On
 };
 var loop = new WindowLoop(host);
 var canvas = new WindowCanvas(loop);
@@ -63,7 +63,7 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
     var lastCanvasSize = Vec2u.Zero;
     var lastMousePosition = Vec2.Zero;
     var lastFullscreen = false;
-    var lastVSync = true;
+    var lastVSync = VSyncMode.On;
     var frameTime = 0d;
 
     BindDemoControls(controls);
@@ -73,7 +73,7 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
     loop.Frame += (dt) => frameTime = dt;
     loop.Render += Render;
 
-    screen.IsVSyncEnabled = true;
+    screen.VSyncMode = VSyncMode.On;
     screen.IsVisible = true;
     loop.Run();
 
@@ -101,11 +101,11 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
                 log.Debug($"Text '{rune}', clipboard '{input.Clipboard}'");
         }
 
-        if (screen.IsFullscreen != lastFullscreen || screen.IsVSyncEnabled != lastVSync)
+        if (screen.IsFullscreen != lastFullscreen || screen.VSyncMode != lastVSync)
         {
-            log.Info("Fullscreen {0}, vsync {1}", screen.IsFullscreen, screen.IsVSyncEnabled);
+            log.Info("Fullscreen {0}, vsync {1}", screen.IsFullscreen, screen.VSyncMode);
             lastFullscreen = screen.IsFullscreen;
-            lastVSync = screen.IsVSyncEnabled;
+            lastVSync = screen.VSyncMode;
         }
 
         if (controls["Previous"].Run() || mouse.IsMainPressed())

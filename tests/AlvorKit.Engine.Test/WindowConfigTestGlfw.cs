@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
-/// <summary>Minimal configurable GLFW fake for testing window placement across multi-monitor setups.</summary>
-internal class WindowPlacementTestGlfw : GlfwNoop
+/// <summary>Minimal configurable GLFW fake for testing window configuration across multi-monitor setups.</summary>
+internal class WindowConfigTestGlfw : GlfwNoop
 {
     private readonly GlfwMonitor[] monitors;
     private readonly GlfwVidMode[] videoModes;
@@ -14,6 +14,7 @@ internal class WindowPlacementTestGlfw : GlfwNoop
     private nint framebufferSizeCallback;
     private Vec2i windowPosition;
     private Vec2i windowSize;
+    private bool decorated = true;
     private bool maximized;
     private bool iconified;
     private int primaryIndex;
@@ -21,12 +22,13 @@ internal class WindowPlacementTestGlfw : GlfwNoop
     internal GlfwWindow Window => new((nint)1);
     internal Vec2i WindowPosition { get => windowPosition; set => windowPosition = value; }
     internal Vec2i WindowSize { get => windowSize; set => windowSize = value; }
+    internal bool Decorated => decorated;
     internal bool Maximized { get => maximized; set => maximized = value; }
     internal bool Iconified { get => iconified; set => iconified = value; }
     internal int PrimaryIndex { get => primaryIndex; set => primaryIndex = value; }
     internal GlfwMonitor AttachedMonitor => attachedMonitor;
 
-    internal WindowPlacementTestGlfw(
+    internal WindowConfigTestGlfw(
         WindowMonitorArea[] areas,
         WindowFrameInsets frameInsets,
         Vec2i initialPosition,
@@ -119,7 +121,13 @@ internal class WindowPlacementTestGlfw : GlfwNoop
         height = windowSize.Y;
     }
 
-    public override void SetWindowSize(GlfwWindow window, int width, int height) => windowSize = (width, height);
+    public override void SetWindowSize(GlfwWindow window, int width, int height)
+    {
+        windowSize = (width, height);
+
+        if (framebufferSizeCallback != 0)
+            Marshal.GetDelegateForFunctionPointer<GlfwFramebufferSizeDelegate>(framebufferSizeCallback)(window, windowSize.X, windowSize.Y);
+    }
 
     public override void GetFramebufferSize(GlfwWindow window, out int width, out int height)
     {
@@ -143,7 +151,16 @@ internal class WindowPlacementTestGlfw : GlfwNoop
         if (attrib == (int)GlfwWindowHint.Iconified)
             return iconified ? 1 : 0;
 
+        if (attrib == (int)GlfwWindowHint.Decorated)
+            return decorated ? 1 : 0;
+
         return 0;
+    }
+
+    public override void SetWindowAttrib(GlfwWindow window, int attrib, int value)
+    {
+        if (attrib == (int)GlfwWindowHint.Decorated)
+            decorated = value != 0;
     }
 
     public override GlfwMonitor GetWindowMonitor(GlfwWindow window) => attachedMonitor;

@@ -55,8 +55,17 @@ internal sealed class AgentWindowState
     /// <summary>Gets or sets the simulated cursor shape.</summary>
     internal CursorShape CursorShape { get; set; }
 
-    /// <summary>Gets or sets whether simulated vertical sync is enabled.</summary>
-    internal bool IsVSyncEnabled { get; set; }
+    /// <summary>Gets or sets the simulated presentation synchronization mode.</summary>
+    internal VSyncMode VSyncMode { get; set; }
+
+    /// <summary>Gets or sets the simulated foreground FPS limit.</summary>
+    internal int MaxFps { get; set; }
+
+    /// <summary>Gets or sets the simulated background FPS limit.</summary>
+    internal int BackgroundMaxFps { get; set; } = 30;
+
+    /// <summary>Gets or sets the simulated active monitor index.</summary>
+    internal int MonitorIndex { get; set; }
 
     /// <summary>Gets or sets the simulated window title.</summary>
     internal string Title { get; set; } = string.Empty;
@@ -83,12 +92,12 @@ internal sealed class AgentWindowState
     internal int RunCount { get; set; }
 
     /// <summary>Initializes state from the native window values observed when the host was created.</summary>
-    internal void Initialize(Vec2u initialClientSize, string initialTitle, bool initialIsVisible, bool initialIsVSyncEnabled)
+    internal void Initialize(Vec2u initialClientSize, string initialTitle, bool initialIsVisible, VSyncMode initialVSyncMode)
     {
         ClientSize = initialClientSize;
         Title = initialTitle;
         IsVisible = initialIsVisible;
-        IsVSyncEnabled = initialIsVSyncEnabled;
+        VSyncMode = initialVSyncMode;
     }
 
     /// <summary>Marks the host as exiting if it has not already been closed.</summary>

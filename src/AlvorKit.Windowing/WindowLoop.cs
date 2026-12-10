@@ -67,6 +67,9 @@ public sealed class WindowLoop
         host.RenderFrame += OnRenderFrame;
     }
 
+    /// <summary>Gets the underlying window host managed by this loop.</summary>
+    internal IWindowHost Host => host;
+
     /// <summary>Gets mouse button and wheel state.</summary>
     internal WindowMouse Mouse => mouse;
 
@@ -166,7 +169,7 @@ public sealed class WindowLoop
         if (enableDefaultShortcuts && keyboard.IsKeyPressed(Keys.F11))
             toggle.ToggleFullscreen();
         if (enableDefaultShortcuts && keyboard.IsKeyPressed(Keys.F12))
-            toggle.ToggleVSync();
+            toggle.CycleVSync();
 
         mouse.Tick();
         keyboard.Tick();

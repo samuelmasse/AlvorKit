@@ -52,7 +52,7 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
             handles.Surface,
             allocator,
             initialSize,
-            vsync: true);
+            VSyncMode.Off);
 
         var frameContext = new VulkanFrameContext(handles.Vk, immediate);
         frameContext.SetFormats(swapchain.ColorFormat, swapchain.DepthFormat);
@@ -60,7 +60,7 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
 
         services = new(allocator, deletions, rootVk, immediate, swapchain, frameContext, graphics2D);
         frameSync = CreateFrameSync(handles.Vk, handles.Device, handles.QueueFamilyIndex);
-        state = new() { VSyncEnabled = true };
+        state = new() { VSyncMode = VSyncMode.Off };
     }
 
     /// <inheritdoc />
@@ -128,7 +128,7 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
 
         if (state.SwapchainDirty || extent.Width != canvasSize.X || extent.Height != canvasSize.Y)
         {
-            services.Swapchain.Recreate(canvasSize, state.VSyncEnabled);
+            services.Swapchain.Recreate(canvasSize, state.VSyncMode);
             services.FrameContext.SetFormats(services.Swapchain.ColorFormat, services.Swapchain.DepthFormat);
             state.SwapchainDirty = false;
         }
@@ -151,7 +151,7 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
 
         if (acquire == VkResult.ErrorOutOfDateKhr)
         {
-            services.Swapchain.Recreate(canvasSize, state.VSyncEnabled);
+            services.Swapchain.Recreate(canvasSize, state.VSyncMode);
             services.FrameContext.SetFormats(services.Swapchain.ColorFormat, services.Swapchain.DepthFormat);
             acquire = handles.Vk.AcquireNextImageKHR(
                 handles.Device,
@@ -288,12 +288,12 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
     }
 
     /// <inheritdoc />
-    public void SetVSync(bool enabled)
+    public void SetVSyncMode(VSyncMode mode)
     {
-        if (state.VSyncEnabled == enabled)
+        if (state.VSyncMode == mode)
             return;
 
-        state.VSyncEnabled = enabled;
+        state.VSyncMode = mode;
         state.SwapchainDirty = true;
     }
 
@@ -449,7 +449,7 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
     {
         internal int FrameIndex;
         internal uint ImageIndex;
-        internal bool VSyncEnabled;
+        internal VSyncMode VSyncMode;
         internal bool SwapchainDirty;
         internal bool FrameSubmitted;
     }

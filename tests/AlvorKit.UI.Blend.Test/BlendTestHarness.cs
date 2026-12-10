@@ -91,7 +91,7 @@ internal class BlendTestHarness : IDisposable
         public void OnFrame() { }
         public bool BeginFrame(Vec2u canvasSize) => canvasSize.X > 0 && canvasSize.Y > 0;
         public void Present() { }
-        public void SetVSync(bool enabled) { }
+        public void SetVSyncMode(VSyncMode mode) { }
         public byte[] CaptureRgba(Vec2u size) => new byte[(int)(size.X * size.Y * 4)];
 
         public void Dispose()

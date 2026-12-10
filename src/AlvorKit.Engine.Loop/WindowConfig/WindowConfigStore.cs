@@ -1,52 +1,63 @@
 namespace AlvorKit;
 
-/// <summary>Serializes and parses <see cref="WindowPlacement"/> TOML files.</summary>
-internal static class WindowPlacementStore
+/// <summary>Serializes and parses <see cref="WindowConfig"/> TOML files.</summary>
+internal static class WindowConfigStore
 {
     private const int FractionPrecision = 6;
+    private const int DefaultBackgroundMaxFps = 30;
 
-    /// <summary>Formats <paramref name="placement"/> as TOML, omitting proportional bounds for maximized and fullscreen modes.</summary>
-    internal static string Serialize(WindowPlacement placement)
+    /// <summary>Formats <paramref name="config"/> as TOML, omitting proportional bounds for maximized and fullscreen modes.</summary>
+    internal static string Serialize(WindowConfig config)
     {
         var table = new TomlTable
         {
-            ["Mode"] = placement.Mode.ToString(),
-            ["Monitor"] = placement.Monitor,
-            ["MonitorIndex"] = (long)placement.MonitorIndex,
+            ["Mode"] = config.Mode.ToString(),
+            ["Monitor"] = config.Monitor,
+            ["MonitorIndex"] = (long)config.MonitorIndex,
+            ["VSync"] = config.VSync.ToString(),
+            ["MaxFps"] = (long)Math.Max(0, config.MaxFps),
+            ["BackgroundMaxFps"] = (long)Math.Max(0, config.BackgroundMaxFps),
         };
 
-        if (placement.Mode == WindowState.Normal && placement.Position != null && placement.Size != null)
+        if (config.Mode == WindowState.Normal && config.Position != null && config.Size != null)
         {
-            table["X"] = Math.Round(placement.Position.Value.X, FractionPrecision);
-            table["Y"] = Math.Round(placement.Position.Value.Y, FractionPrecision);
-            table["Width"] = Math.Round(placement.Size.Value.X, FractionPrecision);
-            table["Height"] = Math.Round(placement.Size.Value.Y, FractionPrecision);
+            table["X"] = Math.Round(config.Position.Value.X, FractionPrecision);
+            table["Y"] = Math.Round(config.Position.Value.Y, FractionPrecision);
+            table["Width"] = Math.Round(config.Size.Value.X, FractionPrecision);
+            table["Height"] = Math.Round(config.Size.Value.Y, FractionPrecision);
         }
 
         return Toml.FromModel(table);
     }
 
-    /// <summary>Parses a TOML document into a validated <see cref="WindowPlacement"/>.</summary>
-    internal static bool TryParse(string text, [NotNullWhen(true)] out WindowPlacement? placement)
+    /// <summary>Parses a TOML document into a validated <see cref="WindowConfig"/>.</summary>
+    internal static bool TryParse(string text, [NotNullWhen(true)] out WindowConfig? config)
     {
-        placement = null;
+        config = null;
 
         if (!Toml.TryToModel<TomlTable>(text, out var table, out _) || !TryReadMode(table, out var mode))
             return false;
 
         var monitor = TryReadString(table, "Monitor", out var name) ? name : string.Empty;
         var monitorIndex = TryReadInt(table, "MonitorIndex", out var index) && index >= 0 ? index : -1;
+        var vsync = TryReadVSync(table, out var parsedVSync) ? parsedVSync : VSyncMode.Off;
+        var maxFps = TryReadInt(table, "MaxFps", out var parsedMax) && parsedMax >= 0
+            ? WindowScreen.NormalizeFpsCap(parsedMax, WindowScreen.MinMaxFps)
+            : 0;
+        var bgMaxFps = TryReadInt(table, "BackgroundMaxFps", out var parsedBg) && parsedBg >= 0
+            ? WindowScreen.NormalizeFpsCap(parsedBg, WindowScreen.MinBackgroundMaxFps)
+            : DefaultBackgroundMaxFps;
 
         if (mode != WindowState.Normal)
         {
-            placement = new(mode, monitor, monitorIndex, null, null);
+            config = new(mode, monitor, monitorIndex, null, null, vsync, maxFps, bgMaxFps);
             return true;
         }
 
         if (!TryReadNormalRect(table, out var position, out var size))
             return false;
 
-        placement = new(WindowState.Normal, monitor, monitorIndex, position, size);
+        config = new(WindowState.Normal, monitor, monitorIndex, position, size, vsync, maxFps, bgMaxFps);
         return true;
     }
 
@@ -80,6 +91,16 @@ internal static class WindowPlacementStore
             return false;
 
         return mode is WindowState.Normal or WindowState.Maximized or WindowState.Fullscreen;
+    }
+
+    private static bool TryReadVSync(TomlTable table, out VSyncMode mode)
+    {
+        mode = VSyncMode.On;
+
+        if (!TryReadString(table, "VSync", out var value) || !Enum.TryParse(value, true, out mode))
+            return false;
+
+        return Enum.IsDefined(mode);
     }
 
     private static bool TryReadString(TomlTable table, string key, out string value)
@@ -119,29 +140,10 @@ internal static class WindowPlacementStore
     {
         if (table.TryGetValue(key, out var raw))
         {
-            if (raw is double f64)
-            {
-                value = (float)f64;
-                return true;
-            }
-
-            if (raw is long i64)
-            {
-                value = i64;
-                return true;
-            }
-
-            if (raw is float f32)
-            {
-                value = f32;
-                return true;
-            }
-
-            if (raw is int i32)
-            {
-                value = i32;
-                return true;
-            }
+            if (raw is double f64) { value = (float)f64; return true; }
+            if (raw is long i64) { value = i64; return true; }
+            if (raw is float f32) { value = f32; return true; }
+            if (raw is int i32) { value = i32; return true; }
         }
 
         value = 0f;

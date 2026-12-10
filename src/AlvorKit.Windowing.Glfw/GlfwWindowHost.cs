@@ -25,6 +25,8 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public virtual Vec2u MonitorSize => runtime.MonitorSize;
     /// <inheritdoc />
     public virtual float MonitorScale => runtime.MonitorScale;
+    /// <inheritdoc />
+    public virtual int MonitorIndex { get => runtime.MonitorIndex; set => runtime.MonitorIndex = value; }
 
     /// <inheritdoc />
     public virtual bool IsVisible { get => runtime.IsVisible; set => runtime.IsVisible = value; }
@@ -39,7 +41,11 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     /// <inheritdoc />
     public virtual CursorShape CursorShape { get => runtime.CursorShape; set => runtime.CursorShape = value; }
     /// <inheritdoc />
-    public virtual bool IsVSyncEnabled { get => runtime.IsVSyncEnabled; set => runtime.IsVSyncEnabled = value; }
+    public virtual VSyncMode VSyncMode { get => runtime.VSyncMode; set => runtime.VSyncMode = value; }
+    /// <inheritdoc />
+    public virtual int MaxFps { get => runtime.MaxFps; set => runtime.MaxFps = value; }
+    /// <inheritdoc />
+    public virtual int BackgroundMaxFps { get => runtime.BackgroundMaxFps; set => runtime.BackgroundMaxFps = value; }
     /// <inheritdoc />
     public virtual string Title { get => runtime.Title; set => runtime.Title = value; }
     /// <inheritdoc />
@@ -108,6 +114,9 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public event Action<WindowResizeEvent>? Resize;
     /// <inheritdoc />
     public event Action<WindowTextInputEvent>? TextInput;
+
+    /// <inheritdoc />
+    public virtual void GetMonitors(List<MonitorInfo> destination) => runtime.GetMonitors(destination);
 
     /// <inheritdoc />
     public virtual void Close() => runtime.Close();
