@@ -122,6 +122,9 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public virtual void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) => runtime.SetIcon(size, pixels);
 
     /// <inheritdoc />
+    public virtual void SetIcons(ReadOnlySpan<WindowIconImage> images) => runtime.SetIcons(images);
+
+    /// <inheritdoc />
     public virtual void Run() => runtime.Run(BeforePollEvents, AfterPollEvents, OnUpdateFrame, OnRenderFrame);
 
     /// <summary>Releases GLFW cursor resources owned by this host.</summary>

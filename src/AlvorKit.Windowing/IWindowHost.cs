@@ -95,4 +95,7 @@ public interface IWindowHost
 
     /// <summary>Sets the window icon from RGBA pixels arranged left-to-right, top-to-bottom.</summary>
     void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels);
+
+    /// <summary>Sets the window icon from one or more multi-resolution RGBA candidate images.</summary>
+    void SetIcons(ReadOnlySpan<WindowIconImage> images);
 }

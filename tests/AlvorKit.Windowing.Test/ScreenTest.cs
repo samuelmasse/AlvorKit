@@ -80,6 +80,26 @@ public class ScreenTest
         CollectionAssert.AreEqual(pixels, host.LastIconPixels);
     }
 
+    /// <summary>Multi-resolution window icons forward every candidate image to the host.</summary>
+    [TestMethod]
+    public void Screen_SetIcons_ForwardsToHost()
+    {
+        var (host, loop) = WindowingTestFactory.Create();
+        var screen = new WindowScreen(loop);
+        WindowIconImage[] icons =
+        [
+            new((1, 1), new Vec4u8[] { (1, 2, 3, 255) }),
+            new((2, 2), new Vec4u8[] { (4, 5, 6, 255), (7, 8, 9, 255), (10, 11, 12, 255), (13, 14, 15, 255) }),
+        ];
+
+        screen.SetIcons(icons);
+
+        Assert.AreEqual(1, host.SetIconCount);
+        Assert.HasCount(2, host.LastIcons);
+        Assert.AreEqual(new Vec2u(1u, 1u), host.LastIcons[0].Size);
+        Assert.AreEqual(new Vec2u(2u, 2u), host.LastIcons[1].Size);
+    }
+
     [TestMethod]
     public void Screen_Size_UpdatesCanvasImmediately()
     {

@@ -36,6 +36,7 @@ internal sealed class FakeWindowHost : IWindowHost
     public int SetIconCount { get; private set; }
     public Vec2u LastIconSize { get; private set; }
     public Vec4u8[] LastIconPixels { get; private set; } = [];
+    public WindowIconImage[] LastIcons { get; private set; } = [];
 
     public void Close()
     {
@@ -59,6 +60,12 @@ internal sealed class FakeWindowHost : IWindowHost
         SetIconCount++;
         LastIconSize = size;
         LastIconPixels = pixels.ToArray();
+    }
+
+    public void SetIcons(ReadOnlySpan<WindowIconImage> images)
+    {
+        SetIconCount++;
+        LastIcons = [.. images];
     }
 
     public void RaiseClosing() => Closing?.Invoke();

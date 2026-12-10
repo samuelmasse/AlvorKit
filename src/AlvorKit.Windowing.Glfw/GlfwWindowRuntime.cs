@@ -105,14 +105,41 @@ internal class GlfwWindowRuntime
 
         fixed (Vec4u8* data = pixels)
         {
-            var image = new GlfwImage
-            {
-                Width = (int)size.X,
-                Height = (int)size.Y,
-                Pixels = (nint)data
-            };
-
+            var image = new GlfwImage { Width = (int)size.X, Height = (int)size.Y, Pixels = (nint)data };
             glfw.SetWindowIcon(window, 1, &image);
+        }
+    }
+
+    /// <summary>Applies one or more multi-resolution RGBA icon candidates through GLFW.</summary>
+    internal unsafe void SetIcons(ReadOnlySpan<WindowIconImage> images)
+    {
+        if (images.IsEmpty)
+            throw new ArgumentException("At least one icon image is required.", nameof(images));
+
+        var handles = new MemoryHandle[images.Length];
+        var native = new GlfwImage[images.Length];
+
+        try
+        {
+            for (var i = 0; i < images.Length; i++)
+            {
+                var size = images[i].Size;
+                var pixels = images[i].Pixels;
+
+                if (size.X == 0 || size.Y == 0 || pixels.Length != (int)(size.X * size.Y))
+                    throw new ArgumentException("Icon pixels must be width * height RGBA values.", nameof(images));
+
+                handles[i] = pixels.Pin();
+                native[i] = new() { Width = (int)size.X, Height = (int)size.Y, Pixels = (nint)handles[i].Pointer };
+            }
+
+            fixed (GlfwImage* ptr = native)
+                glfw.SetWindowIcon(window, native.Length, ptr);
+        }
+        finally
+        {
+            for (var i = 0; i < handles.Length; i++)
+                handles[i].Dispose();
         }
     }
 

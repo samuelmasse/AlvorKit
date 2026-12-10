@@ -60,6 +60,9 @@ public class WindowScreen(WindowLoop window)
     /// <summary>Sets the window icon from RGBA pixels.</summary>
     public void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) => window.Decoration.SetIcon(size, pixels);
 
+    /// <summary>Sets the window icon from one or more multi-resolution RGBA candidate images.</summary>
+    public void SetIcons(ReadOnlySpan<WindowIconImage> images) => window.Decoration.SetIcons(images);
+
     /// <summary>Maximizes the window, leaving fullscreen if necessary.</summary>
     public void Maximize() => window.Toggle.Maximize();
 

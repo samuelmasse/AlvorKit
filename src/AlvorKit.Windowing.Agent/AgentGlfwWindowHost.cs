@@ -186,6 +186,9 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     public override void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) { if (!IsSynthetic) base.SetIcon(size, pixels); }
 
     /// <inheritdoc />
+    public override void SetIcons(ReadOnlySpan<WindowIconImage> images) { if (!IsSynthetic) base.SetIcons(images); }
+
+    /// <inheritdoc />
     public override void Run()
     {
         if (!useAgent) { base.Run(); return; }

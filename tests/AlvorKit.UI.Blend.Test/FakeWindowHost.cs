@@ -49,6 +49,8 @@ internal sealed class FakeWindowHost : IWindowHost
 
     public void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) { }
 
+    public void SetIcons(ReadOnlySpan<WindowIconImage> images) { }
+
     internal void RaiseUpdate(double time = 0, double totalTime = 0) => UpdateFrame?.Invoke(new(time, totalTime));
 
     internal void RaiseRender(double time = 0, double totalTime = 0) => RenderFrame?.Invoke(new(time, totalTime));
