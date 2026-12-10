@@ -151,6 +151,7 @@ public static class RootLoop
         using var fileDialogs = new GlfwFileDialogHost(glfw, nativeWindow);
         using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, session, session, audio as IOfflineAudioSinkHost);
         windowHost.Title = title;
+        RootWindowIcon.Apply(windowHost);
         var window = new WindowLoop(windowHost);
 
         injector.Add<IGraphicsSession>(session);

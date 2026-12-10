@@ -1,0 +1,76 @@
+<Project>
+
+    <PropertyGroup>
+        <_AlvorIconRepoRoot Condition="'$(AlvorRepositoryRoot)' != ''">$([System.IO.Path]::GetFullPath('$(AlvorRepositoryRoot)'))</_AlvorIconRepoRoot>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_AlvorIconRepoRoot)' == ''">
+        <_AlvorIconRepoRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'Directory.Build.targets'))</_AlvorIconRepoRoot>
+    </PropertyGroup>
+    <PropertyGroup>
+        <_AlvorIconRepoRoot Condition="'$(_AlvorIconRepoRoot)' == ''">$(MSBuildProjectDirectory)</_AlvorIconRepoRoot>
+        <_AlvorIconEnabled Condition="'$(AlvorUseIcon)' != ''">$(AlvorUseIcon)</_AlvorIconEnabled>
+        <_AlvorIconIsExec Condition="'$(OutputType)' == 'WinExe' or '$(OutputType)' == 'Exe' or '$(AlvorIcon)' != ''">true</_AlvorIconIsExec>
+        <_AlvorIconEnabled Condition="'$(_AlvorIconEnabled)' == '' and '$(IsTestProject)' != 'true' and '$(_AlvorIconIsExec)' == 'true'">true</_AlvorIconEnabled>
+        <_AlvorIconEnabled Condition="'$(_AlvorIconEnabled)' == ''">false</_AlvorIconEnabled>
+
+        <_AlvorIconKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_AlvorIconKitRoot>
+        <_AlvorIconDefaultIco>$(_AlvorIconKitRoot)\res\icons\AlvorKit.ico</_AlvorIconDefaultIco>
+        <_AlvorIconBuilderProject>$(_AlvorIconKitRoot)\scripts\AlvorKit.Script.IconBuild\AlvorKit.Script.IconBuild.csproj</_AlvorIconBuilderProject>
+        <_AlvorIconConventionPng>$([System.IO.Path]::GetFullPath('$([System.IO.Path]::Combine('$(_AlvorIconRepoRoot)', 'res\Icon.png'))'))</_AlvorIconConventionPng>
+
+        <_AlvorIconExplicit Condition="'$(_AlvorIconEnabled)' == 'true' and '$(AlvorIcon)' != ''">true</_AlvorIconExplicit>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_AlvorIconExplicit)' == 'true'">
+        <_AlvorIconSourceAbs>$([System.IO.Path]::GetFullPath('$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(AlvorIcon)'))'))</_AlvorIconSourceAbs>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_AlvorIconEnabled)' == 'true' and '$(_AlvorIconExplicit)' != 'true' and Exists('$(_AlvorIconConventionPng)')">
+        <_AlvorIconSourceAbs>$(_AlvorIconConventionPng)</_AlvorIconSourceAbs>
+    </PropertyGroup>
+    <PropertyGroup>
+
+        <_AlvorIconGeneratedDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)alvor-icon'))</_AlvorIconGeneratedDir>
+        <_AlvorIconGeneratedIco>$(_AlvorIconGeneratedDir)\AppIcon.ico</_AlvorIconGeneratedIco>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_AlvorIconEnabled)' == 'true' and '$(ApplicationIcon)' == '' and '$(_AlvorIconSourceAbs)' == ''">
+        <ApplicationIcon>$(_AlvorIconDefaultIco)</ApplicationIcon>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_AlvorIconEnabled)' == 'true' and '$(ApplicationIcon)' == '' and '$(_AlvorIconSourceAbs)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <ApplicationIcon>$(_AlvorIconGeneratedIco)</ApplicationIcon>
+    </PropertyGroup>
+
+    <Target Name="AlvorValidateIcon"
+            BeforeTargets="AlvorGenerateIcon;PrepareResources;CoreCompile"
+            Condition="'$(_AlvorIconEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <Error Condition="'$(_AlvorIconExplicit)' == 'true' and !Exists('$(_AlvorIconSourceAbs)')"
+               Text="AlvorIcon '$(AlvorIcon)' was not found at '$(_AlvorIconSourceAbs)'." />
+        <Error Condition="'$(_AlvorIconSourceAbs)' == '' and !Exists('$(_AlvorIconDefaultIco)')"
+               Text="Default AlvorKit icon was not found at '$(_AlvorIconDefaultIco)'." />
+    </Target>
+
+    <Target Name="AlvorGenerateIcon"
+            DependsOnTargets="AlvorValidateIcon"
+            Inputs="$(_AlvorIconSourceAbs);$(_AlvorIconBuilderProject)"
+            Outputs="$(_AlvorIconGeneratedIco)"
+            Condition="'$(_AlvorIconEnabled)' == 'true' and '$(_AlvorIconSourceAbs)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <MakeDir Directories="$(_AlvorIconGeneratedDir)" />
+        <MSBuild Projects="$(_AlvorIconBuilderProject)"
+                 Targets="Build"
+                 RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework">
+            <Output TaskParameter="TargetOutputs" PropertyName="_AlvorIconBuilderDll" />
+        </MSBuild>
+        <Exec Command="dotnet &quot;$(_AlvorIconBuilderDll)&quot; --input &quot;$(_AlvorIconSourceAbs)&quot; --output &quot;$(_AlvorIconGeneratedIco)&quot;" />
+    </Target>
+
+    <Target Name="AlvorAttachIcon"
+            DependsOnTargets="AlvorGenerateIcon"
+            BeforeTargets="AssignTargetPaths;PrepareResources;CoreCompile"
+            Condition="'$(_AlvorIconEnabled)' == 'true' and '$(_AlvorIconSourceAbs)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <EmbeddedResource Include="$(_AlvorIconGeneratedIco)" LogicalName="AlvorKit.AppIcon.ico" Visible="false" />
+            <FileWrites Include="$(_AlvorIconGeneratedIco)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

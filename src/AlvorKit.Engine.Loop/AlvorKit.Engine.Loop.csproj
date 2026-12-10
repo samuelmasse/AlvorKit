@@ -20,6 +20,12 @@
     </ItemGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="..\..\res\icons\AlvorKit.ico" Visible="false">
+            <LogicalName>AlvorKit.Engine.Loop.res.icons.AlvorKit.ico</LogicalName>
+        </EmbeddedResource>
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="System.Globalization" />
         <Using Include="System.Runtime" />
         <Using Include="Tomlyn" />

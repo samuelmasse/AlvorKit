@@ -34,11 +34,13 @@
     <ItemGroup>
         <Using Include="Tomlyn" />
         <Using Include="StbImageSharp" />
+        <Using Include="System.Buffers.Binary" />
     </ItemGroup>
 
     <ItemGroup>
         <InternalsVisibleTo Include="AlvorKit.Engine.Loop" />
         <InternalsVisibleTo Include="AlvorKit.Engine.Test" />
+        <InternalsVisibleTo Include="AlvorKit.Script.IconBuild.Test" />
     </ItemGroup>
 
 </Project>
