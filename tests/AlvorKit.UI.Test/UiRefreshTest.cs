@@ -284,12 +284,13 @@ public class UiRefreshTest
         Node(h.Ui, out var node)
             .OnRefreshF(() => calls++);
 
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 1000; i++)
         {
             node.RefreshCountFV = 1;
             h.Draw();
         }
 
+        GC.Collect();
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         for (var i = 0; i < 1000; i++)
@@ -299,7 +300,7 @@ public class UiRefreshTest
         }
 
         Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before);
-        Assert.AreEqual(1100, calls);
+        Assert.AreEqual(2000, calls);
     }
 
     /// <summary>Removing a subtree from its first child's tick immediately skips the remaining descendants.</summary>
