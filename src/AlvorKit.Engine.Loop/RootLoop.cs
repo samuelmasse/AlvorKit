@@ -34,8 +34,9 @@ public static class RootLoop
         var glfw = CreateGlfw(graphicsHost);
         ConfigureGlfw(glfw, graphicsHost);
 
-        var nativeWindow = CreateNativeWindow(glfw);
-        RunGlfwWindow(glfw, nativeWindow, graphicsHost, host, bootState, setups, configureRoot);
+        var title = AppTitle.Current();
+        var nativeWindow = CreateNativeWindow(glfw, title);
+        RunGlfwWindow(glfw, nativeWindow, title, graphicsHost, host, bootState, setups, configureRoot);
         glfw.DestroyWindow(nativeWindow);
         glfw.Terminate();
     }
@@ -102,20 +103,36 @@ public static class RootLoop
         }
     }
 
-    private static GlfwWindow CreateNativeWindow(GlfwBackend glfw)
+    private static GlfwWindow CreateNativeWindow(GlfwBackend glfw, string title)
     {
-        var (width, height) = GetWindowSize(glfw);
-        var window = glfw.CreateWindow(width, height, "Window", default, default);
+        var primaryMonitor = glfw.GetPrimaryMonitor();
+        glfw.GetMonitorWorkarea(primaryMonitor, out var workX, out var workY, out var workWidth, out var workHeight);
+        var width = Math.Max(1, workWidth / 4 * 3);
+        var height = Math.Max(1, workHeight / 4 * 3);
+        var window = glfw.CreateWindow(width, height, title, default, default);
 
         if (window == default)
             throw new InvalidOperationException("Failed to create the GLFW window.");
 
+        if (!IsAgentEnvironmentPresent())
+            CenterNativeWindow(glfw, window, (workX, workY), (workWidth, workHeight));
+
         return window;
+    }
+
+    private static void CenterNativeWindow(GlfwBackend glfw, GlfwWindow window, Vec2i workPosition, Vec2i workSize)
+    {
+        glfw.GetWindowFrameSize(window, out var left, out var top, out var right, out var bottom);
+        var frame = new WindowFrameInsets(Math.Max(0, left), Math.Max(0, top), Math.Max(0, right), Math.Max(0, bottom));
+        var centered = WindowPlacementMath.CenterDefault(workPosition, workSize, frame);
+        glfw.SetWindowSize(window, centered.ClientSize.X, centered.ClientSize.Y);
+        glfw.SetWindowPos(window, centered.ClientPosition.X, centered.ClientPosition.Y);
     }
 
     private static void RunGlfwWindow(
         GlfwBackend glfw,
         GlfwWindow nativeWindow,
+        string title,
         IGraphicsHost graphicsHost,
         RootHost host,
         Type bootState,
@@ -133,6 +150,7 @@ public static class RootLoop
         using var session = graphicsHost.Initialize(glfw, nativeWindow, injector, root);
         using var fileDialogs = new GlfwFileDialogHost(glfw, nativeWindow);
         using var windowHost = new AgentGlfwWindowHost(glfw, nativeWindow, session, session, audio as IOfflineAudioSinkHost);
+        windowHost.Title = title;
         var window = new WindowLoop(windowHost);
 
         injector.Add<IGraphicsSession>(session);
@@ -143,13 +161,6 @@ public static class RootLoop
         ConfigureWindowServices(root, window, fileDialogs, session.Graphics2D);
         injector.Handler(root.Get<RootControlListInjector>());
         RunLoop(window, root, bootState, setups, configureRoot);
-    }
-
-    private static (int Width, int Height) GetWindowSize(GlfwBackend glfw)
-    {
-        var primaryMonitor = glfw.GetPrimaryMonitor();
-        glfw.GetMonitorWorkarea(primaryMonitor, out _, out _, out var width, out var height);
-        return (width / 4 * 3, height / 4 * 3);
     }
 
     private static void ConfigureWindowServices(
@@ -184,7 +195,7 @@ public static class RootLoop
         window.Unload += engine.Unload;
     }
 
-    private static bool IsAgentEnvironmentPresent() =>
+    internal static bool IsAgentEnvironmentPresent() =>
         Environment.GetEnvironmentVariable(AgentGlfwWindowHost.AgentEnvironmentVariable) != null;
 
     private static bool IsAudioSilentEnvironmentEnabled()

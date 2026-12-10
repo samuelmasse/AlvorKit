@@ -22,6 +22,8 @@
     <ItemGroup>
         <Using Include="System.Globalization" />
         <Using Include="System.Runtime" />
+        <Using Include="Tomlyn" />
+        <Using Include="Tomlyn.Model" />
         <InternalsVisibleTo Include="AlvorKit.Engine.Test" />
     </ItemGroup>
 

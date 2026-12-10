@@ -1,0 +1,150 @@
+namespace AlvorKit;
+
+/// <summary>Serializes and parses <see cref="WindowPlacement"/> TOML files.</summary>
+internal static class WindowPlacementStore
+{
+    private const int FractionPrecision = 6;
+
+    /// <summary>Formats <paramref name="placement"/> as TOML, omitting proportional bounds for maximized and fullscreen modes.</summary>
+    internal static string Serialize(WindowPlacement placement)
+    {
+        var table = new TomlTable
+        {
+            ["Mode"] = placement.Mode.ToString(),
+            ["Monitor"] = placement.Monitor,
+            ["MonitorIndex"] = (long)placement.MonitorIndex,
+        };
+
+        if (placement.Mode == WindowState.Normal && placement.Position != null && placement.Size != null)
+        {
+            table["X"] = Math.Round(placement.Position.Value.X, FractionPrecision);
+            table["Y"] = Math.Round(placement.Position.Value.Y, FractionPrecision);
+            table["Width"] = Math.Round(placement.Size.Value.X, FractionPrecision);
+            table["Height"] = Math.Round(placement.Size.Value.Y, FractionPrecision);
+        }
+
+        return Toml.FromModel(table);
+    }
+
+    /// <summary>Parses a TOML document into a validated <see cref="WindowPlacement"/>.</summary>
+    internal static bool TryParse(string text, [NotNullWhen(true)] out WindowPlacement? placement)
+    {
+        placement = null;
+
+        if (!Toml.TryToModel<TomlTable>(text, out var table, out _) || !TryReadMode(table, out var mode))
+            return false;
+
+        var monitor = TryReadString(table, "Monitor", out var name) ? name : string.Empty;
+        var monitorIndex = TryReadInt(table, "MonitorIndex", out var index) && index >= 0 ? index : -1;
+
+        if (mode != WindowState.Normal)
+        {
+            placement = new(mode, monitor, monitorIndex, null, null);
+            return true;
+        }
+
+        if (!TryReadNormalRect(table, out var position, out var size))
+            return false;
+
+        placement = new(WindowState.Normal, monitor, monitorIndex, position, size);
+        return true;
+    }
+
+    private static bool TryReadNormalRect(TomlTable table, out Vec2 position, out Vec2 size)
+    {
+        position = default;
+        size = default;
+
+        if (!TryReadFloat(table, "X", out var x) || !TryReadFloat(table, "Y", out var y))
+            return false;
+
+        if (!TryReadFloat(table, "Width", out var width) || !TryReadFloat(table, "Height", out var height))
+            return false;
+
+        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(width) || !float.IsFinite(height))
+            return false;
+
+        if (width <= 0f || height <= 0f)
+            return false;
+
+        position = (x, y);
+        size = (width, height);
+        return true;
+    }
+
+    private static bool TryReadMode(TomlTable table, out WindowState mode)
+    {
+        mode = WindowState.Normal;
+
+        if (!TryReadString(table, "Mode", out var value) || !Enum.TryParse(value, true, out mode))
+            return false;
+
+        return mode is WindowState.Normal or WindowState.Maximized or WindowState.Fullscreen;
+    }
+
+    private static bool TryReadString(TomlTable table, string key, out string value)
+    {
+        if (table.TryGetValue(key, out var raw) && raw is string text)
+        {
+            value = text;
+            return true;
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    private static bool TryReadInt(TomlTable table, string key, out int value)
+    {
+        if (table.TryGetValue(key, out var raw))
+        {
+            if (raw is long i64 && i64 >= int.MinValue && i64 <= int.MaxValue)
+            {
+                value = (int)i64;
+                return true;
+            }
+
+            if (raw is int i32)
+            {
+                value = i32;
+                return true;
+            }
+        }
+
+        value = -1;
+        return false;
+    }
+
+    private static bool TryReadFloat(TomlTable table, string key, out float value)
+    {
+        if (table.TryGetValue(key, out var raw))
+        {
+            if (raw is double f64)
+            {
+                value = (float)f64;
+                return true;
+            }
+
+            if (raw is long i64)
+            {
+                value = i64;
+                return true;
+            }
+
+            if (raw is float f32)
+            {
+                value = f32;
+                return true;
+            }
+
+            if (raw is int i32)
+            {
+                value = i32;
+                return true;
+            }
+        }
+
+        value = 0f;
+        return false;
+    }
+}

@@ -21,6 +21,10 @@ stated. Repository invariants and approval gates remain in force.
   including `InternalsVisibleTo` items for friend assemblies.
 - SDK-generated `<ProjectName>.AssemblyInfo.cs` files under intermediate output
   directories are expected and remain enabled.
+- Window titles are static process identity inferred once at startup from the
+  entry assembly's `<AssemblyTitle>`. Do not add boilerplate `screen.Title`
+  assignments in game states, and do not dynamically change the window title
+  during gameplay for levels, scenes, modes, FPS, or debug status.
 
 ### Accessibility
 
