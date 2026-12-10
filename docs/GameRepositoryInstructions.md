@@ -94,6 +94,14 @@ or Commit Mode work.
   running; use `<AssemblyTitle>` in the executable `.csproj` only when a custom
   display title is wanted, and keep live state, level names, or telemetry in
   in-game UI or AlvorBridge.
+- Every full desktop AlvorKit game must implement the modern windowing and
+  display standard in `../AlvorKit/docs/WindowingAndDisplay.md`: `WindowConfigSetup`
+  in the release launcher only (omitted in `.Dev`), `PerfOverlaySetup` plus a
+  game `IPerfSection` in both launchers, 3-state windowing (Windowed /
+  Maximized / Borderless, no exclusive fullscreen), 2-way `VSyncMode` (`Off` /
+  `On`), foreground/background FPS caps with safe minimums, title + in-game
+  display settings menus, and no duplicate windowing persistence in game
+  settings files.
 
 ## Game Policy Router
 
@@ -146,6 +154,9 @@ Hard gates remain visible here:
   `ScalarMath` for its distinct generic helpers. Add the reference instead of
   inventing local vector, box, range, tuple, or parallel-scalar forms.
 - `../AlvorKit/docs/MenuAuthoring.md`: AlvorKit UI menus.
+- `../AlvorKit/docs/WindowingAndDisplay.md`: mandatory windowing, display
+  settings, `WindowConfigSetup`, `PerfOverlaySetup`, tooltips, and render-scale
+  standards for every full desktop game.
 - `../AlvorKit/docs/Logging.md`: engine-loop and custom-host logging.
 - `../AlvorKit/docs/AlvorSense.md`: visual automation.
 - `../AlvorKit/docs/AlvorBridge.md` and `AgentLiveDevelopment.md`: AlvorBridge
