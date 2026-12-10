@@ -15,16 +15,22 @@ public class NewGameGeneratorTest
         var result = new NewGameGenerator().Generate(options);
 
         Assert.AreEqual(output, result.OutputPath);
-        Assert.AreEqual(20, result.FileCount);
+        Assert.AreEqual(25, result.FileCount);
         using var sdk = JsonDocument.Parse(Read(output, "global.json"));
         Assert.AreEqual("11.0.100", sdk.RootElement.GetProperty("sdk").GetProperty("version").GetString());
         AssertFile(output, "AGENTS.md");
         StringAssert.Contains(Read(output, "AGENTS.md"), "../AlvorKit/docs/GameRepositoryInstructions.md");
         Assert.IsFalse(File.Exists(Path(output, "AGENTS.md.template")));
         Assert.IsFalse(File.Exists(Path(output, "HelloAlvor.slnx")));
-        AssertFile(output, "src/Directory.Build.props");
-        StringAssert.Contains(Read(output, "src/Directory.Build.props"), "<TargetFramework>net11.0</TargetFramework>");
+        AssertFile(output, "Directory.Build.props");
+        AssertFile(output, "Directory.Build.targets");
+        StringAssert.Contains(Read(output, "Directory.Build.props"), "<TargetFramework>net11.0</TargetFramework>");
+        StringAssert.Contains(Read(output, "Directory.Build.targets"), "AlvorKit.Icon.targets");
         AssertFile(output, "src/HelloAlvor/Program.cs");
+        AssertFile(output, "scripts/HelloAlvor.Dev/HelloAlvor.Dev.csproj");
+        AssertFile(output, "scripts/HelloAlvor.Dev/Program.cs");
+        AssertFile(output, ".vscode/launch.json");
+        AssertFile(output, ".vscode/tasks.json");
         AssertFile(output, "src/HelloAlvor.App/HelloAlvor.App.csproj");
         AssertFile(output, "src/HelloAlvor.App/AppScope.cs");
         AssertFile(output, "src/HelloAlvor.App/AppCounter.cs");
@@ -32,10 +38,11 @@ public class NewGameGeneratorTest
         AssertFile(output, "src/HelloAlvor.App.Frontend/AppGlTriangle.cs");
         AssertFile(output, "src/HelloAlvor.App.Frontend/AppSpriteScene.cs");
         AssertFile(output, "src/HelloAlvor.Menus/HelloAlvor.Menus.csproj");
-        AssertFile(output, "src/HelloAlvor/RootLoadState.cs");
+        AssertFile(output, "src/HelloAlvor.Menus/RootLoadState.cs");
         AssertFile(output, "src/HelloAlvor.Menus/AppMainMenu.cs");
         Assert.IsFalse(File.Exists(Path(output, "AlvorStarter.slnx.template")));
         StringAssert.Contains(Read(output, "src/HelloAlvor.Menus/AppMainMenu.cs"), "Hello Alvor");
+        StringAssert.Contains(Read(output, "src/HelloAlvor/HelloAlvor.csproj"), "<AssemblyTitle>Hello Alvor</AssemblyTitle>");
     }
 
     /// <summary>Leaves no unresolved placeholders and includes the requested starter features.</summary>
@@ -89,6 +96,16 @@ public class NewGameGeneratorTest
         AssertDoesNotContain(menus, "AlvorKit.Engine.Loop");
         var launcher = Read(output, "src/SplitGame/SplitGame.csproj");
         StringAssert.Contains(launcher, "AlvorKit.Engine.Loop.csproj");
+        StringAssert.Contains(launcher, "<OutputType>WinExe</OutputType>");
+        StringAssert.Contains(launcher, "<AssemblyTitle>SplitGame</AssemblyTitle>");
+        AssertDoesNotContain(launcher, "AlvorKit.Engine.Bridge");
+
+        var devLauncher = Read(output, "scripts/SplitGame.Dev/SplitGame.Dev.csproj");
+        StringAssert.Contains(devLauncher, "AlvorKit.Engine.Loop.csproj");
+        StringAssert.Contains(devLauncher, "AlvorKit.Engine.Bridge.csproj");
+        StringAssert.Contains(devLauncher, "<OutputType>Exe</OutputType>");
+        StringAssert.Contains(devLauncher, "<WorkspaceStartup>true</WorkspaceStartup>");
+        StringAssert.Contains(Read(output, "scripts/SplitGame.Dev/Program.cs"), "new BridgeSetup()");
     }
 
     /// <summary>Emits the documented sibling AlvorKit path and an actionable missing-clone hint.</summary>
@@ -101,7 +118,7 @@ public class NewGameGeneratorTest
 
         new NewGameGenerator().Generate(options);
 
-        var props = Read(output, "src/Directory.Build.props");
+        var props = Read(output, "Directory.Build.props");
         StringAssert.Contains(
             props,
             "<AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(SampleInvadersRepositoryRoot)..\\AlvorKit\\'))</AlvorKitRoot>");
@@ -121,12 +138,13 @@ public class NewGameGeneratorTest
         AssertFile(root, "AGENTS.md.template");
         Assert.IsFalse(File.Exists(Path(root, "AlvorStarter.slnx.template")));
         AssertFile(root, "src/AlvorStarter/Program.cs");
+        AssertFile(root, "scripts/AlvorStarter.Dev/Program.cs");
         AssertFile(root, "src/AlvorStarter.App/AppScope.cs");
         AssertFile(root, "src/AlvorStarter.App/AppCounter.cs");
         AssertFile(root, "src/AlvorStarter.App.Frontend/AppGlTriangle.cs");
         AssertFile(root, "src/AlvorStarter.App.Frontend/AppSpriteScene.cs");
         AssertFile(root, "src/AlvorStarter.Menus/AppStarterState.cs");
-        AssertFile(root, "src/AlvorStarter/RootLoadState.cs");
+        AssertFile(root, "src/AlvorStarter.Menus/RootLoadState.cs");
         AssertFile(root, "src/AlvorStarter.Menus/AppMainMenu.cs");
         StringAssert.Contains(Read(root, "src/AlvorStarter.Menus/AppStarterState.cs"), "namespace AlvorStarter;");
     }
@@ -144,7 +162,7 @@ public class NewGameGeneratorTest
         Assert.IsFalse(Directory.Exists(Path(output, "bin")));
         Assert.IsFalse(Directory.Exists(Path(output, "obj")));
         StringAssert.Contains(Read(output, ".gitignore"), "tmp/");
-        Assert.AreEqual(20, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.AreEqual(25, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
     }
 
     /// <summary>Rejects names that cannot become a C# namespace and project name.</summary>

@@ -10,7 +10,7 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <AlvorStarterRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</AlvorStarterRepositoryRoot>
+        <AlvorStarterRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</AlvorStarterRepositoryRoot>
         <AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(AlvorStarterRepositoryRoot)..\..\..\..\'))</AlvorKitRoot>
         <BaseOutputPath>$(AlvorStarterRepositoryRoot)bin\$(MSBuildProjectName)</BaseOutputPath>
         <BaseIntermediateOutputPath>$(AlvorStarterRepositoryRoot)obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>

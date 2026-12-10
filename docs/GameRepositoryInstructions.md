@@ -75,6 +75,25 @@ or Commit Mode work.
 - Add a checked-in VS Code launch configuration and referenced build task for
   directly launchable projects whose project files are tracked by Git. Ignored
   and untracked projects must not change checked-in `.vscode` configuration.
+- Every desktop AlvorKit game repository maintains two executables:
+  - `src/<Game>/<Game>.csproj` with `<OutputType>WinExe</OutputType>` for
+    console-free release launches, excluding `AlvorKit.Engine.Bridge` and
+    `AlvorKit.Bridge`.
+  - `scripts/<Game>.Dev/<Game>.Dev.csproj` with `<OutputType>Exe</OutputType>`,
+    `<WorkspaceStartup>true</WorkspaceStartup>`, and `AlvorKit.Engine.Bridge`
+    wired with `new BridgeSetup()` (or `new BridgeSetup("<Game>")`) for console +
+    AlvorBridge development launches.
+- Import `$(AlvorKitRoot)build\AlvorKit.Icon.targets` from the repository root
+  `Directory.Build.targets`. Supply a square `res/Icon.png` (or per-project
+  `<AlvorIcon>`) for a game-specific icon; omitting it deterministically applies
+  AlvorKit's built-in icon for both the Windows executable and `RootLoop` window.
+- Window titles are static process identity inferred once at startup from the
+  entry assembly's `<AssemblyTitle>` (defaulting to the project/assembly name,
+  including `.Dev` for development launchers). Do not set boilerplate
+  `screen.Title = ...` in game code or dynamically mutate the window title while
+  running; use `<AssemblyTitle>` in the executable `.csproj` only when a custom
+  display title is wanted, and keep live state, level names, or telemetry in
+  in-game UI or AlvorBridge.
 
 ## Game Policy Router
 
@@ -129,8 +148,9 @@ Hard gates remain visible here:
 - `../AlvorKit/docs/MenuAuthoring.md`: AlvorKit UI menus.
 - `../AlvorKit/docs/Logging.md`: engine-loop and custom-host logging.
 - `../AlvorKit/docs/AlvorSense.md`: visual automation.
-- `../AlvorKit/docs/AgentLiveDevelopment.md`: LiveCode, frozen inspection, and
-  Source Update workflow and cleanup.
+- `../AlvorKit/docs/AlvorBridge.md` and `AgentLiveDevelopment.md`: AlvorBridge
+  inspection, live mutation, scoped C# eval, frozen inspection, and Debug hot
+  patching.
 - `../AlvorKit/docs/AgentVerification.md`, `AgentCoordination.md`, and
   `GeneratedOutputChecks.md`: verification, coordination, and generation
   workflows.

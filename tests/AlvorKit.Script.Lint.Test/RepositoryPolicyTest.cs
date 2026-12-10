@@ -182,4 +182,45 @@ public class RepositoryPolicyTest
         Assert.IsTrue(violations.Any(value => value.Contains("override target 'MISSING-001'", StringComparison.Ordinal)));
     }
 
+    /// <summary>Accepts a desktop game repository with WinExe release, Exe Dev + AlvorBridge, and icon targets.</summary>
+    [TestMethod]
+    public void FindGameLaunchViolationsAcceptsCompliantGameRepository()
+    {
+        using var workspace = TempWorkspace.Create();
+        GitRepositoryFixture.Initialize(workspace.Root);
+        workspace.Write("Directory.Build.targets", "<Project><Import Project=\"$(AlvorKitRoot)build\\AlvorKit.Icon.targets\" /></Project>");
+        workspace.Write(
+            "src/DemoGame/DemoGame.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>WinExe</OutputType></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Loop\\AlvorKit.Engine.Loop.csproj\" /></ItemGroup></Project>");
+        workspace.Write(
+            "scripts/DemoGame.Dev/DemoGame.Dev.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><WorkspaceStartup>true</WorkspaceStartup></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Bridge\\AlvorKit.Engine.Bridge.csproj\" /></ItemGroup></Project>");
+
+        var violations = RepositoryPolicy.FindGameLaunchViolations(workspace.Root);
+
+        Assert.IsEmpty(violations);
+    }
+
+    /// <summary>Reports non-WinExe release, missing Dev launcher, missing AlvorBridge, and missing icon targets.</summary>
+    [TestMethod]
+    public void FindGameLaunchViolationsReportsNonCompliantGameRepository()
+    {
+        using var workspace = TempWorkspace.Create();
+        GitRepositoryFixture.Initialize(workspace.Root);
+        workspace.Write(
+            "src/DemoGame/DemoGame.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Loop\\AlvorKit.Engine.Loop.csproj\" />"
+            + "<ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Bridge\\AlvorKit.Engine.Bridge.csproj\" /></ItemGroup></Project>");
+
+        var violations = RepositoryPolicy.FindGameLaunchViolations(workspace.Root);
+
+        Assert.IsTrue(violations.Any(value => value.Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("must not reference AlvorBridge", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("scripts/DemoGame.Dev/DemoGame.Dev.csproj", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("Directory.Build.targets", StringComparison.Ordinal)));
+    }
+
 }

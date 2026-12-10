@@ -63,6 +63,10 @@ internal static class RepositoryPolicy
     public static IReadOnlyList<string> FindAgentPolicyViolations(string repoRoot) =>
         AgentPolicyGraph.FindViolations(repoRoot);
 
+    /// <summary>Returns launch-mode, AlvorBridge, and icon-target violations for desktop AlvorKit game repositories.</summary>
+    public static IReadOnlyList<string> FindGameLaunchViolations(string repoRoot) =>
+        GameLaunchPolicy.FindViolations(repoRoot);
+
     /// <summary>Returns uses of the prohibited keyword in one repository-relative source file.</summary>
     private static IEnumerable<RepositoryKeywordUsage> FindCheckedKeywordUsages(string repoRoot, string file)
     {

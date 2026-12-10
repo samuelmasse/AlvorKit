@@ -12,7 +12,10 @@ The project split follows `../AlvorKit/docs/ProjectSplitModel.md`:
 - `AlvorStarter.App`: pure app scope and app state,
 - `AlvorStarter.App.Frontend`: GL, sprite drawing, and client presentation,
 - `AlvorStarter.Menus`: menu UI, menu styling, and state glue,
-- `AlvorStarter`: executable startup and engine loop ownership.
+- `AlvorStarter`: console-free (`WinExe`) release executable,
+- `scripts/AlvorStarter.Dev`: console (`Exe`) development executable with AlvorBridge live inspection.
+
+Drop a square `res/Icon.png` (recommended 256×256+) to customize the game icon; when omitted, builds automatically apply AlvorKit's built-in icon.
 
 `UiSetup` attaches the shared `RootUi` runtime to the window loop. Menus inject
 `RootBlendUi bl` and use `bl.S` for standard recipes. The engine provides the
@@ -33,16 +36,22 @@ projectiles, items, chunks, or other mutable simulated objects, read
 `../AlvorKit/docs/ECS.md` for component declaration, Ent ownership, Indexed
 bags and hooks, iteration, and teardown.
 
-Run it from the repository root:
+Run the development client (console + AlvorBridge) from the repository root:
 
 ```powershell
-dotnet run --project src\AlvorStarter
+dotnet run --project scripts\AlvorStarter.Dev
+```
+
+Run the console-free release client:
+
+```powershell
+dotnet run --project src\AlvorStarter -c Release
 ```
 
 For visual automation, read `../AlvorKit/docs/AlvorSense.md` and run:
 
 ```powershell
-dotnet run --project ..\AlvorKit\scripts\AlvorKit.Script.AlvorSense -- start --id AlvorStarter --project src\AlvorStarter --workdir .
+dotnet run --project ..\AlvorKit\scripts\AlvorKit.Script.AlvorSense -- start --id AlvorStarter --project scripts\AlvorStarter.Dev --workdir .
 ```
 
 ## Repository solution

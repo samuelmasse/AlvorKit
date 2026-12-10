@@ -17,7 +17,6 @@ public class AppStarterState(
     /// <summary>Initializes graphics resources and mounts the starter menu.</summary>
     public override void Load()
     {
-        screen.Title = "Alvor Starter";
         screen.IsVSyncEnabled = true;
         triangle.Load();
         menuNode = Node(ui.Default.Root)

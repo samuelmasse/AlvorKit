@@ -43,6 +43,40 @@ configuration under `.vscode/launch.json` and any corresponding
 working directory, arguments, and environment required for the launch
 configuration to exercise the project's supported launch contract.
 
+## Game Launchers And Icons
+
+Every desktop AlvorKit game repository has both a release launcher and a
+development launcher:
+
+- `src/<Game>/<Game>.csproj`: `<OutputType>WinExe</OutputType>` for console-free
+  release launches. It must not reference `AlvorKit.Engine.Bridge` or
+  `AlvorKit.Bridge`.
+- `scripts/<Game>.Dev/<Game>.Dev.csproj`: `<OutputType>Exe</OutputType>`,
+  `<WorkspaceStartup>true</WorkspaceStartup>`, and a reference to
+  `AlvorKit.Engine.Bridge` (plus `AlvorKit.Bridge.Generator` as an analyzer)
+  with `new BridgeSetup()` passed to `RootLoop.Run`.
+- Put `<Game>.Dev` first in `.vscode/launch.json` with
+  `"console": "integratedTerminal"`, and also include a launch configuration for
+  the release `src/<Game>` executable.
+- `RootLoop` infers the initial window title once at window creation from the
+  entry assembly's `<AssemblyTitle>` (`AssemblyTitleAttribute`), which the .NET
+  SDK populates from the project/assembly name by default (so `<Game>.Dev`
+  launches show `<Game>.Dev`). Set `<AssemblyTitle>` in an executable `.csproj`
+  only when a custom display title is wanted; do not dynamically mutate window
+  titles at runtime.
+
+Import `$(AlvorKitRoot)build\AlvorKit.Icon.targets` from a root
+`Directory.Build.targets`. For all non-test executable projects (`WinExe`,
+`Exe`, or projects declaring `<AlvorIcon>`):
+
+- Place a square `res/Icon.png` (recommended 256×256+) for a game-specific icon,
+  or set `<AlvorIcon>path/to/icon.png</AlvorIcon>` on an individual project.
+  An explicit `<AlvorIcon>` path that does not exist fails the build.
+- When neither `<AlvorIcon>` nor `res/Icon.png` is present, MSBuild applies
+  `AlvorKit/res/icons/AlvorKit.ico` to `<ApplicationIcon>` and `RootLoop`
+  applies AlvorKit's embedded multi-size icon automatically before showing the
+  window. Individual projects can opt out with `<AlvorUseIcon>false</AlvorUseIcon>`.
+
 ## Project Split Model
 
 Before creating or reorganizing game projects, package boundaries, frontend,

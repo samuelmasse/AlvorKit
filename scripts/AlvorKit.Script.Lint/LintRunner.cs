@@ -69,6 +69,15 @@ internal sealed class LintRunner(
             return 1;
         }
 
+        var gameLaunchViolations = RepositoryPolicy.FindGameLaunchViolations(repoRoot);
+        if (gameLaunchViolations.Count > 0)
+        {
+            WriteProgress("[lint:fail] game launch, AlvorBridge, or icon policy violations found");
+            foreach (var violation in gameLaunchViolations)
+                WriteProgress(violation);
+            return 1;
+        }
+
         var actionlintTask = LintPlan.RequiresActionlint(scope) ? ResolveActionlintAsync(repoRoot) : null;
         var preActionlintCommands = scope is null
             ? LintPlan.CommandsBeforeActionlint(repoRoot, options.Fix)

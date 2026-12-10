@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "AlvorStarter.Dev",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build AlvorStarter.Dev",
+      "program": "${workspaceFolder}/bin/AlvorStarter.Dev/Debug/AlvorStarter.Dev.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "AlvorStarter",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build AlvorStarter",
+      "program": "${workspaceFolder}/bin/AlvorStarter/Release/AlvorStarter.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    }
+  ]
+}

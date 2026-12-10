@@ -55,12 +55,13 @@ The perfect model is:
 - `Game.Run`, `Game.World`, `Game.Level`, or similar: pure gameplay state, rules, simulation, ids, stage data, scoring, and deterministic systems.
 - `Game.Run.Frontend`, `Game.World.Frontend`, or similar: renderers, cameras, visual assets, GPU buffers, and client-only presentation for the pure gameplay layer.
 - `Game.Menus`: concrete menu states, shared UI style, menu controls, cursor behavior, HUDs, pause screens, overlays, options, and state-transition glue.
-- `Game`: executable startup for the client product.
+- `Game`: release desktop executable (`src/Game`, `<OutputType>WinExe</OutputType>`, no console window, no `AlvorBridge`).
+- `Game.Dev`: development desktop executable (`scripts/Game.Dev`, `<OutputType>Exe</OutputType>`, `<WorkspaceStartup>true</WorkspaceStartup>`, includes `AlvorKit.Engine.Bridge` via `BridgeSetup`).
 
 For a small local game, this is usually enough:
 
 ```text
-Game
+Game (WinExe) / Game.Dev (Exe + AlvorBridge)
   -> Game.Menus
     -> Game.App.Frontend
     -> Game.Run.Frontend
