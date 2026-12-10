@@ -14,5 +14,11 @@ internal abstract class EntArchColumnOps : EntComponentView
 
     internal abstract void ClearRowSet(int rowSetId);
 
+    /// <summary>Visits one dense row value without boxing.</summary>
+    internal abstract void Visit(int rowSetId, int row, IEntVisitor visitor);
+
+    /// <summary>Invokes <paramref name="mutator"/> for this archetypal component slot without boxing.</summary>
+    internal abstract bool TryMutate<TEnt>(TEnt ent, IEntMutator mutator) where TEnt : IEntMut;
+
     internal abstract void AccumulateMetrics(ref EntArchMetrics metrics);
 }

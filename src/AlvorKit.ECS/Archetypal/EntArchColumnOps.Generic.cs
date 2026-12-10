@@ -110,6 +110,17 @@ internal class EntArchColumnOps<T, N, A> : EntArchColumnOps
         }
     }
 
+    internal override void Visit(int rowSetId, int row, IEntVisitor visitor)
+    {
+        var values = EntArchColumn<T, N, A>.ValuesAt(rowSetId);
+
+        if (values != null)
+            visitor.VisitArchetypal<T, N, A>(in values[row]);
+    }
+
+    internal override bool TryMutate<TEnt>(TEnt ent, IEntMutator mutator) =>
+        mutator.MutateArchetypal<TEnt, T, N, A>(ent);
+
     internal override void AccumulateMetrics(ref EntArchMetrics metrics)
     {
         var valuesByRowSet = EntArchColumn<T, N, A>.Values;

@@ -123,6 +123,9 @@ public readonly record struct EntPtrIdx : IEntMut, IDisposable
     /// <summary>Notifies Dispose and detaches indexes before release. Repeated disposal is inert.</summary>
     public void Dispose() => Teardown(true);
 
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor) => ent.Visit(visitor);
+
     /// <summary>Index maintenance has already established a live Ent; resolve and commit its private slot once.</summary>
     internal void SetBagIndex<TIndex>(int index)
     {

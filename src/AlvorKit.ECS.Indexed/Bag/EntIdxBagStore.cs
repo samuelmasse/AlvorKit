@@ -30,6 +30,16 @@ internal struct EntIdxBagStore<TIndex> where TIndex : IComponent
         return index > 0 && index < count && ents[index] == ent;
     }
 
+    /// <summary>Checks the indexed slot and read-only handle in O(1) time.</summary>
+    internal readonly bool Contains(Ent ent)
+    {
+        if (!ent.IsAlive)
+            return false;
+
+        int index = ent.Get<int, TIndex>();
+        return index > 0 && index < count && (Ent)ents[index] == ent;
+    }
+
     /// <summary>Rejects registering the same storage with another bag owner.</summary>
     internal void Bind(EntIdxContextKey context)
     {

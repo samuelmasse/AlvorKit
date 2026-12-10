@@ -40,6 +40,9 @@ public readonly record struct EntMutIdx : IEntMut
     /// <summary>Runs Clear notifications and index removal without ordinary write reactions.</summary>
     public void Clear() => ent.Clear();
 
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor) => ent.Visit(visitor);
+
     /// <summary>Publishes a private backindex during already-validated bag maintenance.</summary>
     internal void SetBagIndex<TIndex>(int index) => ent.SetBagIndex<TIndex>(index);
 

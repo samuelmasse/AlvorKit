@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Owns UI trees, routes window input, and draws into the host's active sprite batch.</summary>
-public class UiRuntime : IDisposable
+public class UiRuntime : IEntArenaSource, IDisposable
 {
     private readonly UiUpdate update = new();
     private readonly Keyboard keyboard;
@@ -72,6 +72,23 @@ public class UiRuntime : IDisposable
             surfaces.Prepare(surface);
 
         surfaces.Draw(surface);
+    }
+
+    /// <inheritdoc />
+    public void CopyArenas(List<EntArenaEntry> destination)
+    {
+        var span = surfaces.Span;
+
+        for (var i = 0; i < span.Length; i++)
+        {
+            var surface = span[i];
+
+            if (!surface.Root.IsAlive)
+                continue;
+
+            var name = surface == Default ? "UiRoot (Default)" : $"UiRoot (Order {surface.Order})";
+            destination.Add(new(name, surface.Root));
+        }
     }
 
     /// <summary>Releases input and disposes every remaining surface tree.</summary>

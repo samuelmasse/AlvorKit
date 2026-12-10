@@ -1,11 +1,12 @@
 namespace AlvorKit;
 
+/// <summary>Mutable contract shared by owning and borrowed mutable Ent handles.</summary>
 public interface IEntMut : IEnt
 {
-    bool IsAlive { get; }
-
+    /// <summary>Sets or overwrites a sparse component value.</summary>
     void Set<T, N>(in T value);
 
+    /// <summary>Removes a sparse component and returns whether it was present.</summary>
     bool Unset<T, N>();
 
     /// <summary>Clears this Ent through the handle's lifetime contract without releasing its allocation.</summary>

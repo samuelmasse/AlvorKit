@@ -63,7 +63,13 @@ internal class EntAllocator(int allocatorIndex)
 
             if (nextPage >= EntReg.PageGenerations.Length)
                 Array.Resize(ref EntReg.PageGenerations, EntReg.PageGenerations.Length * 2);
+
             EntReg.PageGenerations[nextPage] = new int[EntReg.PageSize];
+
+            if (nextPage >= EntReg.PageLiveBits.Length)
+                Array.Resize(ref EntReg.PageLiveBits, EntReg.PageLiveBits.Length * 2);
+
+            EntReg.PageLiveBits[nextPage] = new ulong[EntReg.PageLiveWords];
 
             foreach (var field in EntReg.Fields)
                 field.ExpandCapacity();
@@ -97,6 +103,23 @@ internal class EntAllocator(int allocatorIndex)
     {
         foreach (EntArchGroupOps group in archGroups)
             group.Remove(ent);
+    }
+
+    internal void VisitArchetypal(Ent ent, IEntVisitor visitor)
+    {
+        foreach (EntArchGroupOps group in archGroups)
+            group.Visit(ent, visitor);
+    }
+
+    internal bool TryMutateArchetypal<TEnt>(TEnt ent, IEntMutator mutator) where TEnt : IEntMut
+    {
+        foreach (EntArchGroupOps group in archGroups)
+        {
+            if (group.TryMutate(ent, mutator))
+                return true;
+        }
+
+        return false;
     }
 
     internal void ClearArchetypal()

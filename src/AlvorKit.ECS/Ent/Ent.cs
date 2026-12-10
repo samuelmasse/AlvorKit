@@ -6,7 +6,9 @@ public readonly record struct Ent : IEntRead
     private readonly EntMut ent;
 
     public EntHandle Handle => ent.Handle;
-    internal bool IsAlive => ent.IsAlive;
+
+    /// <inheritdoc />
+    public bool IsAlive => ent.IsAlive;
     internal int Index => ent.Index;
     internal int Generation => ent.Generation;
     internal int PageIndex => ent.PageIndex;
@@ -28,6 +30,9 @@ public readonly record struct Ent : IEntRead
 
     /// <inheritdoc />
     public bool HasArchetypal<T, N, A>() => ent.HasArchetypal<T, N, A>();
+
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor) => ent.Visit(visitor);
 
     public override string ToString() => ent.ToString();
 }

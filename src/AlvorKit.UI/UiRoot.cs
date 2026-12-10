@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Owns the retained UI tree and the Ents allocated for one surface.</summary>
-public class UiRoot : IEntMut, IDisposable
+public class UiRoot : IEntMut, IEntMutableArena, IDisposable
 {
     public static implicit operator Ent(UiRoot value) => value.ent;
     public static implicit operator EntMut(UiRoot value) => value.ent;
@@ -25,6 +25,13 @@ public class UiRoot : IEntMut, IDisposable
 
     public EntHandle Handle => ent.Handle;
     public bool IsAlive => ent.IsAlive;
+
+    /// <inheritdoc />
+    public int Allocated => arena.Allocated;
+
+    /// <inheritdoc />
+    public EntEnumerable Ents => arena.Ents;
+
     public override string ToString() => ent.ToString();
 
     public UiRoot()
@@ -42,6 +49,15 @@ public class UiRoot : IEntMut, IDisposable
     public bool HasArchetypal<T, N, A>() => ent.HasArchetypal<T, N, A>();
     public void SetArchetypal<T, N, A>(in T value) => ent.SetArchetypal<T, N, A>(value);
     public bool UnsetArchetypal<T, N, A>() => ent.UnsetArchetypal<T, N, A>();
+
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor) => ent.Visit(visitor);
+
+    /// <inheritdoc />
+    public bool TryMutate(Ent target, IEntMutator mutator) => arena.TryMutate(target, mutator);
+
+    /// <inheritdoc />
+    public bool TryDispose(Ent target) => !target.Equals((Ent)ent) && arena.TryDispose(target);
 
     /// <summary>Invalidates the root and every child, releasing components, callbacks, and retained layout storage.</summary>
     public void Dispose()

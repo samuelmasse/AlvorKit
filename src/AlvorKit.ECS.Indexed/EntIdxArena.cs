@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Owns Indexed Ents and borrows a context that must remain alive until this arena is disposed.</summary>
-public class EntIdxArena(EntIdxContext context) : IDisposable
+public class EntIdxArena(EntIdxContext context) : IEntMutableArena, IDisposable
 {
     /// <summary>Owns Ent allocations while the supplied context remains borrowed.</summary>
     private readonly EntArena arena = context.CreateArena();
@@ -11,6 +11,9 @@ public class EntIdxArena(EntIdxContext context) : IDisposable
 
     /// <summary>Whether arena ownership remains valid.</summary>
     public bool IsAlive => arena.IsAlive;
+
+    /// <inheritdoc />
+    public EntEnumerable Ents => arena.Ents;
 
     /// <summary>Freezes registrations and allocates an Ent using this context.</summary>
     public virtual EntPtrIdx Alloc()
@@ -46,6 +49,28 @@ public class EntIdxArena(EntIdxContext context) : IDisposable
         context.Freeze();
         var ent = new EntArchCreate<A, TInit>(arena, init).Create();
         return new(ent, context.Identity);
+    }
+
+    /// <inheritdoc />
+    public bool TryMutate(Ent ent, IEntMutator mutator)
+    {
+        if (!arena.Owns(ent))
+            return false;
+
+        var handle = ent.Handle;
+        EntMutIdx mut = new EntPtrIdx(new EntPtr(new EntMut(handle.Index, handle.Generation)), context.Identity);
+        return EntMutate.TryMutate(mut, mutator);
+    }
+
+    /// <inheritdoc />
+    public bool TryDispose(Ent ent)
+    {
+        if (!arena.Owns(ent))
+            return false;
+
+        var handle = ent.Handle;
+        new EntPtrIdx(new EntPtr(new EntMut(handle.Index, handle.Generation)), context.Identity).Dispose();
+        return true;
     }
 
     /// <summary>Invalidates all owned Ents without per-Ent callbacks, then releases the context borrow.</summary>

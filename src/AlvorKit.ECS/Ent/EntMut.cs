@@ -122,6 +122,20 @@ public readonly partial record struct EntMut : IEntMut
     /// <summary>Removes all components while retaining this allocation.</summary>
     public void Clear() => EntMutate.ClearComponents(this);
 
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor)
+    {
+        if (!IsAlive)
+            return;
+
+        var ent = (Ent)this;
+
+        foreach (var field in EntReg.PageFields.Fields(PageIndex))
+            field.Visit(ent, visitor);
+
+        EntReg.Allocators[EntReg.PageAllocators[PageIndex]].VisitArchetypal(ent, visitor);
+    }
+
     internal void ResetArchetypal() =>
         EntReg.Allocators[EntReg.PageAllocators[PageIndex]].RemoveArchetypal(this);
 

@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>A dense, publicly read-only bag maintained by one context's sparse boolean marker.</summary>
-public class EntIdxBag<N> where N : IComponent
+public class EntIdxBag<N> : IEntIdxBag where N : IComponent
 {
     /// <summary>Owns dense membership and private backindexes for this bag.</summary>
     private EntIdxBagStore<EntIdxBagIndex<N>> store = new();
@@ -13,6 +13,9 @@ public class EntIdxBag<N> where N : IComponent
 
     /// <summary>Validates the private backindex and Ent identity.</summary>
     public bool Contains(EntMutIdx ent) => store.Contains(ent);
+
+    /// <summary>Validates the private backindex for a read-only Ent handle in O(1) time.</summary>
+    public bool Contains(Ent ent) => store.Contains(ent);
 
     /// <summary>Claims this bag for exactly one context registration.</summary>
     internal void Bind(EntIdxContextKey context) => store.Bind(context);

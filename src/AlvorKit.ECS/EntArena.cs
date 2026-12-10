@@ -1,13 +1,9 @@
 namespace AlvorKit;
 
-public readonly struct EntArena : IDisposable
+public readonly struct EntArena : IEntMutableArena, IDisposable
 {
     private readonly int index;
     private readonly int generation;
-
-    public bool IsAlive => index != 0 && EntReg.Allocators[index].Generation == generation;
-
-    public int Allocated => Capacity - Free;
 
     internal int Index => index;
     internal int Generation => generation;
@@ -15,6 +11,20 @@ public readonly struct EntArena : IDisposable
     internal int Free => IsAlive ? Allocator.Free : 0;
     internal EntAllocator Allocator => EntReg.Allocators[index];
     internal EntRegView Registry => EntReg.View;
+    public bool IsAlive => index != 0 && EntReg.Allocators[index].Generation == generation;
+    public int Allocated => Capacity - Free;
+
+    /// <inheritdoc />
+    public EntEnumerable Ents
+    {
+        get
+        {
+            if (!IsAlive)
+                throw new EntArenaDisposedException();
+
+            return new(this);
+        }
+    }
 
     public EntArena()
     {
@@ -56,6 +66,28 @@ public readonly struct EntArena : IDisposable
         return new(this);
     }
 
+    /// <summary>Returns whether <paramref name="ent"/> is currently alive and owned by this arena.</summary>
+    internal bool Owns(Ent ent) => IsAlive && ent.IsAlive && EntReg.PageAllocators[ent.PageIndex] == index;
+
+    /// <inheritdoc />
+    public bool TryMutate(Ent ent, IEntMutator mutator)
+    {
+        if (!Owns(ent))
+            return false;
+
+        return EntMutate.TryMutate(new EntMut(ent.Index, ent.Generation), mutator);
+    }
+
+    /// <inheritdoc />
+    public bool TryDispose(Ent ent)
+    {
+        if (!Owns(ent))
+            return false;
+
+        new EntPtr(new EntMut(ent.Index, ent.Generation)).Dispose();
+        return true;
+    }
+
     public void Dispose()
     {
         if (!IsAlive)
@@ -79,6 +111,7 @@ public readonly struct EntArena : IDisposable
     private void ReleasePage(int pageIndex)
     {
         BumpPageGenerations(pageIndex);
+        EntReg.PageLiveBits[pageIndex].AsSpan().Clear();
 
         foreach (var field in EntReg.PageFields.Fields(pageIndex))
             field.ResetPage(pageIndex);

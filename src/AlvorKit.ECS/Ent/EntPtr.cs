@@ -25,12 +25,16 @@ public readonly record struct EntPtr : IDisposable, IEntMut
     public EntPtr() : this(0) { }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    internal EntPtr(EntMut existing) => ent = existing;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     internal EntPtr(int allocatorIndex)
     {
         int index = EntReg.Allocators[allocatorIndex].Next();
         int pageIndex = index >> EntReg.PageBits;
         int subIndex = index & EntReg.PageMask;
         int generation = ++EntReg.PageGenerations[pageIndex][subIndex];
+        Interlocked.Or(ref EntReg.PageLiveBits[pageIndex][subIndex >> 6], 1UL << (subIndex & 63));
         ent = new(index, generation);
     }
 
@@ -61,6 +65,9 @@ public readonly record struct EntPtr : IDisposable, IEntMut
     /// <inheritdoc />
     public bool UnsetArchetypal<T, N, A>() => ent.UnsetArchetypal<T, N, A>();
 
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor) => ent.Visit(visitor);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public void Dispose()
     {
@@ -69,6 +76,7 @@ public readonly record struct EntPtr : IDisposable, IEntMut
 
         if (Interlocked.CompareExchange(ref EntReg.PageGenerations[pageIndex][subIndex], Generation + 1, Generation) == Generation)
         {
+            Interlocked.And(ref EntReg.PageLiveBits[pageIndex][subIndex >> 6], ~(1UL << (subIndex & 63)));
             ent.ResetArchetypal();
             ent.Reset();
             EntReg.PageGenerations[pageIndex][subIndex]++;
