@@ -22,7 +22,6 @@ namespace AlvorKit
     {
         private static readonly Vec2u InitialSize = (1120u, 680u);
         private const long XxHashSeed = 0xC0DE_51E5u;
-        private const double TitleRefreshSeconds = 0.35;
 
         /// <summary>Owns one reusable Simplex node for this state's lifetime.</summary>
         private readonly FnGraphNode noise = graph.Create(FnNodeType.Simplex);
@@ -30,7 +29,6 @@ namespace AlvorKit
         private RawApiSnapshot snapshot = RawApiSnapshot.Empty;
         private Vec2i framebufferSize;
         private Vec4 clearColor = (0.05f, 0.07f, 0.09f, 1f);
-        private double nextTitleRefresh;
         private bool reloadWasDown;
 
         /// <summary>Runs one-shot native probes, configures direct input tracking, and shows the window.</summary>
@@ -47,7 +45,7 @@ namespace AlvorKit
             log.Info("Esc exits. R re-runs the one-shot raw API probes.");
         }
 
-        /// <summary>Polls input through raw GLFW and updates the native window title.</summary>
+        /// <summary>Polls input through raw GLFW to handle exit and one-shot probe reloads.</summary>
         public override void Update(double delta)
         {
             if (glfw.GetKey(window, GlfwKey.Escape) == GlfwInputAction.Press)
@@ -57,14 +55,6 @@ namespace AlvorKit
             if (reloadIsDown && !reloadWasDown)
                 RefreshSnapshot();
             reloadWasDown = reloadIsDown;
-
-            if (glfw.GetTime() >= nextTitleRefresh)
-            {
-                nextTitleRefresh = glfw.GetTime() + TitleRefreshSeconds;
-                glfw.SetWindowTitle(
-                    window,
-                    $"AlvorKit.Engine.Demo.RawApis | hash {snapshot.Hash:X16} | noise {snapshot.NoiseSample:0.000}");
-            }
         }
 
         /// <summary>Clears the backbuffer through the raw OpenGL binding instead of the RootGl layer.</summary>

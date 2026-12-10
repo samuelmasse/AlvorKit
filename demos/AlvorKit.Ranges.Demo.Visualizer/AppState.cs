@@ -21,7 +21,6 @@ public class AppState(
     /// <summary>Initializes the first scenario, builds the UI, and shows the window.</summary>
     public override void Load()
     {
-        screen.Title = "AlvorKit.Ranges.Demo.Visualizer";
         session.LoadInitial();
         dashboardNode = Node(ui.Default.Root)
             .OrderValueV(0)

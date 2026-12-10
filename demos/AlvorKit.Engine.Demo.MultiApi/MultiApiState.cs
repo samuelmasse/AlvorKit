@@ -25,7 +25,6 @@ internal class MultiApiState(
         renderer.Load(cube, texture);
         BuildHud();
 
-        screen.Title = $"AlvorKit MultiApi Demo — {scene.ApiLabel}";
         screen.Size = (960u, 600u);
         screen.IsVisible = true;
         log.Info($"MultiApi demo running on {scene.ApiLabel}.");

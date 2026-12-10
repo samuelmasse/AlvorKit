@@ -73,7 +73,6 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
     loop.Frame += (dt) => frameTime = dt;
     loop.Render += Render;
 
-    screen.Title = "AlvorKit.Windowing demo";
     screen.IsVSyncEnabled = true;
     screen.IsVisible = true;
     loop.Run();

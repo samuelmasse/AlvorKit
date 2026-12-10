@@ -71,7 +71,6 @@ internal unsafe class VulkanShadersState(
 
         camera.Offset = (0f, 1.55f, 4.3f);
         camera.Rotation = (0f, -0.34f, 0f);
-        screen.Title = "AlvorKit.Engine.Demo.VulkanShaders";
         screen.Size = (1040u, 640u);
         screen.IsVisible = true;
 

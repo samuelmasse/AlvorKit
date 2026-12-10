@@ -14,7 +14,6 @@ public class AppState(
 
     public override void Load()
     {
-        screen.Title = "AlvorKit Noise Lab";
         menuNode = Node(ui.Default.Root)
             .SizeRelativeV((1, 1));
         {

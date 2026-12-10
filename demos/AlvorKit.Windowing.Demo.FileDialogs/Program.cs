@@ -45,7 +45,6 @@ var loop = new WindowLoop(host);
 var keyboard = new Keyboard(loop);
 var screen = new WindowScreen(loop)
 {
-    Title = "AlvorKit file dialogs",
     IsVisible = true
 };
 

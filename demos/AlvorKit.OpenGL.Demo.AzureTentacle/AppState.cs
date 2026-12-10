@@ -17,7 +17,6 @@ public class AppState(
     /// <summary>Loads the model, mounts the menu UI, and shows the window.</summary>
     public override void Load()
     {
-        screen.Title = "AlvorKit.OpenGL.Demo.AzureTentacle";
         gl.GetString(GlStringName.Version, out var version);
         gl.GetString(GlStringName.ShadingLanguageVersion, out var glsl);
         log.Info("OpenGL {0} (GLSL {1}) - close the window to exit.", version, glsl);

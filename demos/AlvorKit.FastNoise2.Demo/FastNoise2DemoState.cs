@@ -18,12 +18,11 @@ internal class FastNoise2DemoState(
     /// <summary>Creates the first typed gallery graph and shows the demo window.</summary>
     public override void Load()
     {
-        screen.Title = "AlvorKit FastNoise2 feature gallery";
         screen.Size = InitialSize;
 
         var database = FastNoise2FeatureCatalog.Load();
         gallery = new(graphs, graphics, InitialSize, database);
-        UpdateTitle();
+        LogSelection();
 
         Console.WriteLine(
             "Controls: Left/Right changes node, Space changes generation mode, R reseeds, " +
@@ -52,25 +51,25 @@ internal class FastNoise2DemoState(
         if (keyboard.IsKeyPressed(Keys.Right))
         {
             featureGallery.Next();
-            UpdateTitle();
+            LogSelection();
         }
 
         if (keyboard.IsKeyPressed(Keys.Left))
         {
             featureGallery.Previous();
-            UpdateTitle();
+            LogSelection();
         }
 
         if (keyboard.IsKeyPressed(Keys.Space))
         {
             featureGallery.NextMode();
-            UpdateTitle();
+            LogSelection();
         }
 
         if (keyboard.IsKeyPressed(Keys.R))
         {
             featureGallery.Reseed();
-            UpdateTitle();
+            LogSelection();
         }
     }
 
@@ -86,9 +85,9 @@ internal class FastNoise2DemoState(
         sprites.Batch.Draw(featureGallery.Texture, (0f, 0f), new Vec2(canvas.Size.X, canvas.Size.Y), Vec4.One);
     }
 
-    private void UpdateTitle()
+    private void LogSelection()
     {
         if (gallery is { } featureGallery)
-            screen.Title = featureGallery.Title;
+            Console.WriteLine(featureGallery.Title);
     }
 }

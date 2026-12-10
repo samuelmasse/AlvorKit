@@ -70,7 +70,6 @@ namespace AlvorKit
 
             controlsToml.AddFromFile(files.Resolve("Controls.toml"));
 
-            screen.Title = "AlvorKit.Engine.Demo.TextureCube";
             screen.IsVisible = true;
         }
 

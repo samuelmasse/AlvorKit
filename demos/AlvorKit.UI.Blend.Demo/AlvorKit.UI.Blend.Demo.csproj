@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
+        <AssemblyTitle>AlvorKit Studio - Editor Shell</AssemblyTitle>
     </PropertyGroup>
 
     <ItemGroup>

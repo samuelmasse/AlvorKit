@@ -46,7 +46,6 @@ internal unsafe class VulkanCubeState(
 
         camera.Offset = (0f, 1.5f, 3.8f);
         camera.Rotation = (0f, -0.36f, 0f);
-        screen.Title = "AlvorKit.Engine.Demo.VulkanCube";
         screen.Size = (960u, 600u);
         screen.IsVisible = true;
     }

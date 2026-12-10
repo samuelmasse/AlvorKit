@@ -52,7 +52,6 @@ var state = new AlvorSenseDemoState();
 double totalSeconds = 0;
 
 input.Track = true;
-screen.Title = "AlvorSense demo game";
 screen.IsVisible = true;
 loop.Update += Update;
 loop.Render += Render;

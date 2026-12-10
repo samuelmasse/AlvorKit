@@ -13,7 +13,6 @@ public class EditorShellState(
 
     public override void Load()
     {
-        screen.Title = "AlvorKit Studio - Editor Shell";
         screen.Size = (3840u, 2160u);
         menuNode = Node(ui.Default.Root)
             .SizeRelativeV((1, 1));
