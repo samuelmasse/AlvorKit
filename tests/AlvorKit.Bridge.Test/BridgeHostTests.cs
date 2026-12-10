@@ -369,6 +369,7 @@ public class BridgeHostTests
 
         var scripts = rootHost.Root.Get<RootScripts>();
         var script = rootHost.Root.Get<RootBridgeScript>();
+        script.Frame(0.016);
         scripts.Remove(script);
 
         Assert.IsFalse(File.Exists(session.ManifestPath));
