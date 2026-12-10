@@ -225,7 +225,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale linear allocation scenario that does not resize.</summary>
     private static AllocatorScenario LargeLinearAllocNoResize()
     {
-        List<AllocatorCommand> commands = new(LargeOperations);
+        List<AllocatorCommand> commands = [with(LargeOperations)];
         AddLinearAllocCommands(commands, LargeOperations, "large linear alloc");
 
         return new(
@@ -238,7 +238,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale linear allocation scenario from the default backing store.</summary>
     private static AllocatorScenario LargeLinearAllocWithResize()
     {
-        List<AllocatorCommand> commands = new(LargeOperations);
+        List<AllocatorCommand> commands = [with(LargeOperations)];
         AddLinearAllocCommands(commands, LargeOperations, "large linear resize alloc");
 
         return new(
@@ -251,7 +251,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale prefilled sliding-window churn scenario.</summary>
     private static AllocatorScenario LargeSteadyWindowPrefilled()
     {
-        List<AllocatorCommand> commands = new(LargeWindow + LargeOperations * 2);
+        List<AllocatorCommand> commands = [with(LargeWindow + LargeOperations * 2)];
         for (var i = 0; i < LargeWindow; i++)
         {
             commands.Add(AllocatorCommand.Alloc(
@@ -282,7 +282,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale same-size fragmented-hole scenario.</summary>
     private static AllocatorScenario LargeFragmentedSameSizeHoles()
     {
-        List<AllocatorCommand> commands = new(LargeWindow * 3 + LargeOperations * 2);
+        List<AllocatorCommand> commands = [with(LargeWindow * 3 + LargeOperations * 2)];
         AddSameSizeHoleSetup(commands, LargeWindow, LargeWindow);
         AddHoleChurn(commands, LargeWindow, LargeOperations, static i => HoleSize, "large same-size hole hit");
 
@@ -296,7 +296,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale distinct-size fragmented-hole scenario.</summary>
     private static AllocatorScenario LargeFragmentedDistinctSizeHoles()
     {
-        List<AllocatorCommand> commands = new(LargeWindow * 3 + LargeOperations * 2);
+        List<AllocatorCommand> commands = [with(LargeWindow * 3 + LargeOperations * 2)];
         AddDistinctSizeHoleSetup(commands, LargeWindow, LargeWindow);
         AddHoleChurn(commands, LargeWindow, LargeOperations, static i => 32 + (i % LargeWindow), "large distinct hole hit");
 
@@ -310,7 +310,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale same-handle shrink-and-pack scenario.</summary>
     private static AllocatorScenario LargeSameHandleShrinkPack()
     {
-        List<AllocatorCommand> commands = new(LargeWindow * 2 + 1);
+        List<AllocatorCommand> commands = [with(LargeWindow * 2 + 1)];
         for (var i = 0; i < LargeWindow; i++)
         {
             commands.Add(AllocatorCommand.Alloc(
@@ -337,7 +337,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale fragmented pack scenario from the default backing store.</summary>
     private static AllocatorScenario LargeFragmentedPackScenario()
     {
-        List<AllocatorCommand> commands = new(LargeOperations + LargeOperations / 2 + 1);
+        List<AllocatorCommand> commands = [with(LargeOperations + LargeOperations / 2 + 1)];
         AddFragmentedPackCommands(commands, LargeOperations);
 
         return new(
@@ -350,7 +350,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a benchmark-scale pack-only fragmented scenario with no setup resize.</summary>
     private static AllocatorScenario LargePackOnlyFragmented()
     {
-        List<AllocatorCommand> commands = new(LargeOperations + LargeOperations / 2 + 1);
+        List<AllocatorCommand> commands = [with(LargeOperations + LargeOperations / 2 + 1)];
         AddFragmentedPackCommands(commands, LargeOperations);
 
         return new(
@@ -363,7 +363,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a large alignment-heavy scenario that exposes padding pressure.</summary>
     private static AllocatorScenario LargeAlignmentMosaic()
     {
-        List<AllocatorCommand> commands = new(LargeAlignmentMosaicRanges);
+        List<AllocatorCommand> commands = [with(LargeAlignmentMosaicRanges)];
         for (var i = 0; i < LargeAlignmentMosaicRanges; i++)
         {
             commands.Add(AllocatorCommand.Alloc(
@@ -388,7 +388,7 @@ public class AllocatorScenario(string name, string description, long initialSize
         const int packProbeSlot = ranges * 2;
         const int resizeProbeSlot = packProbeSlot + 1;
 
-        List<AllocatorCommand> commands = new(ranges * 2 + ranges / 2 + 2);
+        List<AllocatorCommand> commands = [with(ranges * 2 + ranges / 2 + 2)];
         for (var i = 0; i < ranges; i++)
         {
             commands.Add(AllocatorCommand.Alloc(i, LinearAlignment, 48 + (i & ShrinkPackSizeMask), "threshold payload"));
@@ -411,7 +411,7 @@ public class AllocatorScenario(string name, string description, long initialSize
     /// <summary>Builds a large variable-size realloc scenario with repeated outlier spikes.</summary>
     private static AllocatorScenario LargeVariableReallocOutliers()
     {
-        List<AllocatorCommand> commands = new(LargeVariableReallocCommandCount);
+        List<AllocatorCommand> commands = [with(LargeVariableReallocCommandCount)];
         for (var i = 0; i < LargeVariableReallocRanges; i++)
         {
             commands.Add(AllocatorCommand.Alloc(

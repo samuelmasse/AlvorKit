@@ -543,15 +543,15 @@ public sealed class MockInterceptionPreparationCoordinatorTest
 
         /// <summary>Route identities whose preparation throws unexpectedly.</summary>
         internal HashSet<string> PreparationExceptions { get; } =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         /// <summary>Route identities whose rollback throws unexpectedly.</summary>
         internal HashSet<string> RollbackExceptions { get; } =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         /// <summary>Routes whose simulated backend generation is active.</summary>
         internal HashSet<string> ActiveRoutes { get; } =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         /// <summary>The route identity whose activation waits at a controlled gate.</summary>
         internal string? BlockActivationRouteId { get; init; }

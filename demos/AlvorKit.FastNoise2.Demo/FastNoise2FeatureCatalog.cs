@@ -79,16 +79,16 @@ internal class FastNoise2Feature
     public List<string> Variables { get; init; } = [];
     public List<string> Lookups { get; init; } = [];
     public List<string> Hybrids { get; init; } = [];
-    public Dictionary<string, List<string>> Enums { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, List<string>> Enums { get; init; } = [with(StringComparer.Ordinal)];
     public FastNoise2Showcase Showcase { get; init; } = new();
 }
 
 /// <summary>Safe non-default values used to make one node visually recognizable and verifier-friendly.</summary>
 internal class FastNoise2Showcase
 {
-    public Dictionary<string, float> Variables { get; init; } = new(StringComparer.Ordinal);
-    public Dictionary<string, float> Hybrids { get; init; } = new(StringComparer.Ordinal);
-    public Dictionary<string, string> Enums { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, float> Variables { get; init; } = [with(StringComparer.Ordinal)];
+    public Dictionary<string, float> Hybrids { get; init; } = [with(StringComparer.Ordinal)];
+    public Dictionary<string, string> Enums { get; init; } = [with(StringComparer.Ordinal)];
 }
 
 /// <summary>Compact graph recommendation stored in the agent knowledge database.</summary>

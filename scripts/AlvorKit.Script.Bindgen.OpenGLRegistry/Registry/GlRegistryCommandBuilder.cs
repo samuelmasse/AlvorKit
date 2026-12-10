@@ -35,7 +35,7 @@ internal sealed class GlRegistryCommandBuilder(BindgenConfig config, string catc
 
     /// <summary>Creates mutable collections used only while building commands.</summary>
     private static GlRegistryCommandBuildState NewBuildState() =>
-        new([], [], [], new(StringComparer.Ordinal), new(StringComparer.Ordinal));
+        new([], [], [], [with(StringComparer.Ordinal)], [with(StringComparer.Ordinal)]);
 
     /// <summary>Adds one selected command or configured skip to the build state.</summary>
     private void AddCommand(

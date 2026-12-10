@@ -4,8 +4,9 @@ namespace AlvorKit;
 internal static class RepositoryPolicy
 {
     /// <summary>Directory names excluded from repository policy discovery.</summary>
-    private static readonly HashSet<string> ExcludedDirectories = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ExcludedDirectories =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".git",
         ".vs",
         "bin",
@@ -15,7 +16,7 @@ internal static class RepositoryPolicy
         "out",
         "packages",
         "tmp",
-    };
+    ];
 
     /// <summary>Returns hand-authored assembly metadata files prohibited by the shared repository policy.</summary>
     public static IReadOnlyList<string> FindAssemblyInfoFiles(string repoRoot, LintScope? scope = null)

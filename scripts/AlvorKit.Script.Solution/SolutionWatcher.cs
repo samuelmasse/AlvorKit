@@ -6,7 +6,7 @@ internal class SolutionWatcher(SolutionOptions options) : IDisposable
     /// <summary>Serializes discovery and evaluation work from concurrent native callbacks.</summary>
     private readonly SolutionWatchQueue queue = new();
     /// <summary>Owns live checkout subscriptions and their writer leases.</summary>
-    private readonly Dictionary<string, SolutionRepositoryWatch> repositories = new(SolutionPaths.Comparer);
+    private readonly Dictionary<string, SolutionRepositoryWatch> repositories = [with(SolutionPaths.Comparer)];
     /// <summary>Prevents duplicate parent-directory hosts, including when no child checkout exists.</summary>
     private FileStream? parentLease;
     /// <summary>Prevents separate watcher selections from publishing to the same aggregate output.</summary>

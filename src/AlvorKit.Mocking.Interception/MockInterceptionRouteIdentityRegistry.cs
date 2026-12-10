@@ -41,7 +41,7 @@ internal sealed class MockInterceptionRouteIdentityClaims
     private readonly Dictionary<
         string,
         MockInterceptionRouteIdentityLease> leases =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
 
     /// <summary>Attempts to acquire one stable identity exclusively.</summary>
     internal MockInterceptionRouteIdentityClaimResult TryAcquire(

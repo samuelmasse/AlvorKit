@@ -20,7 +20,7 @@ internal static class MockDynamicGenericCallsite
         FindReceivers(
             capture.Target,
             receivers,
-            new HashSet<object>(ReferenceEqualityComparer.Instance),
+            [with(ReferenceEqualityComparer.Instance)],
             MaximumReceiverDepth,
             capture.Method.Module.Assembly);
 

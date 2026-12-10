@@ -16,7 +16,7 @@ public partial record InjectorScopeState(
     /// <summary>
     /// Cached service instances owned by this scope.
     /// </summary>
-    private readonly Dictionary<Type, object> instances = new(16);
+    private readonly Dictionary<Type, object> instances = [with(16)];
 
     /// <summary>
     /// Scope-local service aliases for interfaces and base classes.

@@ -7,7 +7,7 @@ namespace AlvorKit;
 internal sealed class MockOrdinaryArgumentComparer
 {
     private readonly HashSet<(object First, object Second)> visited =
-        new(MockReferencePairComparer.Instance);
+        [with(MockReferencePairComparer.Instance)];
 
     /// <summary>Returns whether two capture-pass values have the same safe shape.</summary>
     internal bool Equals(object? first, object? second, Type declaredType)

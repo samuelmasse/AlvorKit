@@ -125,7 +125,7 @@ public sealed class MockInterceptionPreparationCoordinator
     {
         var diagnostics =
             ImmutableArray.CreateBuilder<MockInterceptionPreparationDiagnostic>();
-        HashSet<string> ids = new(StringComparer.Ordinal);
+        HashSet<string> ids = [with(StringComparer.Ordinal)];
         foreach (var route in routes)
         {
             ArgumentNullException.ThrowIfNull(route);

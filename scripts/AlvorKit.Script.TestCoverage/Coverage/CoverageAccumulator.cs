@@ -4,13 +4,13 @@ namespace AlvorKit;
 internal sealed class CoverageAccumulator
 {
     /// <summary>Line coverage keyed by module, document, and line number.</summary>
-    private readonly Dictionary<string, LineCoverage> lines = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LineCoverage> lines = [with(StringComparer.Ordinal)];
 
     /// <summary>Branch coverage keyed by module, document, line, offsets, path, and ordinal.</summary>
-    private readonly Dictionary<string, BranchCoverage> branches = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BranchCoverage> branches = [with(StringComparer.Ordinal)];
 
     /// <summary>Method coverage keyed by module, document, type, and method signature.</summary>
-    private readonly Dictionary<string, MethodCoverage> methods = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MethodCoverage> methods = [with(StringComparer.Ordinal)];
 
     /// <summary>Adds one Coverlet JSON report to the aggregate counts.</summary>
     public void AddCoverletJson(string path, string repoRoot)

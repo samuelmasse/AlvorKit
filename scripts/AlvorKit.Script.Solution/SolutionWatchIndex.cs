@@ -4,9 +4,9 @@ namespace AlvorKit;
 internal class SolutionWatchIndex
 {
     /// <summary>Groups exact reads and globs by their observed path and owning evaluation.</summary>
-    private readonly Dictionary<string, Dictionary<SolutionWatchInputs, HashSet<SolutionWatchInput>>> rules = new(SolutionPaths.Comparer);
+    private readonly Dictionary<string, Dictionary<SolutionWatchInputs, HashSet<SolutionWatchInput>>> rules = [with(SolutionPaths.Comparer)];
     /// <summary>Finds readers below a renamed or removed directory.</summary>
-    private readonly Dictionary<string, HashSet<SolutionWatchInputs>> ancestors = new(SolutionPaths.Comparer);
+    private readonly Dictionary<string, HashSet<SolutionWatchInputs>> ancestors = [with(SolutionPaths.Comparer)];
     /// <summary>Supports removing one owner's rules without scanning unrelated evaluations.</summary>
     private readonly Dictionary<SolutionWatchInputs, HashSet<string>> owners = [];
 
@@ -14,7 +14,7 @@ internal class SolutionWatchIndex
     public void Add(SolutionWatchInputs owner, SolutionWatchInput input)
     {
         if (!owners.TryGetValue(owner, out var paths))
-            owners.Add(owner, paths = new(SolutionPaths.Comparer));
+            owners.Add(owner, paths = [with(SolutionPaths.Comparer)]);
 
         if (!rules.TryGetValue(input.Path, out var entries))
             rules.Add(input.Path, entries = []);

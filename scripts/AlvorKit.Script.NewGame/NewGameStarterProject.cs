@@ -14,8 +14,9 @@ internal sealed class NewGameStarterProject
     /// <summary>Relative AlvorKit path emitted into generated sibling game repositories.</summary>
     private const string GeneratedAlvorKitRelativePath = @"..\AlvorKit";
     /// <summary>Text extensions that receive starter-name substitutions.</summary>
-    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> TextExtensions =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".cs",
         ".csproj",
         ".editorconfig",
@@ -30,15 +31,16 @@ internal sealed class NewGameStarterProject
         ".xml",
         ".yaml",
         ".yml",
-    };
+    ];
 
     /// <summary>Extensionless text files that receive starter-name substitutions.</summary>
-    private static readonly HashSet<string> TextFileNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> TextFileNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".gitattributes",
         ".gitignore",
         "LICENSE",
-    };
+    ];
 
     /// <summary>Loads every copied file from the starter source tree in deterministic order.</summary>
     public IReadOnlyList<NewGameSourceFile> ReadFiles()

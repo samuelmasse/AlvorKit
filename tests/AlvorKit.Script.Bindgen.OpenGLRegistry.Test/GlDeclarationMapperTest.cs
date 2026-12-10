@@ -110,7 +110,7 @@ public sealed class GlDeclarationMapperTest
                 "glFixture",
                 new Dictionary<string, string>(StringComparer.Ordinal),
                 new Dictionary<string, string>(StringComparer.Ordinal),
-                new SortedSet<string>(StringComparer.Ordinal),
+                [with(StringComparer.Ordinal)],
                 [],
                 []));
 

@@ -13,7 +13,7 @@ public class BenchCommandLine(Func<BenchCommand, int> execute)
     /// <summary>Runs generated help, parse validation, or the selected command.</summary>
     public int Invoke(string[] args)
     {
-        RootCommand root = new("Run and inspect benchmarks.");
+        var root = new RootCommand("Run and inspect benchmarks.");
         root.Subcommands.Add(CreateListCommand());
         root.Subcommands.Add(CreateRunCommand());
         root.SetAction(parseResult => execute(DefaultRun()));

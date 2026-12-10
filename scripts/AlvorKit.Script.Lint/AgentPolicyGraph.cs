@@ -4,8 +4,9 @@ namespace AlvorKit;
 internal static class AgentPolicyGraph
 {
     /// <summary>Directory names excluded while discovering active instruction files.</summary>
-    private static readonly HashSet<string> ExcludedDirectories = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ExcludedDirectories =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".git",
         ".vs",
         "bin",
@@ -15,7 +16,7 @@ internal static class AgentPolicyGraph
         "out",
         "packages",
         "tmp",
-    };
+    ];
 
     /// <summary>Returns structural violations when the repository owns an agent-policy manifest.</summary>
     public static IReadOnlyList<string> FindViolations(string repoRoot)

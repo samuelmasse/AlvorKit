@@ -7,8 +7,7 @@ internal static class CoreClrProfilerGuard
     internal static CoreClrProfilerGuardResult EvaluateCurrent(
         bool isOptedIn)
     {
-        Dictionary<string, string?> environment = new(
-            StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string?> environment = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
             environment[(string)entry.Key] = entry.Value?.ToString();
 
