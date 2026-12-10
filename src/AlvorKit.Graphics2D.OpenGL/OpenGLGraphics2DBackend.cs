@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>OpenGL 3.3+ Core Profile implementation of <see cref="IGraphics2DBackend"/>.</summary>
+/// <summary>OpenGL 4.1+ Core Profile implementation of <see cref="IGraphics2DBackend"/>.</summary>
 public class OpenGLGraphics2DBackend : IGraphics2DBackend
 {
     private readonly GlLayer gl;

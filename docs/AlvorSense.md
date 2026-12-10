@@ -78,9 +78,10 @@ var glfw = new GlfwBackend();
 if (!glfw.Init())
     throw new InvalidOperationException("Failed to initialize GLFW.");
 
-glfw.WindowHint(GlfwWindowHint.ContextVersionMajor, 3);
-glfw.WindowHint(GlfwWindowHint.ContextVersionMinor, 3);
+glfw.WindowHint(GlfwWindowHint.ContextVersionMajor, 4);
+glfw.WindowHint(GlfwWindowHint.ContextVersionMinor, 1);
 glfw.WindowHint(GlfwWindowHint.OpenGLProfile, GlfwOpenGLProfile.CoreProfile);
+glfw.WindowHint(GlfwWindowHint.OpenGLForwardCompat, true);
 glfw.WindowHint(GlfwWindowHint.Visible, false);
 var window = glfw.CreateWindow(900, 640, "Demo game", default, default);
 if (window == default)

@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>OpenGL 3.3 Core renderer for <see cref="MultiApiScene"/> using <see cref="RootGl"/> directly.</summary>
+/// <summary>OpenGL 4.1 Core renderer for <see cref="MultiApiScene"/> using <see cref="RootGl"/> directly.</summary>
 internal unsafe class OpenGLMultiApiRenderer(RootGl rootGl, RootBackbuffer backbuffer) : IMultiApiRenderer
 {
     private const string VertShader = """

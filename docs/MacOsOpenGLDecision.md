@@ -12,9 +12,11 @@ translation layer.
   ([bindgen.yml](../native/opengl/conf/bindgen.yml)) with no native OpenGL
   runtime package; `GlBackend` loads entry points through `glfw.GetProcAddress`
   ([native/opengl/README.md](../native/opengl/README.md)).
-- On macOS, [GlfwOpenGLHost.cs](../src/AlvorKit.Engine.OpenGL/GlfwOpenGLHost.cs)
-  requests an OpenGL 3.3 Core Profile context, which macOS fulfills with its
-  OpenGL 4.1 Core implementation.
+- [GlfwOpenGLHost.cs](../src/AlvorKit.Engine.OpenGL/GlfwOpenGLHost.cs)
+  requests a forward-compatible OpenGL 4.1 Core Profile context on all platforms
+  by default, matching Apple's OpenGL 4.1 Core ceiling on macOS. Consuming games
+  that want newer desktop OpenGL features can request a higher version explicitly
+  (for example `new GlfwOpenGLHost(4, 6)`), giving up macOS OpenGL compatibility.
 - AlvorKit shaders use `#version 330` / `#version 330 core`, and current engine
   and game renderers rely on Desktop OpenGL entry points that do not exist in
   OpenGL ES 3.0 (for example `glGetBufferSubData` in
@@ -39,12 +41,15 @@ than replacing the macOS OpenGL driver stack.
 
 ## Rationale
 
-### Current usage fits within OpenGL 3.3–4.1 Core
+### Engine usage fits within OpenGL 4.1 Core
 
-AlvorKit does not currently require OpenGL 4.2–4.6 features (compute shaders,
-SSBOs, DSA, `glBufferStorage`, or multi-draw indirect). Shipping a third-party
-translation stack today would add substantial build, packaging, windowing, and
-runtime costs without unlocking features that current code uses.
+AlvorKit's OpenGL runtime guarantees OpenGL 4.1 Core and does not rely on
+OpenGL 4.2–4.6 features (compute shaders, SSBOs, DSA, `glBufferStorage`, or
+multi-draw indirect). Shipping a third-party translation stack today would add
+substantial build, packaging, windowing, and runtime costs without unlocking
+features that engine code uses. Games needing modern GPU features and Slang
+cross-platform can target `AlvorKit.Engine.Vulkan` (with bundled MoltenVK on
+macOS), or opt into `new GlfwOpenGLHost(4, 6)` on Windows/Linux.
 
 ### Alternatives evaluated
 
@@ -86,7 +91,9 @@ runtime costs without unlocking features that current code uses.
 
 - `AlvorKit.OpenGL` keeps zero native runtime binaries, and GLFW continues using
   its native macOS context on both `osx-arm64` and `osx-x64`.
-- Cross-platform AlvorKit rendering must stay within OpenGL 4.1 Core on macOS.
+- AlvorKit's built-in OpenGL engine and 2D backends stay within OpenGL 4.1 Core
+  so macOS remains supported by default; individual games may opt into higher
+  versions with `new GlfwOpenGLHost(major, minor)` on Windows/Linux.
 - Because `GlBackend` resolves every command through a single `getProcAddress`
   delegate, adopting a different macOS GL provider later remains localized to
   window/context setup and native packaging rather than `AlvorKit.OpenGL` or

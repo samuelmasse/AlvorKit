@@ -13,7 +13,7 @@ internal static class Program
             [new UiSetup()],
             root =>
             {
-                var scene = new MultiApiScene(api == MultiApiChoice.Vulkan ? "Vulkan 1.3 + Slang" : "OpenGL 3.3 Core");
+                var scene = new MultiApiScene(api == MultiApiChoice.Vulkan ? "Vulkan 1.3 + Slang" : "OpenGL 4.1 Core");
                 root.Add(scene);
 
                 IMultiApiRenderer renderer = api == MultiApiChoice.Vulkan
