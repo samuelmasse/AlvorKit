@@ -12,7 +12,10 @@ public class WindowScreen(WindowLoop window)
     /// <summary>Gets whether the window is exiting.</summary>
     public bool IsExiting => window.Close.IsExiting;
 
-    /// <summary>Gets the current window state (<see cref="WindowState.Normal"/>, <see cref="WindowState.Maximized"/>, <see cref="WindowState.Minimized"/>, or <see cref="WindowState.Fullscreen"/>).</summary>
+    /// <summary>
+    /// Gets the current window state (<see cref="WindowState.Normal"/>, <see cref="WindowState.Maximized"/>,
+    /// <see cref="WindowState.Minimized"/>, or <see cref="WindowState.Fullscreen"/>).
+    /// </summary>
     public WindowState WindowState => window.Host.WindowState;
 
     /// <summary>Gets or sets whether the window is borderless fullscreen.</summary>
@@ -40,7 +43,10 @@ public class WindowScreen(WindowLoop window)
         set => window.Host.MaxFps = NormalizeFpsCap(value, MinMaxFps);
     }
 
-    /// <summary>Gets or sets the unfocused background frame-rate cap in frames per second (0 matches foreground; positive values enforce <see cref="MinBackgroundMaxFps"/>).</summary>
+    /// <summary>
+    /// Gets or sets the unfocused background frame-rate cap in frames per second
+    /// (0 matches foreground; positive values enforce <see cref="MinBackgroundMaxFps"/>).
+    /// </summary>
     public int BackgroundMaxFps
     {
         get => window.Host.BackgroundMaxFps;

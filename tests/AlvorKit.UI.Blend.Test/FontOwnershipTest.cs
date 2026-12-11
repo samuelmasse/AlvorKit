@@ -103,9 +103,10 @@ public class FontOwnershipTest
         using var h = new BlendTestHarness();
         var packing = h.Root.Get<RootFontPacking>();
 
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 1000; i++)
             packing.Pack();
 
+        GC.Collect();
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         for (var i = 0; i < 1000; i++)

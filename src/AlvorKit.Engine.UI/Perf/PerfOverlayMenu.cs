@@ -136,7 +136,12 @@ public class PerfOverlayMenu(
                 .SizeV((CompactWidth - 18f, 74f))
                 .ColorV(theme.GraphBackground)
                 .OnDrawF(() => presenter.DrawFrameGraph(graph))
-                .TooltipV("Frame-Time History (180 frames)\nBars: green <= 18.5ms, amber <= 34.5ms, red > 34.5ms.\nCyan overlay: CPU work (update + render).\nTop ticks: .NET GC (pink Gen0, orange Gen1, red Gen2).\nLines: 8.3 / 16.7 / 33.3ms frame-time budgets.");
+                .TooltipV(
+                    "Frame-Time History (180 frames)\n" +
+                    "Bars: green <= 18.5ms, amber <= 34.5ms, red > 34.5ms.\n" +
+                    "Cyan overlay: CPU work (update + render).\n" +
+                    "Top ticks: .NET GC (pink Gen0, orange Gen1, red Gen2).\n" +
+                    "Lines: 8.3 / 16.7 / 33.3ms frame-time budgets.");
 
             Node(panel)
                 .Mutate(textStyle)
@@ -171,7 +176,11 @@ public class PerfOverlayMenu(
                 .SizeV((CompactWidth - 18f, 15f))
                 .TextF(presenter.MemoryRow)
                 .TextColorF(presenter.MemoryColor)
-                .TooltipV("Managed Memory & Garbage Collection\nKB/f: mean managed allocations per frame.\nGC: cumulative Gen0 / Gen1 / Gen2 collections.\nMB: current managed heap size.");
+                .TooltipV(
+                    "Managed Memory & Garbage Collection\n" +
+                    "KB/f: mean managed allocations per frame.\n" +
+                    "GC: cumulative Gen0 / Gen1 / Gen2 collections.\n" +
+                    "MB: current managed heap size.");
 
             Node(panel)
                 .IsDisabledF(() => perf.Rows.RowCount == 0)

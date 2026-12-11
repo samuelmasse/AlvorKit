@@ -97,13 +97,6 @@ public class AppMenu(
 
                 statusMenu.Create(shell);
             }
-
-            Node(layers, out var tooltipLayer)
-                .SizeRelativeV((1, 1))
-                .OrderValueV(2);
-            {
-                bl.Tooltip.Create(tooltipLayer);
-            }
         }
 
         // Count the currently displayed scalar and enum controls.
