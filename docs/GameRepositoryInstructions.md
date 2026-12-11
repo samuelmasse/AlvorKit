@@ -72,9 +72,6 @@ or Commit Mode work.
   behavior, and implementation changes.
 - Game C# source files have a 350-line hard ceiling. Test files may be up to
   750 lines when related scenarios read better together.
-- Add a checked-in VS Code launch configuration and referenced build task for
-  directly launchable projects whose project files are tracked by Git. Ignored
-  and untracked projects must not change checked-in `.vscode` configuration.
 - Every desktop AlvorKit game repository maintains two executables:
   - `src/<Game>/<Game>.csproj` with `<OutputType>WinExe</OutputType>` for
     console-free release launches, excluding `AlvorKit.Engine.Bridge` and

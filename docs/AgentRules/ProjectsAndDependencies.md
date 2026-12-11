@@ -29,20 +29,6 @@ Do not use IDE solution edits or `dotnet sln add/remove` to manage membership.
 The watcher is optional and does not repair project references; agents and CI
 must not assume it is installed or running.
 
-## VS Code Launch Configurations
-
-Add checked-in VS Code launch configurations and build tasks only for projects
-whose project files are tracked by Git. Verify that status mechanically with
-`git ls-files --error-unmatch -- <project-path>` before changing `.vscode`.
-Ignored and untracked projects, including anything under `tmp/`, must not add
-or change checked-in `.vscode/launch.json` or `.vscode/tasks.json` entries.
-
-For a tracked project that can be launched directly, add a checked-in launch
-configuration under `.vscode/launch.json` and any corresponding
-`.vscode/tasks.json` build task referenced by `preLaunchTask`. Include the
-working directory, arguments, and environment required for the launch
-configuration to exercise the project's supported launch contract.
-
 ## Game Launchers And Icons
 
 Every desktop AlvorKit game repository has both a release launcher and a
@@ -55,9 +41,6 @@ development launcher:
   `<WorkspaceStartup>true</WorkspaceStartup>`, and a reference to
   `AlvorKit.Engine.Bridge` (plus `AlvorKit.Bridge.Generator` as an analyzer)
   with `new BridgeSetup()` passed to `RootLoop.Run`.
-- Put `<Game>.Dev` first in `.vscode/launch.json` with
-  `"console": "integratedTerminal"`, and also include a launch configuration for
-  the release `src/<Game>` executable.
 - `RootLoop` infers the initial window title once at window creation from the
   entry assembly's `<AssemblyTitle>` (`AssemblyTitleAttribute`), which the .NET
   SDK populates from the project/assembly name by default (so `<Game>.Dev`

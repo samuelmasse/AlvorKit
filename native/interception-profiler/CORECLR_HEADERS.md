@@ -52,12 +52,10 @@ are not copied into this package; build agents cache the pinned checkout.
 
 ## clangd
 
-The repository's VS Code task `clangd: refresh compile database` locates
-`clang-cl`, resolves this same pinned CoreCLR tree, and writes
+Run `scripts/Refresh-ClangdCompilationDatabase.ps1` to locate `clang-cl`,
+resolve this same pinned CoreCLR tree, and write
 `out/clangd/compile_commands.json` without configuring or building native code.
-It runs when the folder opens after automatic tasks are trusted, and it can be
-run manually from **Tasks: Run Task**.
 
 If the pinned headers are not already under `out/upstream`, set
-`ALVORKIT_CORECLR_SOURCE` before running the task. Restart the clangd language
-server after changing that path.
+`ALVORKIT_CORECLR_SOURCE` before running the script. Restart the clangd
+language server after changing that path.

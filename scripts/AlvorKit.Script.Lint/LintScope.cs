@@ -15,7 +15,6 @@ internal sealed record LintScope(
     public static IReadOnlyList<string> PrettierGlobPatterns { get; } =
     [
         ".github/workflows/*.yml",
-        ".vscode/*.json",
         ".config/*.json",
         "native/**/*.yml",
         "*.md",

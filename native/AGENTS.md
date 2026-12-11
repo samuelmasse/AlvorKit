@@ -34,9 +34,10 @@ behavior. The root **NATIVE-BUILD-001** authorization gate remains in force.
 
 - Use `native/.clang-format` for hand-authored C and C++ source. Do not reformat
   generated, vendored, extracted, or packaged runtime code.
-- Refresh `out/clangd/compile_commands.json` with the VS Code
-  `clangd: refresh compile database` task after changing native source layout,
-  the pinned CoreCLR tree, or the active Visual Studio/Windows SDK toolchain.
+- Refresh `out/clangd/compile_commands.json` by running
+  `scripts/Refresh-ClangdCompilationDatabase.ps1` after changing native source
+  layout, the pinned CoreCLR tree, or the active Visual Studio/Windows SDK
+  toolchain.
 - Keep the compile database under `out/`; it contains machine-specific absolute
   paths and must not be committed.
 

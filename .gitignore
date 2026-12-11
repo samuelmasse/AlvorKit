@@ -1,4 +1,5 @@
 .vs
+.vscode
 BenchmarkDotNet.Artifacts
 bin
 obj
@@ -6,5 +7,6 @@ out
 runtimes
 tmp
 
-# Generated repository solution.
+# Generated repository solution and local editor workspaces.
 /*.slnx
+/*.code-workspace
