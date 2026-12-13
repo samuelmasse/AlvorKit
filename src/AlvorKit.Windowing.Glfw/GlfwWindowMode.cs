@@ -4,11 +4,15 @@ namespace AlvorKit;
 [ExcludeFromCodeCoverage]
 internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
 {
+    private const double RefreshCacheIntervalSeconds = 0.5;
+
     private bool isFullscreen;
     private bool isIconified = glfw.GetWindowAttrib(window, GlfwWindowHint.Iconified) != 0;
     private bool isMaximized = glfw.GetWindowAttrib(window, GlfwWindowHint.Maximized) != 0;
     private Vec2i windowedPosition;
     private Vec2i windowedSize;
+    private int cachedRefreshHz;
+    private double lastRefreshQuerySeconds = double.NegativeInfinity;
 
     /// <summary>Gets whether the window is currently in borderless fullscreen mode.</summary>
     internal bool IsFullscreen => isFullscreen;
@@ -103,6 +107,27 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
         return 0;
     }
 
+    /// <summary>Returns the cached monitor refresh rate in Hz, refreshing periodically without allocating.</summary>
+    internal unsafe int GetCachedRefreshRate(double nowSeconds)
+    {
+        if (nowSeconds - lastRefreshQuerySeconds < RefreshCacheIntervalSeconds)
+            return cachedRefreshHz;
+
+        lastRefreshQuerySeconds = nowSeconds;
+        var monitors = glfw.GetMonitors();
+
+        if (monitors.IsEmpty)
+        {
+            cachedRefreshHz = 0;
+            return 0;
+        }
+
+        var active = GlfwWindowMonitor.Find(glfw, window);
+        var mode = glfw.GetVideoMode(active);
+        cachedRefreshHz = mode != null && mode->RefreshRate > 0 ? mode->RefreshRate : 0;
+        return cachedRefreshHz;
+    }
+
     /// <summary>Moves the window (preserving normal, maximized, or borderless fullscreen state) onto monitor <paramref name="index"/>.</summary>
     internal unsafe void SetMonitorIndex(int index)
     {
@@ -144,6 +169,8 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
             glfw.MaximizeWindow(window);
             isMaximized = true;
         }
+
+        lastRefreshQuerySeconds = double.NegativeInfinity;
     }
 
     /// <summary>Accepts a GLFW iconify callback and updates the cached observed state.</summary>
@@ -180,6 +207,8 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
         glfw.SetWindowAttrib(window, GlfwWindowHint.Decorated, false);
         glfw.SetWindowPos(window, mx, my);
         glfw.SetWindowSize(window, mode->Width, mode->Height);
+        cachedRefreshHz = mode->RefreshRate > 0 ? mode->RefreshRate : 0;
+        lastRefreshQuerySeconds = double.NegativeInfinity;
     }
 
     /// <summary>Restores window decorations and the bounds remembered before entering borderless fullscreen.</summary>
@@ -191,5 +220,6 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
         glfw.SetWindowAttrib(window, GlfwWindowHint.Decorated, true);
         glfw.SetWindowPos(window, windowedPosition.X, windowedPosition.Y);
         glfw.SetWindowSize(window, windowedSize.X, windowedSize.Y);
+        lastRefreshQuerySeconds = double.NegativeInfinity;
     }
 }

@@ -171,12 +171,10 @@ internal class GlfwWindowRuntime
         Action afterPollEvents,
         Action<WindowFrameEvent> updateFrame,
         Action<WindowFrameEvent> renderFrame) =>
-        pump.Run(
-            beforePollEvents,
-            afterPollEvents,
-            updateFrame,
-            renderFrame,
-            () => FramePacer.ResolveEffectiveLimit(flags.IsFocused, flags.MaxFps, flags.BackgroundMaxFps));
+        pump.Run(beforePollEvents, afterPollEvents, updateFrame, renderFrame, ResolvePacingTarget);
+
+    private FramePacingTarget ResolvePacingTarget(double nowSeconds) =>
+        FramePacingTarget.Resolve(flags.IsFocused, flags.MaxFps, flags.BackgroundMaxFps, flags.VSyncMode, mode, nowSeconds);
 
     /// <summary>Clears a native close request that was discarded during an exclusive reservation.</summary>
     internal void CancelClose() => glfw.SetWindowShouldClose(window, false);
