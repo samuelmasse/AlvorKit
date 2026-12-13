@@ -52,7 +52,8 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
             handles.Surface,
             allocator,
             initialSize,
-            VSyncMode.Off);
+            VSyncMode.Off,
+            FramesInFlight);
 
         var frameContext = new VulkanFrameContext(handles.Vk, immediate);
         frameContext.SetFormats(swapchain.ColorFormat, swapchain.DepthFormat);
@@ -179,8 +180,8 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
             services.Swapchain.GetImage(imageIndex),
             services.Swapchain.GetImageView(imageIndex),
             services.Swapchain.GetImageLayout(imageIndex),
-            services.Swapchain.DepthImage,
-            services.Swapchain.DepthImageView,
+            services.Swapchain.GetDepthImage(state.FrameIndex),
+            services.Swapchain.GetDepthImageView(state.FrameIndex),
             services.Swapchain.Extent,
             state.FrameIndex);
         return true;
@@ -357,7 +358,7 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         var signalSem = new VkSemaphoreSubmitInfo
         {
             Semaphore = services.Swapchain.GetRenderFinishedSemaphore(state.ImageIndex),
-            StageMask = VkPipelineStageFlags2.AllGraphics,
+            StageMask = VkPipelineStageFlags2.AllCommands,
         };
         var submitInfo = new VkSubmitInfo2
         {

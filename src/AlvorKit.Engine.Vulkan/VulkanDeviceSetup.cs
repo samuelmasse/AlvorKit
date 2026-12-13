@@ -50,7 +50,11 @@ internal static unsafe class VulkanDeviceSetup
         if (env != null)
             return env != "0";
 
+#if DEBUG
         return true;
+#else
+        return false;
+#endif
     }
 
     private static VkInstance CreateInstance(VkBackend vk, Glfw glfw, bool enableValidation, bool enablePortability)
@@ -263,6 +267,8 @@ internal static unsafe class VulkanDeviceSetup
                     DepthClamp = supported.Features.DepthClamp,
                     IndependentBlend = supported.Features.IndependentBlend,
                     ImageCubeArray = supported.Features.ImageCubeArray,
+                    MultiDrawIndirect = supported.Features.MultiDrawIndirect,
+                    DrawIndirectFirstInstance = supported.Features.DrawIndirectFirstInstance,
                 },
             };
 

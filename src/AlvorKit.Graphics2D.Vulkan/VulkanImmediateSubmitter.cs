@@ -116,7 +116,9 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         if (oldLayout == newLayout)
             return;
 
-        var (srcStage, srcAccess) = StageAndAccessFor(oldLayout);
+        var (srcStage, srcAccess) = oldLayout == VkImageLayout.PresentSrcKhr
+            ? (VkPipelineStageFlags2.ColorAttachmentOutput, VkAccessFlags2.None)
+            : StageAndAccessFor(oldLayout);
         var (dstStage, dstAccess) = StageAndAccessFor(newLayout);
 
         var barrier = new VkImageMemoryBarrier2

@@ -8,6 +8,7 @@ internal unsafe class VulkanSwapchain : IDisposable
     private readonly VkDevice device;
     private readonly VkSurfaceKHR surface;
     private readonly VulkanMemoryAllocator allocator;
+    private readonly int framesInFlight;
     private readonly bool supportsImmediate;
     private readonly bool supportsMailbox;
     private SwapchainState state;
@@ -17,9 +18,10 @@ internal unsafe class VulkanSwapchain : IDisposable
     internal VkFormat ColorFormat => state.ColorFormat;
     internal VkFormat DepthFormat => state.DepthFormat;
     internal VkExtent2D Extent => state.Extent;
-    internal VkImage DepthImage => state.DepthImage.Image;
-    internal VkImageView DepthImageView => state.DepthImageView;
     internal int ImageCount => state.Images.Length;
+
+    internal VkImage GetDepthImage(int frameIndex) => state.DepthImages[frameIndex].Image;
+    internal VkImageView GetDepthImageView(int frameIndex) => state.DepthImageViews[frameIndex];
 
     internal VkImage GetImage(uint index) => state.Images[index];
     internal VkImageView GetImageView(uint index) => state.ImageViews[index];
@@ -34,13 +36,15 @@ internal unsafe class VulkanSwapchain : IDisposable
         VkSurfaceKHR surface,
         VulkanMemoryAllocator allocator,
         Vec2u requestedSize,
-        VSyncMode vsyncMode)
+        VSyncMode vsyncMode,
+        int framesInFlight)
     {
         this.vk = vk;
         this.physicalDevice = physicalDevice;
         this.device = device;
         this.surface = surface;
         this.allocator = allocator;
+        this.framesInFlight = Math.Max(1, framesInFlight);
         QueryPresentModeSupport(vk, physicalDevice, surface, out supportsImmediate, out supportsMailbox);
         state = new() { DepthFormat = SelectDepthFormat(vk, physicalDevice) };
         Build(requestedSize, vsyncMode);
@@ -144,7 +148,11 @@ internal unsafe class VulkanSwapchain : IDisposable
             semaphores[i] = sem;
         }
 
-        var (depthImage, depthView) = CreateDepthResources(extent, state.DepthFormat);
+        var depthImages = new VulkanImage[framesInFlight];
+        var depthViews = new VkImageView[framesInFlight];
+
+        for (var i = 0; i < framesInFlight; i++)
+            (depthImages[i], depthViews[i]) = CreateDepthResources(extent, state.DepthFormat);
 
         state = state with
         {
@@ -155,8 +163,8 @@ internal unsafe class VulkanSwapchain : IDisposable
             ImageViews = views,
             ImageLayouts = layouts,
             RenderFinishedSemaphores = semaphores,
-            DepthImage = depthImage,
-            DepthImageView = depthView,
+            DepthImages = depthImages,
+            DepthImageViews = depthViews,
         };
     }
 
@@ -204,13 +212,25 @@ internal unsafe class VulkanSwapchain : IDisposable
 
     private void DestroyCurrent(bool destroySwapchain)
     {
-        if (!state.DepthImageView.IsNull)
-            vk.DestroyImageView(device, state.DepthImageView, null);
-
-        if (!state.DepthImage.IsNull)
+        if (state.DepthImageViews != null)
         {
-            vk.DestroyImage(device, state.DepthImage.Image, null);
-            allocator.Free(state.DepthImage.Allocation);
+            foreach (var view in state.DepthImageViews)
+            {
+                if (!view.IsNull)
+                    vk.DestroyImageView(device, view, null);
+            }
+        }
+
+        if (state.DepthImages != null)
+        {
+            foreach (var depthImage in state.DepthImages)
+            {
+                if (!depthImage.IsNull)
+                {
+                    vk.DestroyImage(device, depthImage.Image, null);
+                    allocator.Free(depthImage.Allocation);
+                }
+            }
         }
 
         if (state.ImageViews != null)
@@ -234,8 +254,8 @@ internal unsafe class VulkanSwapchain : IDisposable
         if (destroySwapchain && !state.Swapchain.IsNull)
             vk.DestroySwapchainKHR(device, state.Swapchain, null);
 
-        state.DepthImage = default;
-        state.DepthImageView = default;
+        state.DepthImages = [];
+        state.DepthImageViews = [];
         state.Images = [];
         state.ImageViews = [];
         state.ImageLayouts = [];
@@ -340,7 +360,7 @@ internal unsafe class VulkanSwapchain : IDisposable
         internal VkImageView[] ImageViews;
         internal VkImageLayout[] ImageLayouts;
         internal VkSemaphore[] RenderFinishedSemaphores;
-        internal VulkanImage DepthImage;
-        internal VkImageView DepthImageView;
+        internal VulkanImage[] DepthImages;
+        internal VkImageView[] DepthImageViews;
     }
 }

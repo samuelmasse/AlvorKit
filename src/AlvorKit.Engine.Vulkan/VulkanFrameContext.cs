@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Exposes the active frame's Vulkan command buffer, swapchain color target, depth target, and transfer submitter.</summary>
 [Root]
-public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitter) : IVulkanRenderTargetProvider
+public unsafe class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitter) : IVulkanRenderTargetProvider
 {
     private FrameState state;
 
@@ -36,6 +36,9 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
     /// <summary>Gets the current frame-in-flight slot index (0 or 1).</summary>
     public int FrameIndex => state.FrameIndex;
 
+    /// <summary>Gets the monotonically increasing frame sequence number across <see cref="Begin"/> calls.</summary>
+    public long FrameNumber => state.FrameNumber;
+
     /// <summary>Gets whether a frame is currently open for command recording.</summary>
     public bool IsFrameActive => state.IsFrameActive;
 
@@ -49,16 +52,39 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
     public void EnsureColorAttachmentLayout()
     {
         if (state.ColorLayout == VkImageLayout.ColorAttachmentOptimal)
-            return;
+        {
+            if (state.HasRenderedTarget)
+                EmitColorPassBarrier();
 
-        VulkanImmediateSubmitter.TransitionImageLayout(
-            vk,
-            state.CommandBuffer,
-            state.ColorImage,
-            state.ColorLayout,
-            VkImageLayout.ColorAttachmentOptimal,
-            1,
-            VkImageAspectFlags.Color);
+            return;
+        }
+
+        var barrier = new VkImageMemoryBarrier2
+        {
+            SrcStageMask = state.ColorLayout is VkImageLayout.Undefined or VkImageLayout.PresentSrcKhr
+                ? VkPipelineStageFlags2.ColorAttachmentOutput
+                : VkPipelineStageFlags2.AllCommands,
+            SrcAccessMask = state.ColorLayout is VkImageLayout.Undefined or VkImageLayout.PresentSrcKhr
+                ? VkAccessFlags2.None
+                : VkAccessFlags2.MemoryRead | VkAccessFlags2.MemoryWrite,
+            DstStageMask = VkPipelineStageFlags2.ColorAttachmentOutput,
+            DstAccessMask = VkAccessFlags2.ColorAttachmentRead | VkAccessFlags2.ColorAttachmentWrite,
+            OldLayout = state.ColorLayout,
+            NewLayout = VkImageLayout.ColorAttachmentOptimal,
+            SrcQueueFamilyIndex = VkConstants.QueueFamilyIgnored,
+            DstQueueFamilyIndex = VkConstants.QueueFamilyIgnored,
+            Image = state.ColorImage,
+            SubresourceRange = new()
+            {
+                AspectMask = VkImageAspectFlags.Color,
+                BaseMipLevel = 0,
+                LevelCount = 1,
+                BaseArrayLayer = 0,
+                LayerCount = 1,
+            },
+        };
+        var dependency = new VkDependencyInfo { ImageMemoryBarrierCount = 1, PImageMemoryBarriers = &barrier };
+        vk.CmdPipelineBarrier2(state.CommandBuffer, &dependency);
         state.ColorLayout = VkImageLayout.ColorAttachmentOptimal;
     }
 
@@ -66,7 +92,12 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
     public void EnsureDepthAttachmentLayout()
     {
         if (state.DepthLayout == VkImageLayout.DepthAttachmentOptimal)
+        {
+            if (state.HasRenderedTarget)
+                EmitDepthPassBarrier();
+
             return;
+        }
 
         VulkanImmediateSubmitter.TransitionImageLayout(
             vk,
@@ -79,16 +110,45 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
         state.DepthLayout = VkImageLayout.DepthAttachmentOptimal;
     }
 
+    private void EmitColorPassBarrier()
+    {
+        var barrier = new VkMemoryBarrier2
+        {
+            SrcStageMask = VkPipelineStageFlags2.ColorAttachmentOutput,
+            SrcAccessMask = VkAccessFlags2.ColorAttachmentWrite,
+            DstStageMask = VkPipelineStageFlags2.ColorAttachmentOutput,
+            DstAccessMask = VkAccessFlags2.ColorAttachmentRead | VkAccessFlags2.ColorAttachmentWrite,
+        };
+        var dependency = new VkDependencyInfo { MemoryBarrierCount = 1, PMemoryBarriers = &barrier };
+        vk.CmdPipelineBarrier2(state.CommandBuffer, &dependency);
+    }
+
+    private void EmitDepthPassBarrier()
+    {
+        var depthStages = VkPipelineStageFlags2.EarlyFragmentTests | VkPipelineStageFlags2.LateFragmentTests;
+        var barrier = new VkMemoryBarrier2
+        {
+            SrcStageMask = depthStages,
+            SrcAccessMask = VkAccessFlags2.DepthStencilAttachmentWrite,
+            DstStageMask = depthStages,
+            DstAccessMask = VkAccessFlags2.DepthStencilAttachmentRead | VkAccessFlags2.DepthStencilAttachmentWrite,
+        };
+        var dependency = new VkDependencyInfo { MemoryBarrierCount = 1, PMemoryBarriers = &barrier };
+        vk.CmdPipelineBarrier2(state.CommandBuffer, &dependency);
+    }
+
     /// <inheritdoc />
     public void MarkRendered() => state.HasRenderedTarget = true;
 
-    internal void SetFormats(VkFormat colorFormat, VkFormat depthFormat)
+    /// <summary>Records the active swapchain color and depth formats for pipeline creation.</summary>
+    public void SetFormats(VkFormat colorFormat, VkFormat depthFormat)
     {
         state.ColorFormat = colorFormat;
         state.DepthFormat = depthFormat;
     }
 
-    internal void Begin(
+    /// <summary>Opens the frame context for recording commands into <paramref name="commandBuffer"/>.</summary>
+    public void Begin(
         VkCommandBuffer commandBuffer,
         VkImage colorImage,
         VkImageView colorImageView,
@@ -109,6 +169,7 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
             DepthLayout = VkImageLayout.Undefined,
             Extent = extent,
             FrameIndex = frameIndex,
+            FrameNumber = state.FrameNumber + 1,
             IsFrameActive = true,
             HasRenderedTarget = false,
         };
@@ -130,7 +191,8 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
         state.ColorLayout = newLayout;
     }
 
-    internal void End() => state.IsFrameActive = false;
+    /// <summary>Closes the active frame context after submission.</summary>
+    public void End() => state.IsFrameActive = false;
 
     private struct FrameState
     {
@@ -145,6 +207,7 @@ public class VulkanFrameContext(Vk vk, VulkanImmediateSubmitter immediateSubmitt
         internal VkImageLayout DepthLayout;
         internal VkExtent2D Extent;
         internal int FrameIndex;
+        internal long FrameNumber;
         internal bool IsFrameActive;
         internal bool HasRenderedTarget;
     }
