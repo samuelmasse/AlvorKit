@@ -27,11 +27,15 @@ public class UiTooltipMenu(RootUi ui, RootSprites sprites, UiTooltipHost host)
                 .SizeRelativeV((0, 0))
                 .SizeInnerSumRelativeV((0, 1))
                 .SizeInnerMaxRelativeV((1, 0))
-                .InnerSpacingF(() => host.Theme.LineSpacing)
-                .PaddingF(() => host.Theme.Padding)
-                .ColorF(() => host.Theme.Background)
+                .InnerSpacingF(() => host.ResolveTheme(ui.Tooltip).LineSpacing)
+                .PaddingF(() => host.ResolveTheme(ui.Tooltip).Padding)
+                .ColorF(() => host.ResolveTheme(ui.Tooltip).Background)
                 .OffsetF(() => ResolveOffset(surface, layer, tooltip))
-                .OnDrawF(() => DrawBorder(tooltip));
+                .OnDrawF(() =>
+                {
+                    if (host.FrameDrawer == null || !host.FrameDrawer(tooltip, ui.Tooltip))
+                        DrawBorder(tooltip);
+                });
             {
                 Node(tooltip, out var titleRow)
                     .InnerLayoutV(InnerLayout.HorizontalList)
@@ -42,15 +46,17 @@ public class UiTooltipMenu(RootUi ui, RootSprites sprites, UiTooltipHost host)
                 {
                     Node(titleRow)
                         .SizeRelativeV((0, 0))
-                        .SizeF(() => host.Theme.SwatchSize)
+                        .SizeF(() => host.ResolveTheme(ui.Tooltip).SwatchSize)
                         .AlignmentV(Alignment.Vertical)
                         .ColorF(() => ui.Tooltip.Color)
                         .IsDisabledF(() => ui.Tooltip.Color.W <= 0f);
 
                     Node(titleRow)
-                        .FontF(() => host.Theme.TitleFont)
-                        .FontSizeF(() => host.Theme.TitleFontSize)
-                        .TextColorF(() => host.Theme.TitleColor)
+                        .FontF(() => host.ResolveTheme(ui.Tooltip).TitleFont)
+                        .FontSizeF(() => host.ResolveTheme(ui.Tooltip).TitleFontSize)
+                        .TextColorF(() => host.ResolveTheme(ui.Tooltip).TitleColor)
+                        .TextShadowOffsetF(() => host.ResolveTheme(ui.Tooltip).TitleShadowOffset)
+                        .TextShadowColorF(() => host.ResolveTheme(ui.Tooltip).TitleShadowColor)
                         .SizeRelativeV((0, 0))
                         .SizeTextRelativeV((1, 1))
                         .TextF(() => UiTooltip.SliceLine(ui.Tooltip.Text, 0));
@@ -60,9 +66,9 @@ public class UiTooltipMenu(RootUi ui, RootSprites sprites, UiTooltipHost host)
                 {
                     var lineIndex = i;
                     Node(tooltip)
-                        .FontF(() => host.Theme.BodyFont)
-                        .FontSizeF(() => host.Theme.BodyFontSize)
-                        .TextColorF(() => host.Theme.BodyColor)
+                        .FontF(() => host.ResolveTheme(ui.Tooltip).BodyFont)
+                        .FontSizeF(() => host.ResolveTheme(ui.Tooltip).BodyFontSize)
+                        .TextColorF(() => host.ResolveTheme(ui.Tooltip).BodyColor)
                         .SizeRelativeV((0, 0))
                         .SizeTextRelativeV((1, 1))
                         .TextF(() => UiTooltip.SliceLine(ui.Tooltip.Text, lineIndex))
@@ -97,7 +103,7 @@ public class UiTooltipMenu(RootUi ui, RootSprites sprites, UiTooltipHost host)
 
     private void DrawShadow(EntMut tooltip)
     {
-        var shadow = host.Theme.Shadow;
+        var shadow = host.ResolveTheme(ui.Tooltip).Shadow;
 
         if (shadow.W <= 0f || tooltip == default || tooltip.SizeR == default)
             return;
@@ -107,7 +113,7 @@ public class UiTooltipMenu(RootUi ui, RootSprites sprites, UiTooltipHost host)
 
     private void DrawBorder(EntMut tooltip)
     {
-        var border = host.Theme.Border;
+        var border = host.ResolveTheme(ui.Tooltip).Border;
 
         if (border.W <= 0f || tooltip.SizeR == default)
             return;

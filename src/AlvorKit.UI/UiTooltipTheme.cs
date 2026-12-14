@@ -27,6 +27,12 @@ public readonly record struct UiTooltipTheme(
     float LineSpacing,
     Vec2 SwatchSize)
 {
+    /// <summary>Gets the optional drop-shadow offset applied to the title line.</summary>
+    public Vec2 TitleShadowOffset { get; init; }
+
+    /// <summary>Gets the optional drop-shadow color applied to the title line.</summary>
+    public Vec4 TitleShadowColor { get; init; }
+
     /// <summary>Creates the default dark slate tooltip theme using <paramref name="font"/>.</summary>
     public static UiTooltipTheme CreateSlate(Font font)
     {
