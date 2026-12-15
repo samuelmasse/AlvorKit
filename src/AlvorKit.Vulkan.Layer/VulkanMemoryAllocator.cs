@@ -1,16 +1,23 @@
 namespace AlvorKit;
 
-/// <summary>Sub-allocates Vulkan buffers and images from pooled <see cref="VkDeviceMemory"/> slabs with separate linear and optimal pools.</summary>
-public unsafe class VulkanMemoryAllocator : IDisposable
+/// <summary>
+/// Sub-allocates Vulkan buffers and images from pooled <see cref="VkDeviceMemory"/> slabs with separate linear and optimal pools.
+/// </summary>
+/// <param name="vk">Native Vulkan dispatch interface.</param>
+/// <param name="device">Logical Vulkan device handle.</param>
+/// <param name="memoryProperties">Physical device memory properties used to select memory type indices.</param>
+/// <param name="slabSize">Size in bytes of each pooled sub-allocation slab.</param>
+public unsafe class VulkanMemoryAllocator(
+    Vk vk,
+    VkDevice device,
+    VkPhysicalDeviceMemoryProperties memoryProperties,
+    ulong slabSize) : IDisposable
 {
     /// <summary>Default slab block size (32 MiB) used for sub-allocated Vulkan memory pools.</summary>
     public const ulong DefaultSlabSize = 32UL * 1024UL * 1024UL;
 
-    private readonly Vk vk;
-    private readonly VkDevice device;
-    private readonly VkPhysicalDeviceMemoryProperties memoryProperties;
-    private readonly ulong slabSize;
-    private readonly List<SlabBlock> blocks = [];
+    private readonly ulong slabSize = ValidateSlabSize(slabSize);
+    private readonly List<VulkanMemorySlab> blocks = [];
     private readonly Lock sync = new();
     private int nextBlockId = 1;
     private bool disposed;
@@ -27,18 +34,43 @@ public unsafe class VulkanMemoryAllocator : IDisposable
 
     /// <summary>Creates an allocator querying memory properties from <paramref name="physicalDevice"/>.</summary>
     public VulkanMemoryAllocator(Vk vk, VkPhysicalDevice physicalDevice, VkDevice device)
-        : this(vk, device, QueryMemoryProperties(vk, physicalDevice), DefaultSlabSize) { }
+        : this(vk, device, VulkanMemoryTypes.QueryProperties(vk, physicalDevice), DefaultSlabSize) { }
 
-    /// <summary>Creates an allocator with explicit memory properties and slab size.</summary>
-    public VulkanMemoryAllocator(Vk vk, VkDevice device, VkPhysicalDeviceMemoryProperties memoryProperties, ulong slabSize)
+    /// <summary>Captures an allocation-free snapshot of reserved and live sub-allocated Vulkan GPU memory.</summary>
+    public VulkanMemoryStats GetStats()
     {
-        if (slabSize == 0)
-            throw new ArgumentOutOfRangeException(nameof(slabSize), "Slab size must be positive.");
+        lock (sync)
+        {
+            ulong devAlloc = 0;
+            ulong devUsed = 0;
+            ulong hostAlloc = 0;
+            ulong hostUsed = 0;
+            var slabs = 0;
+            var dedicated = 0;
 
-        this.vk = vk;
-        this.device = device;
-        this.memoryProperties = memoryProperties;
-        this.slabSize = slabSize;
+            for (var i = 0; i < blocks.Count; i++)
+            {
+                var block = blocks[i];
+                var info = block.Info;
+
+                if (info.IsDedicated)
+                    dedicated++;
+                else slabs++;
+
+                if (info.MappedBase != 0)
+                {
+                    hostAlloc += info.Size;
+                    hostUsed += block.UsedBytes;
+                }
+                else
+                {
+                    devAlloc += info.Size;
+                    devUsed += block.UsedBytes;
+                }
+            }
+
+            return new(devAlloc, devUsed, hostAlloc, hostUsed, slabs, dedicated);
+        }
     }
 
     /// <summary>Allocates device memory satisfying <paramref name="requirements"/> for a buffer or image.</summary>
@@ -50,7 +82,7 @@ public unsafe class VulkanMemoryAllocator : IDisposable
 
             var size = Math.Max(1UL, requirements.Size);
             var alignment = Math.Max(1UL, requirements.Alignment);
-            var memoryTypeIndex = FindMemoryTypeIndex(requirements.MemoryTypeBits, usage);
+            var memoryTypeIndex = VulkanMemoryTypes.FindIndex(memoryProperties, requirements.MemoryTypeBits, usage);
             var hostVisible = usage != VulkanMemoryUsage.GpuOnly;
 
             if (size > slabSize / 2)
@@ -58,13 +90,15 @@ public unsafe class VulkanMemoryAllocator : IDisposable
 
             foreach (var block in blocks)
             {
-                if (block.IsDedicated || block.MemoryTypeIndex != memoryTypeIndex || block.IsOptimalImage != isOptimalImage)
+                var info = block.Info;
+
+                if (info.IsDedicated || info.MemoryTypeIndex != memoryTypeIndex || info.IsOptimalImage != isOptimalImage)
                     continue;
 
                 if (block.TryAllocate(size, alignment, out var offset))
                 {
-                    var mapped = block.MappedBase != 0 ? block.MappedBase + (nint)offset : 0;
-                    return new(block.Memory, offset, size, mapped, block.Id, IsDedicated: false);
+                    var mapped = info.MappedBase != 0 ? info.MappedBase + (nint)offset : 0;
+                    return new(info.Memory, offset, size, mapped, info.Id, IsDedicated: false);
                 }
             }
 
@@ -74,8 +108,9 @@ public unsafe class VulkanMemoryAllocator : IDisposable
             if (!created.TryAllocate(size, alignment, out var firstOffset))
                 throw new InvalidOperationException("Fresh Vulkan memory slab failed to satisfy sub-allocation.");
 
-            var firstMapped = created.MappedBase != 0 ? created.MappedBase + (nint)firstOffset : 0;
-            return new(created.Memory, firstOffset, size, firstMapped, created.Id, IsDedicated: false);
+            var createdInfo = created.Info;
+            var firstMapped = createdInfo.MappedBase != 0 ? createdInfo.MappedBase + (nint)firstOffset : 0;
+            return new(createdInfo.Memory, firstOffset, size, firstMapped, createdInfo.Id, IsDedicated: false);
         }
     }
 
@@ -94,7 +129,7 @@ public unsafe class VulkanMemoryAllocator : IDisposable
 
             var block = blocks[index];
 
-            if (block.IsDedicated)
+            if (block.Info.IsDedicated)
             {
                 FreeBlockNative(block);
                 blocks.RemoveAt(index);
@@ -126,20 +161,16 @@ public unsafe class VulkanMemoryAllocator : IDisposable
     {
         var block = CreateBlock(size, memoryTypeIndex, isOptimalImage: false, hostVisible, isDedicated: true);
         blocks.Add(block);
-        return new(block.Memory, 0UL, size, block.MappedBase, block.Id, IsDedicated: true);
+        var info = block.Info;
+        return new(info.Memory, 0UL, size, info.MappedBase, info.Id, IsDedicated: true);
     }
 
-    private SlabBlock CreateBlock(ulong size, uint memoryTypeIndex, bool isOptimalImage, bool hostVisible, bool isDedicated)
+    private VulkanMemorySlab CreateBlock(
+        ulong size, uint memoryTypeIndex, bool isOptimalImage, bool hostVisible, bool isDedicated)
     {
-        var allocInfo = new VkMemoryAllocateInfo
-        {
-            AllocationSize = size,
-            MemoryTypeIndex = memoryTypeIndex,
-        };
-
+        var allocInfo = new VkMemoryAllocateInfo { AllocationSize = size, MemoryTypeIndex = memoryTypeIndex };
         VkDeviceMemory memory = default;
         vk.AllocateMemory(device, &allocInfo, null, &memory).EnsureSuccess("vkAllocateMemory");
-
         nint mappedBase = 0;
 
         if (hostVisible)
@@ -149,188 +180,35 @@ public unsafe class VulkanMemoryAllocator : IDisposable
             mappedBase = (nint)mapped;
         }
 
-        return new(nextBlockId++, memory, size, memoryTypeIndex, isOptimalImage, isDedicated, mappedBase);
+        return new(new(nextBlockId++, memory, size, memoryTypeIndex, isOptimalImage, isDedicated, mappedBase));
     }
 
-    private void FreeBlockNative(SlabBlock block)
+    private void FreeBlockNative(VulkanMemorySlab block)
     {
-        if (block.MappedBase != 0)
-            vk.UnmapMemory(device, block.Memory);
+        var info = block.Info;
 
-        vk.FreeMemory(device, block.Memory, null);
+        if (info.MappedBase != 0)
+            vk.UnmapMemory(device, info.Memory);
+
+        vk.FreeMemory(device, info.Memory, null);
     }
 
     private int FindBlockIndex(int blockId)
     {
         for (var i = 0; i < blocks.Count; i++)
         {
-            if (blocks[i].Id == blockId)
+            if (blocks[i].Info.Id == blockId)
                 return i;
         }
 
         return -1;
     }
 
-    private uint FindMemoryTypeIndex(uint memoryTypeBits, VulkanMemoryUsage usage)
+    private static ulong ValidateSlabSize(ulong slabSize)
     {
-        var (preferred, required) = usage switch
-        {
-            VulkanMemoryUsage.GpuOnly => (
-                VkMemoryPropertyFlags.DeviceLocal,
-                VkMemoryPropertyFlags.DeviceLocal),
-            VulkanMemoryUsage.CpuToGpu => (
-                VkMemoryPropertyFlags.HostVisible | VkMemoryPropertyFlags.HostCoherent,
-                VkMemoryPropertyFlags.HostVisible | VkMemoryPropertyFlags.HostCoherent),
-            VulkanMemoryUsage.GpuToCpu => (
-                VkMemoryPropertyFlags.HostVisible | VkMemoryPropertyFlags.HostCoherent | VkMemoryPropertyFlags.HostCached,
-                VkMemoryPropertyFlags.HostVisible | VkMemoryPropertyFlags.HostCoherent),
-            _ => throw new ArgumentOutOfRangeException(nameof(usage), usage, null),
-        };
+        if (slabSize == 0)
+            throw new ArgumentOutOfRangeException(nameof(slabSize), "Slab size must be positive.");
 
-        if (TryFindMemoryType(memoryTypeBits, preferred, out var preferredIndex))
-            return preferredIndex;
-
-        if (TryFindMemoryType(memoryTypeBits, required, out var requiredIndex))
-            return requiredIndex;
-
-        if (TryFindMemoryType(memoryTypeBits, VkMemoryPropertyFlags.None, out var fallbackIndex))
-            return fallbackIndex;
-
-        throw new InvalidOperationException(
-            $"No compatible Vulkan memory type found for usage {usage} and bits 0x{memoryTypeBits:X}.");
-    }
-
-    private bool TryFindMemoryType(uint memoryTypeBits, VkMemoryPropertyFlags flags, out uint index)
-    {
-        var count = memoryProperties.MemoryTypeCount;
-
-        for (uint i = 0; i < count; i++)
-        {
-            if ((memoryTypeBits & (1u << (int)i)) == 0)
-                continue;
-
-            var props = memoryProperties.MemoryTypes[(int)i].PropertyFlags;
-
-            if ((props & flags) == flags)
-            {
-                index = i;
-                return true;
-            }
-        }
-
-        index = 0;
-        return false;
-    }
-
-    private static VkPhysicalDeviceMemoryProperties QueryMemoryProperties(Vk vk, VkPhysicalDevice physicalDevice)
-    {
-        VkPhysicalDeviceMemoryProperties props = default;
-        vk.GetPhysicalDeviceMemoryProperties(physicalDevice, &props);
-        return props;
-    }
-
-    private static ulong AlignUp(ulong value, ulong alignment)
-    {
-        var remainder = value % alignment;
-        return remainder == 0 ? value : value + (alignment - remainder);
-    }
-
-    private class SlabBlock
-    {
-        private readonly List<FreeSpan> freeSpans;
-        private readonly SlabMeta meta;
-
-        internal int Id => meta.Id;
-        internal VkDeviceMemory Memory => meta.Memory;
-        internal uint MemoryTypeIndex => meta.MemoryTypeIndex;
-        internal bool IsOptimalImage => meta.IsOptimalImage;
-        internal bool IsDedicated => meta.IsDedicated;
-        internal nint MappedBase => meta.MappedBase;
-
-        internal SlabBlock(
-            int id,
-            VkDeviceMemory memory,
-            ulong size,
-            uint memoryTypeIndex,
-            bool isOptimalImage,
-            bool isDedicated,
-            nint mappedBase)
-        {
-            meta = new(id, memory, memoryTypeIndex, isOptimalImage, isDedicated, mappedBase);
-            freeSpans = isDedicated ? [] : [new(0UL, size)];
-        }
-
-        internal bool TryAllocate(ulong size, ulong alignment, out ulong offset)
-        {
-            for (var i = 0; i < freeSpans.Count; i++)
-            {
-                var span = freeSpans[i];
-                var aligned = AlignUp(span.Offset, alignment);
-                var padding = aligned - span.Offset;
-
-                if (padding > span.Size || span.Size - padding < size)
-                    continue;
-
-                var end = aligned + size;
-                var spanEnd = span.Offset + span.Size;
-                freeSpans.RemoveAt(i);
-
-                if (end < spanEnd)
-                    freeSpans.Insert(i, new(end, spanEnd - end));
-
-                if (padding > 0)
-                    freeSpans.Insert(i, new(span.Offset, padding));
-
-                offset = aligned;
-                return true;
-            }
-
-            offset = 0;
-            return false;
-        }
-
-        internal void Free(ulong offset, ulong size)
-        {
-            var insertAt = 0;
-
-            while (insertAt < freeSpans.Count && freeSpans[insertAt].Offset < offset)
-                insertAt++;
-
-            freeSpans.Insert(insertAt, new(offset, size));
-
-            if (insertAt + 1 < freeSpans.Count)
-            {
-                var curr = freeSpans[insertAt];
-                var next = freeSpans[insertAt + 1];
-
-                if (curr.Offset + curr.Size == next.Offset)
-                {
-                    freeSpans[insertAt] = new(curr.Offset, curr.Size + next.Size);
-                    freeSpans.RemoveAt(insertAt + 1);
-                }
-            }
-
-            if (insertAt > 0)
-            {
-                var prev = freeSpans[insertAt - 1];
-                var curr = freeSpans[insertAt];
-
-                if (prev.Offset + prev.Size == curr.Offset)
-                {
-                    freeSpans[insertAt - 1] = new(prev.Offset, prev.Size + curr.Size);
-                    freeSpans.RemoveAt(insertAt);
-                }
-            }
-        }
-
-        private readonly record struct SlabMeta(
-            int Id,
-            VkDeviceMemory Memory,
-            uint MemoryTypeIndex,
-            bool IsOptimalImage,
-            bool IsDedicated,
-            nint MappedBase);
-
-        private readonly record struct FreeSpan(ulong Offset, ulong Size);
+        return slabSize;
     }
 }
