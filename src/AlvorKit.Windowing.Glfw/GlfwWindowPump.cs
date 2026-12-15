@@ -14,7 +14,7 @@ internal class GlfwWindowPump(Glfw glfw, GlfwWindow window) : IDisposable
         Action afterPollEvents,
         Action<WindowFrameEvent> updateFrame,
         Action<WindowFrameEvent> renderFrame,
-        Func<double, FramePacingTarget> getPacingTarget)
+        Func<FramePacingTarget> getPacingTarget)
     {
         clock.Restart();
         pacer.Reset();
@@ -36,7 +36,7 @@ internal class GlfwWindowPump(Glfw glfw, GlfwWindow window) : IDisposable
             var now = clock.Elapsed.TotalSeconds;
             var elapsed = now - previous;
             previous = now;
-            var target = getPacingTarget(now);
+            var target = getPacingTarget();
             var updateElapsed = deltaSnapper.Smooth(elapsed, target.VSyncEnabled, target.SnapTargetHz);
             updateFrame(new(updateElapsed, now));
             renderFrame(new(elapsed, now));
@@ -57,15 +57,14 @@ internal readonly record struct FramePacingTarget(int LimitFps, bool VSyncEnable
         int maxFps,
         int backgroundMaxFps,
         VSyncMode vsyncMode,
-        GlfwWindowMode mode,
-        double nowSeconds)
+        GlfwWindowMode mode)
     {
         var limitFps = FramePacer.ResolveEffectiveLimit(isFocused, maxFps, backgroundMaxFps);
 
         if (vsyncMode != VSyncMode.On)
             return new(limitFps, false, 0);
 
-        var refreshHz = mode.GetCachedRefreshRate(nowSeconds);
+        var refreshHz = mode.GetCachedRefreshRate();
         var snapHz = refreshHz > 0 && limitFps > 0 ? Math.Min(refreshHz, limitFps) : refreshHz;
         return new(limitFps, true, snapHz);
     }

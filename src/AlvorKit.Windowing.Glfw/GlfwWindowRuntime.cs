@@ -167,14 +167,11 @@ internal class GlfwWindowRuntime
 
     /// <summary>Runs the GLFW polling loop with precision frame pacing.</summary>
     internal void Run(
-        Action beforePollEvents,
-        Action afterPollEvents,
-        Action<WindowFrameEvent> updateFrame,
-        Action<WindowFrameEvent> renderFrame) =>
+        Action beforePollEvents, Action afterPollEvents, Action<WindowFrameEvent> updateFrame, Action<WindowFrameEvent> renderFrame) =>
         pump.Run(beforePollEvents, afterPollEvents, updateFrame, renderFrame, ResolvePacingTarget);
 
-    private FramePacingTarget ResolvePacingTarget(double nowSeconds) =>
-        FramePacingTarget.Resolve(flags.IsFocused, flags.MaxFps, flags.BackgroundMaxFps, flags.VSyncMode, mode, nowSeconds);
+    private FramePacingTarget ResolvePacingTarget() =>
+        FramePacingTarget.Resolve(flags.IsFocused, flags.MaxFps, flags.BackgroundMaxFps, flags.VSyncMode, mode);
 
     /// <summary>Clears a native close request that was discarded during an exclusive reservation.</summary>
     internal void CancelClose() => glfw.SetWindowShouldClose(window, false);
@@ -184,6 +181,8 @@ internal class GlfwWindowRuntime
     internal void AcceptIconify(bool value) => mode.AcceptIconify(value);
     /// <summary>Accepts a GLFW maximize callback and updates the cached observed window state.</summary>
     internal void AcceptMaximize(bool value) => mode.AcceptMaximize(value);
+    /// <summary>Invalidates cached monitor placement and refresh rate after move or resize events.</summary>
+    internal void InvalidateMonitorCache() => mode.InvalidateMonitorCache();
     /// <summary>Converts GLFW window coordinates to drawable framebuffer coordinates.</summary>
     internal Vec2 WindowToFramebuffer(Vec2 value) => sizes.WindowToFramebuffer(value);
 
@@ -240,5 +239,10 @@ internal class GlfwWindowRuntime
         title = value;
     }
 
-    private struct WindowFlags { public bool IsFocused, IsVisible, Disposed, HasAppliedVSync; public VSyncMode VSyncMode; public int MaxFps, BackgroundMaxFps; }
+    private struct WindowFlags
+    {
+        public bool IsFocused, IsVisible, Disposed, HasAppliedVSync;
+        public VSyncMode VSyncMode;
+        public int MaxFps, BackgroundMaxFps;
+    }
 }

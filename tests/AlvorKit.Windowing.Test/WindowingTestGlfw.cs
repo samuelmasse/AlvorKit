@@ -10,6 +10,8 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     private nint cursorPositionCallback;
     private nint framebufferSizeCallback;
     private nint windowFocusCallback;
+    private nint windowPosCallback;
+    private nint windowMaximizeCallback;
     private bool isVisible = initialIsVisible;
     private GlfwMonitor attachedMonitor;
 
@@ -42,6 +44,8 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     public Vec2i WindowPosition { get; set; }
     public Vec2 ContentScale { get; set; } = Vec2.One;
     public int LastRefreshRate { get; private set; }
+    public int GetMonitorsCalls { get; private set; }
+    public int GetVideoModeCalls { get; private set; }
     public bool Decorated { get; private set; } = true;
     public Vec2u WindowSize => clientSize;
 
@@ -147,7 +151,9 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     public override nint SetWindowPosCallback(GlfwWindow window, nint callback)
     {
         CallbackRegistrationCount++;
-        return base.SetWindowPosCallback(window, callback);
+        var previous = windowPosCallback;
+        windowPosCallback = callback;
+        return previous;
     }
 
     public override nint SetWindowIconifyCallback(GlfwWindow window, nint callback)
@@ -159,7 +165,9 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     public override nint SetWindowMaximizeCallback(GlfwWindow window, nint callback)
     {
         CallbackRegistrationCount++;
-        return base.SetWindowMaximizeCallback(window, callback);
+        var previous = windowMaximizeCallback;
+        windowMaximizeCallback = callback;
+        return previous;
     }
 
     public override nint SetScrollCallback(GlfwWindow window, nint callback)
@@ -200,6 +208,20 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
             Marshal.GetDelegateForFunctionPointer<GlfwWindowFocusDelegate>(windowFocusCallback)(Window, focused ? 1 : 0);
     }
 
+    public void RaiseWindowPos(Vec2i position)
+    {
+        WindowPosition = position;
+
+        if (windowPosCallback != 0)
+            Marshal.GetDelegateForFunctionPointer<GlfwWindowPosDelegate>(windowPosCallback)(Window, position.X, position.Y);
+    }
+
+    public void RaiseMaximize(bool maximized)
+    {
+        if (windowMaximizeCallback != 0)
+            Marshal.GetDelegateForFunctionPointer<GlfwWindowMaximizeDelegate>(windowMaximizeCallback)(Window, maximized ? 1 : 0);
+    }
+
     public override int GetWindowAttrib(GlfwWindow window, int attrib) =>
         (attrib == (int)GlfwWindowHint.Focused && IsFocused)
         || (attrib == (int)GlfwWindowHint.Visible && isVisible)
@@ -215,6 +237,7 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
 
     public override unsafe nint GetMonitors(out int count)
     {
+        GetMonitorsCalls++;
         count = monitors.Length;
 
         fixed (GlfwMonitor* pointer = monitors)
@@ -223,6 +246,8 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
 
     public override unsafe GlfwVidMode* GetVideoMode(GlfwMonitor monitor)
     {
+        GetVideoModeCalls++;
+
         fixed (GlfwVidMode* pointer = modes)
             return pointer + (monitor == monitors[0] ? 0 : 1);
     }

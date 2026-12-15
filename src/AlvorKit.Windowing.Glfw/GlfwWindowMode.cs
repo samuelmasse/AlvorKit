@@ -4,15 +4,12 @@ namespace AlvorKit;
 [ExcludeFromCodeCoverage]
 internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
 {
-    private const double RefreshCacheIntervalSeconds = 0.5;
-
     private bool isFullscreen;
     private bool isIconified = glfw.GetWindowAttrib(window, GlfwWindowHint.Iconified) != 0;
     private bool isMaximized = glfw.GetWindowAttrib(window, GlfwWindowHint.Maximized) != 0;
     private Vec2i windowedPosition;
     private Vec2i windowedSize;
-    private int cachedRefreshHz;
-    private double lastRefreshQuerySeconds = double.NegativeInfinity;
+    private MonitorCache monitorCache;
 
     /// <summary>Gets whether the window is currently in borderless fullscreen mode.</summary>
     internal bool IsFullscreen => isFullscreen;
@@ -58,12 +55,14 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
             glfw.MaximizeWindow(window);
             isIconified = false;
             isMaximized = true;
+            InvalidateMonitorCache();
         }
         else if (value == WindowState.Normal)
         {
             glfw.RestoreWindow(window);
             isIconified = false;
             isMaximized = false;
+            InvalidateMonitorCache();
         }
         else throw new ArgumentOutOfRangeException(nameof(value), value, "Window state must be a defined value.");
     }
@@ -88,47 +87,25 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
         }
     }
 
-    /// <summary>Returns the zero-based index of the monitor currently hosting the window.</summary>
+    /// <summary>Invalidates cached monitor index and refresh rate after window movement or mode changes.</summary>
+    internal void InvalidateMonitorCache() => monitorCache.Valid = false;
+
+    /// <summary>Returns the cached zero-based index of the monitor currently hosting the window.</summary>
     internal int GetMonitorIndex()
     {
-        var monitors = glfw.GetMonitors();
-
-        if (monitors.IsEmpty)
-            return 0;
-
-        var active = GlfwWindowMonitor.Find(glfw, window);
-
-        for (var i = 0; i < monitors.Length; i++)
-        {
-            if (monitors[i] == active)
-                return i;
-        }
-
-        return 0;
+        EnsureMonitorCache();
+        return monitorCache.Index;
     }
 
-    /// <summary>Returns the cached monitor refresh rate in Hz, refreshing periodically without allocating.</summary>
-    internal unsafe int GetCachedRefreshRate(double nowSeconds)
+    /// <summary>Returns the cached monitor refresh rate in Hz without polling display settings per frame.</summary>
+    internal int GetCachedRefreshRate()
     {
-        if (nowSeconds - lastRefreshQuerySeconds < RefreshCacheIntervalSeconds)
-            return cachedRefreshHz;
-
-        lastRefreshQuerySeconds = nowSeconds;
-        var monitors = glfw.GetMonitors();
-
-        if (monitors.IsEmpty)
-        {
-            cachedRefreshHz = 0;
-            return 0;
-        }
-
-        var active = GlfwWindowMonitor.Find(glfw, window);
-        var mode = glfw.GetVideoMode(active);
-        cachedRefreshHz = mode != null && mode->RefreshRate > 0 ? mode->RefreshRate : 0;
-        return cachedRefreshHz;
+        EnsureMonitorCache();
+        return monitorCache.RefreshHz;
     }
 
-    /// <summary>Moves the window (preserving normal, maximized, or borderless fullscreen state) onto monitor <paramref name="index"/>.</summary>
+    /// <summary>Moves the window (preserving normal, maximized, or borderless fullscreen state) onto monitor
+    /// <paramref name="index"/>.</summary>
     internal unsafe void SetMonitorIndex(int index)
     {
         var monitors = glfw.GetMonitors();
@@ -170,14 +147,49 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
             isMaximized = true;
         }
 
-        lastRefreshQuerySeconds = double.NegativeInfinity;
+        InvalidateMonitorCache();
     }
 
     /// <summary>Accepts a GLFW iconify callback and updates the cached observed state.</summary>
     internal void AcceptIconify(bool value) => isIconified = value;
 
-    /// <summary>Accepts a GLFW maximize callback and updates the cached observed state.</summary>
-    internal void AcceptMaximize(bool value) => isMaximized = value;
+    /// <summary>Accepts a GLFW maximize callback, updates cached state, and invalidates monitor placement.</summary>
+    internal void AcceptMaximize(bool value)
+    {
+        isMaximized = value;
+        InvalidateMonitorCache();
+    }
+
+    private unsafe void EnsureMonitorCache()
+    {
+        if (monitorCache.Valid)
+            return;
+
+        monitorCache.Valid = true;
+        var monitors = glfw.GetMonitors();
+
+        if (monitors.IsEmpty)
+        {
+            monitorCache.Index = 0;
+            monitorCache.RefreshHz = 0;
+            return;
+        }
+
+        var active = GlfwWindowMonitor.Find(glfw, window);
+        monitorCache.Index = 0;
+
+        for (var i = 0; i < monitors.Length; i++)
+        {
+            if (monitors[i] == active)
+            {
+                monitorCache.Index = i;
+                break;
+            }
+        }
+
+        var mode = glfw.GetVideoMode(active);
+        monitorCache.RefreshHz = mode != null && mode->RefreshRate > 0 ? mode->RefreshRate : 0;
+    }
 
     /// <summary>Applies borderless fullscreen covering the target monitor's full native rectangle without a display mode switch.</summary>
     private unsafe void EnterFullscreen(GlfwMonitor explicitMonitor)
@@ -207,8 +219,7 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
         glfw.SetWindowAttrib(window, GlfwWindowHint.Decorated, false);
         glfw.SetWindowPos(window, mx, my);
         glfw.SetWindowSize(window, mode->Width, mode->Height);
-        cachedRefreshHz = mode->RefreshRate > 0 ? mode->RefreshRate : 0;
-        lastRefreshQuerySeconds = double.NegativeInfinity;
+        InvalidateMonitorCache();
     }
 
     /// <summary>Restores window decorations and the bounds remembered before entering borderless fullscreen.</summary>
@@ -220,6 +231,13 @@ internal class GlfwWindowMode(Glfw glfw, GlfwWindow window)
         glfw.SetWindowAttrib(window, GlfwWindowHint.Decorated, true);
         glfw.SetWindowPos(window, windowedPosition.X, windowedPosition.Y);
         glfw.SetWindowSize(window, windowedSize.X, windowedSize.Y);
-        lastRefreshQuerySeconds = double.NegativeInfinity;
+        InvalidateMonitorCache();
+    }
+
+    private struct MonitorCache
+    {
+        public int Index;
+        public int RefreshHz;
+        public bool Valid;
     }
 }

@@ -106,6 +106,36 @@ public class GlfwWindowDisplayTest
         Assert.IsFalse(glfw.Decorated);
     }
 
+    /// <summary>Caches monitor placement across repeated reads and invalidates when moved, resized, or maximized.</summary>
+    [TestMethod]
+    public void MonitorIndex_CachesAcrossReadsAndInvalidatesOnWindowChanges()
+    {
+        var glfw = new WindowingTestGlfw(new(1280, 720)) { WindowPosition = new(100, 100) };
+        using var host = new GlfwWindowHost(glfw, glfw.Window);
+
+        Assert.AreEqual(0, host.MonitorIndex);
+        var monitorsAfterFirst = glfw.GetMonitorsCalls;
+        var modesAfterFirst = glfw.GetVideoModeCalls;
+
+        Assert.AreEqual(0, host.MonitorIndex);
+        Assert.AreEqual(0, host.MonitorIndex);
+        Assert.AreEqual(monitorsAfterFirst, glfw.GetMonitorsCalls);
+        Assert.AreEqual(modesAfterFirst, glfw.GetVideoModeCalls);
+
+        glfw.RaiseWindowPos(new(2200, 100));
+        Assert.AreEqual(1, host.MonitorIndex);
+        Assert.IsTrue(glfw.GetMonitorsCalls > monitorsAfterFirst);
+        var monitorsAfterMove = glfw.GetMonitorsCalls;
+
+        Assert.AreEqual(1, host.MonitorIndex);
+        Assert.AreEqual(monitorsAfterMove, glfw.GetMonitorsCalls);
+
+        glfw.WindowPosition = new(100, 100);
+        glfw.RaiseMaximize(true);
+        Assert.AreEqual(0, host.MonitorIndex);
+        Assert.IsTrue(glfw.GetMonitorsCalls > monitorsAfterMove);
+    }
+
     /// <summary>FramePacer applies the tighter background limit when unfocused and returns foreground cap when focused.</summary>
     [TestMethod]
     public void FramePacer_ResolveEffectiveLimit_RespectsFocusAndCaps()

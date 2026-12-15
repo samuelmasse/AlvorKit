@@ -53,15 +53,11 @@ public class GlfwWindowHost : IWindowHost, IDisposable
 
     /// <summary>Wraps an existing OpenGL GLFW window and registers AlvorKit window callbacks.</summary>
     public GlfwWindowHost(Glfw glfw, GlfwWindow window)
-        : this(glfw, window, new GlfwOpenGLPresenter(glfw, window), true)
-    {
-    }
+        : this(glfw, window, new GlfwOpenGLPresenter(glfw, window), true) { }
 
     /// <summary>Wraps an existing GLFW window with a graphics-API presenter and registers AlvorKit window callbacks.</summary>
     public GlfwWindowHost(Glfw glfw, GlfwWindow window, IGraphicsPresenter presenter)
-        : this(glfw, window, presenter, true)
-    {
-    }
+        : this(glfw, window, presenter, true) { }
 
     /// <summary>Wraps an existing GLFW window with a graphics-API presenter and optional native callback attachment.</summary>
     protected GlfwWindowHost(Glfw glfw, GlfwWindow window, IGraphicsPresenter presenter, bool attachNative)
@@ -176,14 +172,10 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     protected void OnTextInput(WindowTextInputEvent e) => TextInput?.Invoke(e);
 
     /// <summary>Runs immediately before GLFW polls native events.</summary>
-    protected virtual void BeforePollEvents()
-    {
-    }
+    protected virtual void BeforePollEvents() { }
 
     /// <summary>Runs immediately after GLFW finishes polling native events.</summary>
-    protected virtual void AfterPollEvents()
-    {
-    }
+    protected virtual void AfterPollEvents() { }
 
     /// <summary>Publishes or cancels a native close request according to the current callback gate.</summary>
     private void AcceptClosing()
@@ -194,10 +186,18 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     }
 
     /// <summary>Publishes native window movement independently of the input callback gate.</summary>
-    private void AcceptMove(WindowPositionEvent e) => OnMove(e);
+    private void AcceptMove(WindowPositionEvent e)
+    {
+        runtime.InvalidateMonitorCache();
+        OnMove(e);
+    }
 
     /// <summary>Publishes native window resizing independently of the input callback gate.</summary>
-    private void AcceptResize(WindowResizeEvent e) => OnResize(e);
+    private void AcceptResize(WindowResizeEvent e)
+    {
+        runtime.InvalidateMonitorCache();
+        OnResize(e);
+    }
 
     /// <summary>Publishes native mouse movement when input callbacks are accepted.</summary>
     private void AcceptMouseMove(WindowMouseMoveEvent e)
