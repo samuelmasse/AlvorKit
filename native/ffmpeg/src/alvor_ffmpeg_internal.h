@@ -36,14 +36,23 @@ struct avk_video_encoder {
   int32_t finished;
 };
 
+#define AVK_MAX_AUDIO_TRACKS 8
+
+typedef struct avk_audio_track {
+  int stream_index;
+  AVCodecContext *ctx;
+  SwrContext *swr;
+  AVAudioFifo *fifo;
+  float gain;
+} avk_audio_track;
+
 struct avk_video_decoder {
   AVFormatContext *fmt;
   int video_index;
   AVCodecContext *video_ctx;
   struct SwsContext *sws;
-  int audio_index;
-  AVCodecContext *audio_ctx;
-  SwrContext *swr;
+  avk_audio_track audio_tracks[AVK_MAX_AUDIO_TRACKS];
+  int audio_track_count;
   AVAudioFifo *audio_fifo;
   AVPacket *packet;
   AVFrame *frame;
@@ -67,9 +76,13 @@ int avk_encode_init_audio(avk_video_encoder *enc, const char *path, const avk_vi
 int avk_encode_flush_audio(avk_video_encoder *enc, int drain_partial);
 
 int64_t avk_decode_frame_pts_us(AVStream *stream, const AVFrame *frame);
-int avk_decode_init_audio(avk_video_decoder *dec, int audio_index, int32_t target_rate, int32_t target_channels);
+int avk_decode_open_stream(AVFormatContext *fmt, int index, AVCodecContext **out_ctx);
+int avk_decode_init_audio(avk_video_decoder *dec, int32_t target_rate, int32_t target_channels);
 int avk_decode_drain_audio(avk_video_decoder *dec, float *audio_out, int32_t cap_frames, int32_t *out_frames,
                            int64_t *out_pts_us);
-int avk_decode_push_audio(avk_video_decoder *dec, const AVFrame *frame);
+int avk_decode_push_audio(avk_video_decoder *dec, int track_index, const AVFrame *frame);
+int avk_decode_mix_audio_tracks(avk_video_decoder *dec, int flush);
+void avk_decode_reset_audio(avk_video_decoder *dec);
+void avk_decode_close_audio(avk_video_decoder *dec);
 
 #endif

@@ -2,7 +2,7 @@
 
 #include <stdlib.h>
 
-static int open_stream_decoder(AVFormatContext *fmt, int index, AVCodecContext **out_ctx) {
+int avk_decode_open_stream(AVFormatContext *fmt, int index, AVCodecContext **out_ctx) {
   AVStream *stream = fmt->streams[index];
   const AVCodec *codec = avcodec_find_decoder(stream->codecpar->codec_id);
   if (!codec) {
@@ -44,7 +44,6 @@ avk_video_decoder *avk_video_decoder_open(const char *path, int32_t target_audio
     return NULL;
   }
   dec->video_index = -1;
-  dec->audio_index = -1;
   dec->packet = av_packet_alloc();
   dec->frame = av_frame_alloc();
   int ret = avformat_open_input(&dec->fmt, path, NULL, NULL);
@@ -63,7 +62,7 @@ avk_video_decoder *avk_video_decoder_open(const char *path, int32_t target_audio
   dec->info.fps_den = 1;
 
   int vidx = av_find_best_stream(dec->fmt, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
-  if (vidx >= 0 && open_stream_decoder(dec->fmt, vidx, &dec->video_ctx) == 0) {
+  if (vidx >= 0 && avk_decode_open_stream(dec->fmt, vidx, &dec->video_ctx) == 0) {
     dec->video_index = vidx;
     dec->info.has_video = 1;
     dec->info.width = dec->video_ctx->width;
@@ -82,12 +81,9 @@ avk_video_decoder *avk_video_decoder_open(const char *path, int32_t target_audio
     }
   }
 
-  int aidx = av_find_best_stream(dec->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
-  if (aidx >= 0 && open_stream_decoder(dec->fmt, aidx, &dec->audio_ctx) == 0) {
-    if (avk_decode_init_audio(dec, aidx, target_audio_sample_rate, target_audio_channels) < 0) {
-      avk_video_decoder_close(dec);
-      return NULL;
-    }
+  if (avk_decode_init_audio(dec, target_audio_sample_rate, target_audio_channels) < 0) {
+    avk_video_decoder_close(dec);
+    return NULL;
   }
   if (!dec->info.has_video && !dec->info.has_audio) {
     avk_set_error("Media file has no decodable video or audio stream.");
@@ -104,6 +100,28 @@ int32_t avk_video_decoder_get_info(const avk_video_decoder *dec, avk_video_info 
     return -1;
   }
   *out_info = dec->info;
+  return 0;
+}
+
+static int receive_any_audio_track(avk_video_decoder *dec) {
+  for (int i = 0; i < dec->audio_track_count; ++i) {
+    AVCodecContext *ctx = dec->audio_tracks[i].ctx;
+    if (!ctx) continue;
+    int aret = avcodec_receive_frame(ctx, dec->frame);
+    if (aret == 0) {
+      int pret = avk_decode_push_audio(dec, i, dec->frame);
+      av_frame_unref(dec->frame);
+      if (pret < 0) {
+        avk_set_av_error("avk_decode_push_audio", pret);
+        return -1;
+      }
+      return 1;
+    }
+    if (aret != AVERROR(EAGAIN) && aret != AVERROR_EOF) {
+      avk_set_av_error("avcodec_receive_frame(audio)", aret);
+      return -1;
+    }
+  }
   return 0;
 }
 
@@ -139,29 +157,25 @@ avk_frame_kind avk_video_decoder_read_next(avk_video_decoder *dec, uint8_t *rgba
         return AVK_FRAME_KIND_ERROR;
       }
     }
-    if (dec->audio_ctx) {
-      int aret = avcodec_receive_frame(dec->audio_ctx, dec->frame);
-      if (aret == 0) {
-        int pret = avk_decode_push_audio(dec, dec->frame);
-        av_frame_unref(dec->frame);
-        if (pret < 0) {
-          avk_set_av_error("avk_decode_push_audio", pret);
-          return AVK_FRAME_KIND_ERROR;
-        }
-        continue;
+    int ares = receive_any_audio_track(dec);
+    if (ares < 0) return AVK_FRAME_KIND_ERROR;
+    if (ares > 0) continue;
+
+    if (dec->eof_sent) {
+      if (avk_decode_mix_audio_tracks(dec, 1) < 0) return AVK_FRAME_KIND_ERROR;
+      if (avk_decode_drain_audio(dec, audio_out, audio_capacity_frames, out_audio_frames, out_pts_us)) {
+        return AVK_FRAME_KIND_AUDIO;
       }
-      if (aret != AVERROR(EAGAIN) && aret != AVERROR_EOF) {
-        avk_set_av_error("avcodec_receive_frame(audio)", aret);
-        return AVK_FRAME_KIND_ERROR;
-      }
+      return AVK_FRAME_KIND_EOF;
     }
-    if (dec->eof_sent) return AVK_FRAME_KIND_EOF;
 
     int rret = av_read_frame(dec->fmt, dec->packet);
     if (rret == AVERROR_EOF) {
       dec->eof_sent = 1;
       if (dec->video_ctx) avcodec_send_packet(dec->video_ctx, NULL);
-      if (dec->audio_ctx) avcodec_send_packet(dec->audio_ctx, NULL);
+      for (int i = 0; i < dec->audio_track_count; ++i) {
+        if (dec->audio_tracks[i].ctx) avcodec_send_packet(dec->audio_tracks[i].ctx, NULL);
+      }
       continue;
     }
     if (rret < 0) {
@@ -170,8 +184,13 @@ avk_frame_kind avk_video_decoder_read_next(avk_video_decoder *dec, uint8_t *rgba
     }
     if (dec->packet->stream_index == dec->video_index && dec->video_ctx) {
       avcodec_send_packet(dec->video_ctx, dec->packet);
-    } else if (dec->packet->stream_index == dec->audio_index && dec->audio_ctx) {
-      avcodec_send_packet(dec->audio_ctx, dec->packet);
+    } else {
+      for (int i = 0; i < dec->audio_track_count; ++i) {
+        if (dec->packet->stream_index == dec->audio_tracks[i].stream_index && dec->audio_tracks[i].ctx) {
+          avcodec_send_packet(dec->audio_tracks[i].ctx, dec->packet);
+          break;
+        }
+      }
     }
     av_packet_unref(dec->packet);
   }
@@ -189,8 +208,7 @@ int32_t avk_video_decoder_seek(avk_video_decoder *dec, int64_t timestamp_us) {
     return ret;
   }
   if (dec->video_ctx) avcodec_flush_buffers(dec->video_ctx);
-  if (dec->audio_ctx) avcodec_flush_buffers(dec->audio_ctx);
-  if (dec->audio_fifo) av_audio_fifo_reset(dec->audio_fifo);
+  avk_decode_reset_audio(dec);
   dec->eof_sent = 0;
   return 0;
 }
@@ -198,12 +216,10 @@ int32_t avk_video_decoder_seek(avk_video_decoder *dec, int64_t timestamp_us) {
 void avk_video_decoder_close(avk_video_decoder *dec) {
   if (!dec) return;
   if (dec->sws) sws_freeContext(dec->sws);
-  if (dec->swr) swr_free(&dec->swr);
-  if (dec->audio_fifo) av_audio_fifo_free(dec->audio_fifo);
+  avk_decode_close_audio(dec);
   if (dec->frame) av_frame_free(&dec->frame);
   if (dec->packet) av_packet_free(&dec->packet);
   if (dec->video_ctx) avcodec_free_context(&dec->video_ctx);
-  if (dec->audio_ctx) avcodec_free_context(&dec->audio_ctx);
   if (dec->fmt) avformat_close_input(&dec->fmt);
   free(dec);
 }
