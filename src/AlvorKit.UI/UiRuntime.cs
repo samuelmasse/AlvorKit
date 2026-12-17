@@ -70,6 +70,7 @@ public class UiRuntime : IEntArenaSource, IDisposable
         if (surface == Default)
         {
             surfaces.PrepareAll();
+            focus.SyncScopeFocus(surfaces);
             mouse.Hover(surfaces);
             mouse.Draw();
         }

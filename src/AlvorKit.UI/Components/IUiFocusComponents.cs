@@ -11,6 +11,8 @@ public interface IUiFocusComponents
     UiProp<bool> IsSilentFocusableFV { get; set; }
     /// <summary>Whether this node should receive initial focus.</summary>
     UiProp<bool> IsInitialFocusFV { get; set; }
+    /// <summary>Whether this node defines a modal or menu focus scope containing keyboard navigation.</summary>
+    UiProp<bool> IsFocusScopeFV { get; set; }
     /// <summary>Node subtree to preserve focus within when this node is focused.</summary>
     UiProp<EntMut> DeferFocusFV { get; set; }
     /// <summary>Focus group this node belongs to.</summary>

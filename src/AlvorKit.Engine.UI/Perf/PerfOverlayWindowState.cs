@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace AlvorKit;
 
 /// <summary>
@@ -15,89 +13,35 @@ public class PerfOverlayWindowState(
     RootText text)
 {
     private const int MaxFpsCap = 1000;
-    private const int MaxFpsDigits = 4;
     private static readonly long MonitorRefreshTicks = Stopwatch.Frequency;
 
     private readonly List<MonitorInfo> monitors = [];
-    private EditState edit;
+    private PerfOverlayCapEdit edit;
+    private long lastMonitorPoll;
 
     /// <summary>Gets whether an inline FPS cap input box is currently capturing keyboard digits.</summary>
-    public bool IsEditing => edit.Target != EditTarget.None;
+    public bool IsEditing => edit.IsEditing;
 
     /// <summary>Gets whether the foreground FPS cap input box is currently being edited.</summary>
-    public bool IsEditingForeground => edit.Target == EditTarget.Foreground;
+    public bool IsEditingForeground => edit.IsEditingForeground;
 
     /// <summary>Gets whether the background FPS cap input box is currently being edited.</summary>
-    public bool IsEditingBackground => edit.Target == EditTarget.Background;
+    public bool IsEditingBackground => edit.IsEditingBackground;
 
     /// <summary>Processes inline exact-FPS text editing and keeps <see cref="RootPerf.IsCapturingInput"/> synchronized.</summary>
-    public void Update()
-    {
-        edit.EscapeConsumed = false;
-
-        if (edit.Target != EditTarget.None && edit.FromOverlay && perf.Mode != PerfOverlayMode.Compact)
-        {
-            CancelEdit();
-            return;
-        }
-
-        if (edit.Target == EditTarget.None)
-        {
-            perf.IsCapturingInput = false;
-            return;
-        }
-
-        perf.IsCapturingInput = true;
-
-        if (keyboard.IsKeyPressed(Keys.Escape))
-        {
-            CancelEdit();
-            edit.EscapeConsumed = true;
-            return;
-        }
-
-        if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter))
-        {
-            CommitEdit();
-            return;
-        }
-
-        if (keyboard.IsKeyPressedRepeated(Keys.Backspace) && edit.Buffer.Length > 0)
-            edit.Buffer = edit.Buffer[..^1];
-
-        var typed = keyboard.Text;
-
-        for (var i = 0; i < typed.Count; i++)
-        {
-            var value = typed[i].Value;
-
-            if (value is >= '0' and <= '9' && edit.Buffer.Length < MaxFpsDigits)
-                edit.Buffer += (char)value;
-        }
-    }
+    public void Update() => edit.Update(screen, keyboard, ui, perf, MaxFpsCap);
 
     /// <summary>Enters inline numeric editing from the performance overlay for foreground or background FPS.</summary>
-    public void BeginEdit(bool foreground, int current) => BeginEditInternal(foreground, current, true);
+    public void BeginEdit(bool foreground, int current) => edit.Begin(ui, perf, foreground, current, true);
 
     /// <summary>Enters inline numeric editing from a settings menu without cancelling when the perf overlay is hidden.</summary>
-    public void BeginMenuEdit(bool foreground, int current) => BeginEditInternal(foreground, current, false);
+    public void BeginMenuEdit(bool foreground, int current) => edit.Begin(ui, perf, foreground, current, false);
 
     /// <summary>Returns whether Escape was consumed by cancelling an inline edit during the current tick.</summary>
-    public bool ConsumeEscape()
-    {
-        var consumed = edit.EscapeConsumed;
-        edit.EscapeConsumed = false;
-        return consumed;
-    }
+    public bool ConsumeEscape() => edit.ConsumeEscape();
 
     /// <summary>Cancels any active inline FPS cap edit without modifying the current limit.</summary>
-    public void CancelEdit()
-    {
-        edit.Target = EditTarget.None;
-        edit.FromOverlay = false;
-        edit.Buffer = string.Empty;
-        perf.IsCapturingInput = false;
-    }
+    public void CancelEdit() => edit.Cancel(ui, perf);
 
     /// <summary>Switches to a normal resizable window and cancels any active FPS edit.</summary>
     public void SetWindowed() => ApplyDisplayAction(screen.Restore);
@@ -146,29 +90,22 @@ public class PerfOverlayWindowState(
     public ReadOnlySpan<char> FormatEditOrValue(bool foreground)
     {
         var current = foreground ? screen.MaxFps : screen.BackgroundMaxFps;
-        return FormatEditOrValue(foreground, current, foreground ? "Uncap" : "Match");
+        return edit.FormatOrValue(text, foreground, current, foreground ? "Uncap" : "Match");
     }
 
     /// <summary>Formats either the live edit buffer with caret or the supplied numeric FPS limit.</summary>
-    public ReadOnlySpan<char> FormatEditOrValue(bool foreground, int current, string zeroLabel)
-    {
-        var active = foreground ? edit.Target == EditTarget.Foreground : edit.Target == EditTarget.Background;
+    public ReadOnlySpan<char> FormatEditOrValue(bool foreground, int current, string zeroLabel) =>
+        edit.FormatOrValue(text, foreground, current, zeroLabel);
 
-        if (active)
-            return text.Format("{0}_", edit.Buffer);
-
-        return current <= 0 ? zeroLabel : text.Format("{0}", current);
-    }
-
-    /// <summary>Refreshes the cached display list immediately when <paramref name="force"/> is true, or once per second otherwise.</summary>
+    /// <summary>Refreshes cached displays immediately when <paramref name="force"/> is true, or once per second.</summary>
     public void RefreshMonitors(bool force)
     {
         var now = Stopwatch.GetTimestamp();
 
-        if (!force && edit.LastMonitorPoll != 0 && now - edit.LastMonitorPoll < MonitorRefreshTicks)
+        if (!force && lastMonitorPoll != 0 && now - lastMonitorPoll < MonitorRefreshTicks)
             return;
 
-        edit.LastMonitorPoll = now;
+        lastMonitorPoll = now;
         screen.GetMonitors(monitors);
     }
 
@@ -236,15 +173,6 @@ public class PerfOverlayWindowState(
         action();
     }
 
-    private void BeginEditInternal(bool foreground, int current, bool fromOverlay)
-    {
-        ui.Focus.Focus(default, false);
-        edit.Target = foreground ? EditTarget.Foreground : EditTarget.Background;
-        edit.FromOverlay = fromOverlay;
-        edit.Buffer = current > 0 ? current.ToString(CultureInfo.InvariantCulture) : string.Empty;
-        perf.IsCapturingInput = true;
-    }
-
     private int ActiveMonitorRefreshRate()
     {
         RefreshMonitors(false);
@@ -253,31 +181,5 @@ public class PerfOverlayWindowState(
             return 0;
 
         return monitors[Math.Clamp(screen.MonitorIndex, 0, monitors.Count - 1)].RefreshRate;
-    }
-
-    private void CommitEdit()
-    {
-        var min = edit.Target == EditTarget.Foreground ? WindowScreen.MinMaxFps : WindowScreen.MinBackgroundMaxFps;
-        var value = int.TryParse(edit.Buffer, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
-            ? WindowScreen.NormalizeFpsCap(Math.Clamp(parsed, 0, MaxFpsCap), min)
-            : 0;
-
-        if (edit.Target == EditTarget.Foreground)
-            screen.MaxFps = value;
-        else if (edit.Target == EditTarget.Background)
-            screen.BackgroundMaxFps = value;
-
-        CancelEdit();
-    }
-
-    private enum EditTarget { None, Foreground, Background }
-
-    private struct EditState
-    {
-        public EditTarget Target;
-        public string Buffer;
-        public long LastMonitorPoll;
-        public bool FromOverlay;
-        public bool EscapeConsumed;
     }
 }
