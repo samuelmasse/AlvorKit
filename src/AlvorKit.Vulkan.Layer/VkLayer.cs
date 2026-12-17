@@ -154,6 +154,18 @@ public unsafe class VkLayer : IDisposable
         return pipeline;
     }
 
+    /// <summary>Creates and tracks a Vulkan compute pipeline.</summary>
+    public VkPipeline CreateComputePipeline(in VkComputePipelineCreateInfo info)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        var copy = info;
+        VkPipeline pipeline = default;
+        Vk.CreateComputePipelines(Device, VkPipelineCache.Null, 1, &copy, null, &pipeline)
+            .EnsureSuccess("vkCreateComputePipelines");
+        owned.Track(pipeline);
+        return pipeline;
+    }
+
     /// <summary>Creates and tracks a Vulkan command pool.</summary>
     public VkCommandPool CreateCommandPool(uint queueFamilyIndex, VkCommandPoolCreateFlags flags)
     {
