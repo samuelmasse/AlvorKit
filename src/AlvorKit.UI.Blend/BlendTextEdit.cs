@@ -96,7 +96,7 @@ public class BlendTextEdit(Keyboard keyboard)
             RemoveSelection();
         }
 
-        if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.Tab))
+        if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter) || keyboard.IsKeyPressed(Keys.Tab))
             return BlendTextEditResult.Commit;
         if (keyboard.IsKeyPressed(Keys.Escape))
             return BlendTextEditResult.Cancel;

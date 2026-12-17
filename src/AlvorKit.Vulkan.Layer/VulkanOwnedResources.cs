@@ -164,6 +164,21 @@ internal unsafe class VulkanOwnedResources
             deletions.Enqueue(pipeline);
     }
 
+    /// <summary>Returns counts of all live tracked Vulkan handles owned directly by this registry.</summary>
+    internal VulkanLayerResourceCounts GetResourceCounts() => new(
+        resources.Buffers.Count,
+        resources.Images.Count,
+        resources.ImageViews.Count,
+        resources.Samplers.Count,
+        resources.ShaderModules.Count,
+        resources.Pipelines.Count,
+        resources.PipelineLayouts.Count,
+        sync.DescriptorSetLayouts.Count,
+        sync.DescriptorPools.Count,
+        sync.CommandPools.Count,
+        sync.Fences.Count,
+        sync.Semaphores.Count);
+
     /// <summary>Adds live buffer and image memory bytes and object counts into caller-owned totals.</summary>
     internal void AccumulateMemoryUsage(
         ref ulong deviceBuffers,

@@ -299,6 +299,41 @@ public unsafe class VkLayerTest
         Assert.Throws<ArgumentException>(() => layer.CreateShaderModule([1, 2, 3]));
     }
 
+    /// <summary>Reports parent linkage and live direct resource counts across Vulkan object categories.</summary>
+    [TestMethod]
+    public void VkLayer_ReportsParentAndLiveResourceCounts()
+    {
+        var vk = new RecordingVk();
+        var device = new VkDevice(1);
+        using var allocator = new VulkanMemoryAllocator(vk, device, MakeMemoryProperties(), slabSize: 65536);
+        var deletions = new VulkanDeferredDeletionQueue(vk, device, allocator, framesInFlight: 2);
+        using var parent = new VkLayer(vk, new(1), device, allocator, deletions);
+        using var child = new VkLayer(parent);
+
+        Assert.IsNull(parent.Parent);
+        Assert.AreSame(parent, child.Parent);
+
+        var buf = child.CreateBuffer(256, VkBufferUsageFlags.VertexBuffer, VulkanMemoryUsage.GpuOnly);
+        child.CreateImage(new() { Tiling = VkImageTiling.Optimal }, VulkanMemoryUsage.GpuOnly);
+        child.CreateSampler(new());
+        child.CreateShaderModule([1, 2, 3, 4]);
+        child.CreateFence(false);
+        child.CreateSemaphore();
+
+        var counts = child.GetResourceCounts();
+        Assert.AreEqual(1, counts.Buffers);
+        Assert.AreEqual(1, counts.Images);
+        Assert.AreEqual(1, counts.Samplers);
+        Assert.AreEqual(1, counts.ShaderModules);
+        Assert.AreEqual(1, counts.Fences);
+        Assert.AreEqual(1, counts.Semaphores);
+        Assert.AreEqual(6, counts.Total);
+
+        child.Retire(buf);
+        Assert.AreEqual(0, child.GetResourceCounts().Buffers);
+        Assert.AreEqual(5, child.GetResourceCounts().Total);
+    }
+
     private static VkPhysicalDeviceMemoryProperties MakeMemoryProperties()
     {
         VkPhysicalDeviceMemoryProperties props = default;

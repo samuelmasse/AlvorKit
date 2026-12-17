@@ -31,7 +31,7 @@ public class BlendUi : IDisposable
     {
         s = new(ui, fonts, graphics, palette, metrics);
         scrollView = new(s);
-        fields = new(s, ui.Scale, ui.Sprites, ui.Mouse, ui.Keyboard);
+        fields = new(s, ui.Scale, ui.Sprites, ui.Mouse, ui.Focus, ui.Keyboard);
         dropdown = new(ui.Keyboard, s);
     }
 

@@ -8,7 +8,23 @@ public class UiFocus(Keyboard keyboard)
     private HashSet<EntMut> inits = [];
     private HashSet<EntMut> newInits = [];
     private EntMut focused;
+    private EntMut textEditNode;
     private bool tabMode;
+
+    /// <summary>Gets the currently focused UI node, or default when nothing has keyboard focus.</summary>
+    public EntMut Focused => focused;
+
+    /// <summary>Gets whether an active focused UI control is currently capturing text input.</summary>
+    public bool IsEditingText => textEditNode != default && UiTree.IsActive(textEditNode) && textEditNode.IsFocusedR;
+
+    /// <summary>Marks <paramref name="ent"/> as actively capturing text input, or clears its text-edit claim.</summary>
+    public void SetTextEditing(EntMut ent, bool active)
+    {
+        if (active)
+            textEditNode = ent;
+        else if (textEditNode == ent)
+            textEditNode = default;
+    }
 
     public void Focus(EntMut ent, bool tab)
     {
@@ -24,6 +40,9 @@ public class UiFocus(Keyboard keyboard)
         focused.IsFocusedR = false;
         ent.IsFocusedR = true;
         focused = ent;
+
+        if (textEditNode != ent)
+            textEditNode = default;
 
         var focusGroup = ent.FocusGroupFV.Resolve();
         if (focusGroup != default)

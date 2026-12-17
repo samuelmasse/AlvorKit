@@ -80,6 +80,31 @@ public abstract partial class InjectorScope
     }
 
     /// <summary>
+    /// Gets an already-cached service instance for <paramref name="type"/> in this scope or an ancestor without constructing it.
+    /// </summary>
+    public bool TryGetExisting(Type type, [NotNullWhen(true)] out object? instance)
+    {
+        ValidateInitialized(State);
+        lock (State.Root)
+            return State.TryGetExisting(type, out instance);
+    }
+
+    /// <summary>
+    /// Gets an already-cached service instance for <typeparamref name="T"/> in this scope or an ancestor without constructing it.
+    /// </summary>
+    public bool TryGetExisting<T>([NotNullWhen(true)] out T? instance)
+    {
+        if (TryGetExisting(typeof(T), out var found))
+        {
+            instance = (T)found;
+            return true;
+        }
+
+        instance = default;
+        return false;
+    }
+
+    /// <summary>
     /// Creates a new instance of <paramref name="type"/> without caching the constructed instance.
     /// </summary>
     public object New(Type type)

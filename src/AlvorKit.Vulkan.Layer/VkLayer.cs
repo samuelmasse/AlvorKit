@@ -13,6 +13,8 @@ public unsafe class VkLayer : IDisposable
     private readonly VulkanOwnedResources owned = new();
     private bool disposed;
 
+    /// <summary>Gets the optional parent ownership layer, or <see langword="null"/> for a root layer.</summary>
+    public VkLayer? Parent => parent;
     /// <summary>Gets the native Vulkan command surface for direct command-buffer recording.</summary>
     public Vk Vk => context.Vk;
     /// <summary>Gets the selected physical GPU device handle.</summary>
@@ -44,6 +46,9 @@ public unsafe class VkLayer : IDisposable
         context = parent.context;
         parent.children.Add(this);
     }
+
+    /// <summary>Returns live tracked Vulkan handle counts owned directly by this layer.</summary>
+    public VulkanLayerResourceCounts GetResourceCounts() => owned.GetResourceCounts();
 
     /// <summary>Computes live Vulkan buffer and image bytes owned directly by this layer.</summary>
     public VulkanLayerMemoryUsage GetMemoryUsage() => GetMemoryUsage(false);

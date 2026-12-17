@@ -79,4 +79,49 @@ public class BlendUiTest
         first.Reset();
         Assert.AreEqual(20f, second.Offset);
     }
+
+    /// <summary>Text and numeric fields track active text editing and release keyboard focus on Enter and Escape.</summary>
+    [TestMethod]
+    public void Fields_ReleaseFocusAndTextEditStateOnEnterAndEscape()
+    {
+        using var h = new BlendTestHarness();
+        var uiFocus = h.Root.Get<RootUi>().Focus;
+        var text = "hello";
+        var number = 10;
+
+        var textField = h.Blend.Fields.TextField(h.Ui, new() { Get = () => text, Set = v => text = v });
+        var intField = h.Blend.Fields.IntField(h.Ui, new() { Label = "Count", Get = () => number, Set = v => number = v, Min = 0, Max = 100 });
+        h.Tick();
+
+        uiFocus.Focus(textField, false);
+        h.Tick();
+        Assert.IsTrue(textField.IsFocusedR);
+        Assert.IsTrue(uiFocus.IsEditingText);
+
+        h.Host.RaiseText(new Rune('!'));
+        h.Tick();
+        h.Press(Keys.Enter);
+        Assert.AreEqual("!", text);
+        Assert.IsFalse(textField.IsFocusedR);
+        Assert.IsFalse(uiFocus.IsEditingText);
+
+        uiFocus.Focus(textField, false);
+        h.Tick();
+        Assert.IsTrue(uiFocus.IsEditingText);
+        h.Press(Keys.Escape);
+        Assert.IsFalse(textField.IsFocusedR);
+        Assert.IsFalse(uiFocus.IsEditingText);
+
+        uiFocus.Focus(intField, false);
+        h.Tick();
+        h.Press(Keys.KeypadEnter);
+        Assert.IsTrue(uiFocus.IsEditingText);
+        h.Host.RaiseText(new Rune('4'));
+        h.Host.RaiseText(new Rune('2'));
+        h.Tick();
+        h.Press(Keys.KeypadEnter);
+        Assert.AreEqual(42, number);
+        Assert.IsFalse(intField.IsFocusedR);
+        Assert.IsFalse(uiFocus.IsEditingText);
+    }
 }

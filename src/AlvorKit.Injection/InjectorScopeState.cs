@@ -51,6 +51,32 @@ public partial record InjectorScopeState(
     }
 
     /// <summary>
+    /// Gets an already-cached service instance of <paramref name="type"/> from this scope or an ancestor without constructing it.
+    /// </summary>
+    public bool TryGetExisting(Type type, [NotNullWhen(true)] out object? instance)
+    {
+        for (var state = this; state != null; state = state.Parent)
+        {
+            if (state.instances.TryGetValue(type, out instance))
+                return true;
+        }
+
+        var binding = FindBinding(type);
+
+        if (binding is InjectorInstanceBinding instanceBinding)
+        {
+            instance = instanceBinding.Instance;
+            return true;
+        }
+
+        if (binding is InjectorImplementationBinding implementationBinding)
+            return implementationBinding.Owner.TryGetExisting(implementationBinding.ImplementationType, out instance);
+
+        instance = null;
+        return false;
+    }
+
+    /// <summary>
     /// Creates a new service of <paramref name="type"/> without adding it to this scope's instance cache.
     /// </summary>
     public object New(Type type, InjectorPath? path = null)

@@ -268,4 +268,30 @@ public class InjectorScopeTest
             new[] { typeof(BindingBiomeGeneratorBase), typeof(IBindingBiomeGenerator) },
             entry.Aliases);
     }
+
+    /// <summary>TryGetExisting retrieves cached services and instance bindings without triggering lazy construction.</summary>
+    [TestMethod]
+    public void TryGetExisting_FindsCachedWithoutConstructingMissing()
+    {
+        var injector = new Injector();
+        var scope = injector.Scope<BindingScope>();
+        scope.Bind<UnrelatedBindingService>();
+
+        Assert.IsFalse(scope.TryGetExisting<ServiceA>(out _));
+        Assert.IsFalse(scope.TryGetExisting<UnrelatedBindingService>(out _));
+        Assert.AreEqual(0, scope.SnapshotInstances().Length);
+
+        var parentService = injector.Get<ServiceA>();
+        Assert.IsTrue(scope.TryGetExisting<ServiceA>(out var fromParent));
+        Assert.AreSame(parentService, fromParent);
+
+        var generator = new BindingBiomeGenerator(parentService);
+        scope.Bind(generator);
+        Assert.IsTrue(scope.TryGetExisting<IBindingBiomeGenerator>(out var bound));
+        Assert.AreSame(generator, bound);
+
+        var created = scope.Get<UnrelatedBindingService>();
+        Assert.IsTrue(scope.TryGetExisting<UnrelatedBindingService>(out var found));
+        Assert.AreSame(created, found);
+    }
 }

@@ -11,6 +11,7 @@ internal class BlendDragField(
     BlendStyle s,
     BlendFieldChrome chrome,
     UiMouse uiMouse,
+    UiFocus uiFocus,
     Keyboard keyboard)
 {
     private const float ArrowHitWidth = 12f;
@@ -60,7 +61,7 @@ internal class BlendDragField(
                     UpdateEdit();
                 else if (field.IsPressedR)
                     UpdateDrag();
-                else if (field.IsFocusedR && keyboard.IsKeyPressed(Keys.Enter))
+                else if (field.IsFocusedR && (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter)))
                     BeginEdit();
             });
         {
@@ -110,7 +111,7 @@ internal class BlendDragField(
                 .OnClickF(() =>
                 {
                     if (edit.IsActive)
-                        CommitEdit();
+                        CommitEdit(false);
                     apply();
                 });
             chrome.SideArrow(arrow, pointLeft);
@@ -149,15 +150,33 @@ internal class BlendDragField(
             return buffer.AsSpan(0, written);
         }
 
-        void BeginEdit() => edit.Begin(FormatValue(), true);
+        void BeginEdit()
+        {
+            edit.Begin(FormatValue(), true);
+            uiFocus.SetTextEditing(field, true);
+        }
 
-        void CommitEdit()
+        void CommitEdit(bool releaseFocus)
         {
             if (intSet != null && int.TryParse(edit.Span, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
                 ApplyInt(intValue);
             else if (float.TryParse(edit.Span, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
                 Apply(value);
+
             edit.End();
+            uiFocus.SetTextEditing(field, false);
+
+            if (releaseFocus && field.IsFocusedR)
+                uiFocus.Focus(default, false);
+        }
+
+        void CancelEdit()
+        {
+            edit.End();
+            uiFocus.SetTextEditing(field, false);
+
+            if (field.IsFocusedR)
+                uiFocus.Focus(default, false);
         }
 
         void ApplyInt(long value)
@@ -173,17 +192,17 @@ internal class BlendDragField(
         {
             if (!field.IsFocusedR)
             {
-                CommitEdit();
+                CommitEdit(false);
                 return;
             }
 
             switch (edit.Update())
             {
                 case BlendTextEditResult.Commit:
-                    CommitEdit();
+                    CommitEdit(true);
                     break;
                 case BlendTextEditResult.Cancel:
-                    edit.End();
+                    CancelEdit();
                     break;
             }
         }

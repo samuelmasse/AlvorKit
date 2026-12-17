@@ -9,6 +9,7 @@ namespace AlvorKit;
 public class BlendFields
 {
     private readonly BlendStyle s;
+    private readonly UiFocus uiFocus;
     private readonly Keyboard keyboard;
     private readonly BlendFieldChrome chrome;
     private readonly BlendDragField dragField;
@@ -19,12 +20,14 @@ public class BlendFields
         UiScale uiScale,
         SpriteBatchWriter sprites,
         UiMouse uiMouse,
+        UiFocus uiFocus,
         Keyboard keyboard)
     {
         this.s = s;
+        this.uiFocus = uiFocus;
         this.keyboard = keyboard;
         chrome = new(s, uiScale, sprites);
-        dragField = new(s, chrome, uiMouse, keyboard);
+        dragField = new(s, chrome, uiMouse, uiFocus, keyboard);
     }
 
     /// <summary>Builds an unbounded float field: drag scrubs by step, arrows step, click or Enter edits inline.</summary>
@@ -103,51 +106,15 @@ public class BlendFields
     /// <summary>Builds a single-line text field; focusing it begins an edit with the text selected.</summary>
     public EntMut TextField(EntMut parent, BlendTextFieldOptions o)
     {
-        var edit = new BlendTextEdit(keyboard);
-        var wasFocused = false;
-        var original = string.Empty;
-        var observedRevision = edit.Revision;
+        var controller = new BlendTextFieldController(keyboard, uiFocus, o.Get, o.Set, o.OnChanged, o.RevertOnEscape);
+        var edit = controller.Edit;
 
         Node(parent, out var field)
             .Mutate(chrome.Surface)
-            .CursorF(() => CursorShape.Text)
-            .OnClickF(() =>
-            {
-                if (!edit.IsActive)
-                    Begin(false);
-            })
-            .OnUpdateF(() =>
-            {
-                var focused = field.IsFocusedR;
-
-                if (!edit.IsActive)
-                {
-                    if (focused && !wasFocused)
-                        Begin(true);
-                }
-                else if (!focused)
-                {
-                    Commit();
-                }
-                else
-                {
-                    var result = edit.Update();
-                    PublishChange();
-                    switch (result)
-                    {
-                        case BlendTextEditResult.Commit:
-                            Commit();
-                            break;
-                        case BlendTextEditResult.Cancel:
-                            if (o.RevertOnEscape)
-                                o.OnChanged?.Invoke(original);
-                            edit.End();
-                            break;
-                    }
-                }
-
-                wasFocused = focused;
-            });
+            .CursorF(() => CursorShape.Text);
+        field.Mutate()
+            .OnClickF(() => controller.OnClick(field))
+            .OnUpdateF(() => controller.Update(field));
         {
             chrome.EditSelection(field, edit, chrome.TextLeft);
 
@@ -156,38 +123,14 @@ public class BlendFields
                 .IsFloatingV(true)
                 .TextAlignmentV(Alignment.Left | Alignment.Vertical)
                 .TextPaddingV((s.Metrics.FieldTextPadding, 0, s.Metrics.FieldTextPadding, 0))
-                .TextColorF(() => Placeholding() ? s.Palette.MutedText : s.Palette.Text)
-                .TextF(() => edit.IsActive ? edit.Span : Placeholding() ? o.Placeholder : o.Get());
+                .TextColorF(() => controller.IsPlaceholding ? s.Palette.MutedText : s.Palette.Text)
+                .TextF(() => controller.DisplayText(o.Placeholder));
 
             chrome.EditCaret(field, edit, chrome.TextLeft);
             chrome.Border(field, () => edit.IsActive, () => field.IsHoveredR);
         }
 
         return field;
-
-        bool Placeholding() => !edit.IsActive && o.Get().Length == 0;
-
-        void Begin(bool selectAll)
-        {
-            original = o.Get();
-            edit.Begin(original, selectAll);
-            observedRevision = edit.Revision;
-        }
-
-        void PublishChange()
-        {
-            if (observedRevision == edit.Revision)
-                return;
-
-            observedRevision = edit.Revision;
-            o.OnChanged?.Invoke(edit.Span.ToString());
-        }
-
-        void Commit()
-        {
-            o.Set(edit.Span.ToString());
-            edit.End();
-        }
     }
 
     /// <summary>Builds a checkbox row: 14px box plus label, with the whole row as the hit target.</summary>

@@ -5,6 +5,7 @@
         <ProjectReference Include="..\AlvorKit.Engine.Frontend\AlvorKit.Engine.Frontend.csproj" />
         <ProjectReference Include="..\AlvorKit.Engine.States\AlvorKit.Engine.States.csproj" />
         <ProjectReference Include="..\AlvorKit.OpenGL.Layer\AlvorKit.OpenGL.Layer.csproj" />
+        <ProjectReference Include="..\AlvorKit.Vulkan.Layer\AlvorKit.Vulkan.Layer.csproj" />
         <ProjectReference Include="..\AlvorKit.UI\AlvorKit.UI.csproj" />
     </ItemGroup>
 

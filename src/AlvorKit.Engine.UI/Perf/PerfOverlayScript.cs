@@ -32,7 +32,8 @@ public class PerfOverlayScript(
     {
         windowControls.Update();
 
-        if (windowControls.IsEditing || perf.IsCapturingInput || perf.SuppressHotkey || options.CycleKey == Keys.Unknown)
+        if (windowControls.IsEditing || ui.Focus.IsEditingText || perf.IsCapturingInput || perf.SuppressHotkey
+            || options.CycleKey == Keys.Unknown)
             return;
 
         if (!keyboard.IsKeyPressed(options.CycleKey))
