@@ -22,16 +22,16 @@
         <_AlvorMockConfig Condition="'$(_AlvorMockConfig)' == ''">Debug</_AlvorMockConfig>
 
         <_AlvorMockRawGeneratedDir Condition="'$(IntermediateOutputPath)' != ''">$(IntermediateOutputPath)</_AlvorMockRawGeneratedDir>
-        <_AlvorMockRawGeneratedDir
-            Condition="'$(_AlvorMockRawGeneratedDir)' == '' and '$(BaseIntermediateOutputPath)' != ''">
-            $(BaseIntermediateOutputPath)\$(_AlvorMockConfig)\
-        </_AlvorMockRawGeneratedDir>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_AlvorMockRawGeneratedDir)' == '' and '$(BaseIntermediateOutputPath)' != ''">
+        <_AlvorMockRawGeneratedDir>$(BaseIntermediateOutputPath)\$(_AlvorMockConfig)\</_AlvorMockRawGeneratedDir>
+    </PropertyGroup>
+    <PropertyGroup>
         <_AlvorMockRawGeneratedDir Condition="'$(_AlvorMockRawGeneratedDir)' == ''">$(MSBuildProjectDirectory)\obj\$(_AlvorMockConfig)\</_AlvorMockRawGeneratedDir>
 
         <_AlvorMockGeneratedDir>$([System.IO.Path]::GetFullPath('$(_AlvorMockRawGeneratedDir)', '$(MSBuildProjectDirectory)'))</_AlvorMockGeneratedDir>
-        <_AlvorMockInterceptionRunSettingsPath>
-            $([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'alvorkit.interception.runsettings'))
-        </_AlvorMockInterceptionRunSettingsPath>
+        <_AlvorMockRunSettings>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'alvorkit.interception.runsettings'))</_AlvorMockRunSettings>
+        <_AlvorMockInterceptionRunSettingsPath>$(_AlvorMockRunSettings)</_AlvorMockInterceptionRunSettingsPath>
         <_AlvorMockAutoInitFile>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'AlvorKit.Mocking.AutoInit.g.cs'))</_AlvorMockAutoInitFile>
     </PropertyGroup>
 
