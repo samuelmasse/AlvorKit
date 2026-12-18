@@ -1,0 +1,10 @@
+<Project>
+
+    <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+        <IncludeNativeLibrariesForSelfExtract Condition="'$(IncludeNativeLibrariesForSelfExtract)' == ''">true</IncludeNativeLibrariesForSelfExtract>
+        <EnableCompressionInSingleFile Condition="'$(EnableCompressionInSingleFile)' == ''">true</EnableCompressionInSingleFile>
+        <PublishDocumentationFiles Condition="'$(PublishDocumentationFiles)' == ''">false</PublishDocumentationFiles>
+        <DebugType Condition="'$(Configuration)' == 'Release' and '$(DebugType)' == ''">embedded</DebugType>
+    </PropertyGroup>
+
+</Project>

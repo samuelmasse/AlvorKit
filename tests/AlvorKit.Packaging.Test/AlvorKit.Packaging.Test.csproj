@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.Packaging\AlvorKit.Packaging.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Formats.Tar" />
+        <Using Include="System.IO.Compression" />
+    </ItemGroup>
+
+</Project>

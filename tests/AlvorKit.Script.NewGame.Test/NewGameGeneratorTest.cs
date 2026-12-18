@@ -15,7 +15,7 @@ public class NewGameGeneratorTest
         var result = new NewGameGenerator().Generate(options);
 
         Assert.AreEqual(output, result.OutputPath);
-        Assert.AreEqual(23, result.FileCount);
+        Assert.AreEqual(27, result.FileCount);
         using var sdk = JsonDocument.Parse(Read(output, "global.json"));
         Assert.AreEqual("11.0.100", sdk.RootElement.GetProperty("sdk").GetProperty("version").GetString());
         AssertFile(output, "AGENTS.md");
@@ -26,9 +26,14 @@ public class NewGameGeneratorTest
         AssertFile(output, "Directory.Build.targets");
         StringAssert.Contains(Read(output, "Directory.Build.props"), "<TargetFramework>net11.0</TargetFramework>");
         StringAssert.Contains(Read(output, "Directory.Build.targets"), "AlvorKit.Icon.targets");
+        StringAssert.Contains(Read(output, "Directory.Build.targets"), "AlvorKit.Package.targets");
         AssertFile(output, "src/HelloAlvor/Program.cs");
         AssertFile(output, "scripts/HelloAlvor.Dev/HelloAlvor.Dev.csproj");
         AssertFile(output, "scripts/HelloAlvor.Dev/Program.cs");
+        AssertFile(output, "scripts/HelloAlvor.Package/HelloAlvor.Package.csproj");
+        AssertFile(output, "scripts/HelloAlvor.Package/Program.cs");
+        AssertFile(output, "scripts/HelloAlvor.PackageAndRun/HelloAlvor.PackageAndRun.csproj");
+        AssertFile(output, "scripts/HelloAlvor.PackageAndRun/Program.cs");
         Assert.IsFalse(Directory.Exists(Path(output, ".vscode")));
         AssertFile(output, "src/HelloAlvor.App/HelloAlvor.App.csproj");
         AssertFile(output, "src/HelloAlvor.App/AppScope.cs");
@@ -162,7 +167,7 @@ public class NewGameGeneratorTest
         Assert.IsFalse(Directory.Exists(Path(output, "obj")));
         StringAssert.Contains(Read(output, ".gitignore"), "tmp/");
         StringAssert.Contains(Read(output, ".gitignore"), ".vscode/");
-        Assert.AreEqual(23, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.AreEqual(27, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
     }
 
     /// <summary>Rejects names that cannot become a C# namespace and project name.</summary>

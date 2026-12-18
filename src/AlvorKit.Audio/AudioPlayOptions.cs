@@ -19,6 +19,9 @@ public readonly record struct AudioPlayOptions(
     bool Spatialize,
     AudioBus? Bus)
 {
+    /// <summary>Creates non-spatial streaming options for a full one-shot cue.</summary>
+    public static AudioPlayOptions OneShot(float volume) => OneShot(volume, 0);
+
     /// <summary>Creates non-spatial streaming options for a one-shot cue with explicit frame length.</summary>
     public static AudioPlayOptions OneShot(float volume, long rangeEndFrame) =>
         new(volume, 0f, 1f, false, 0, rangeEndFrame, false, null);

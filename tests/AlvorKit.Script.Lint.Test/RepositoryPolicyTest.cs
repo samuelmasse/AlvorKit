@@ -182,13 +182,16 @@ public class RepositoryPolicyTest
         Assert.IsTrue(violations.Any(value => value.Contains("override target 'MISSING-001'", StringComparison.Ordinal)));
     }
 
-    /// <summary>Accepts a desktop game repository with WinExe release, Exe Dev + AlvorBridge, and icon targets.</summary>
+    /// <summary>Accepts a desktop game repository with release, Dev, Package, PackageAndRun, and root targets.</summary>
     [TestMethod]
     public void FindGameLaunchViolationsAcceptsCompliantGameRepository()
     {
         using var workspace = TempWorkspace.Create();
         GitRepositoryFixture.Initialize(workspace.Root);
-        workspace.Write("Directory.Build.targets", "<Project><Import Project=\"$(AlvorKitRoot)build\\AlvorKit.Icon.targets\" /></Project>");
+        workspace.Write(
+            "Directory.Build.targets",
+            "<Project><Import Project=\"$(AlvorKitRoot)build\\AlvorKit.Icon.targets\" />"
+            + "<Import Project=\"$(AlvorKitRoot)build\\AlvorKit.Package.targets\" /></Project>");
         workspace.Write(
             "src/DemoGame/DemoGame.csproj",
             "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>WinExe</OutputType></PropertyGroup>"
@@ -197,13 +200,21 @@ public class RepositoryPolicyTest
             "scripts/DemoGame.Dev/DemoGame.Dev.csproj",
             "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><WorkspaceStartup>true</WorkspaceStartup></PropertyGroup>"
             + "<ItemGroup><ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Bridge\\AlvorKit.Engine.Bridge.csproj\" /></ItemGroup></Project>");
+        workspace.Write(
+            "scripts/DemoGame.Package/DemoGame.Package.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Packaging\\AlvorKit.Packaging.csproj\" /></ItemGroup></Project>");
+        workspace.Write(
+            "scripts/DemoGame.PackageAndRun/DemoGame.PackageAndRun.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"..\\DemoGame.Package\\DemoGame.Package.csproj\" /></ItemGroup></Project>");
 
         var violations = RepositoryPolicy.FindGameLaunchViolations(workspace.Root);
 
         Assert.IsEmpty(violations);
     }
 
-    /// <summary>Reports non-WinExe release, missing Dev launcher, missing AlvorBridge, and missing icon targets.</summary>
+    /// <summary>Reports non-WinExe release, missing Dev/Package scripts, missing AlvorBridge, and missing root targets.</summary>
     [TestMethod]
     public void FindGameLaunchViolationsReportsNonCompliantGameRepository()
     {
@@ -220,6 +231,8 @@ public class RepositoryPolicyTest
         Assert.IsTrue(violations.Any(value => value.Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal)));
         Assert.IsTrue(violations.Any(value => value.Contains("must not reference AlvorBridge", StringComparison.Ordinal)));
         Assert.IsTrue(violations.Any(value => value.Contains("scripts/DemoGame.Dev/DemoGame.Dev.csproj", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("scripts/DemoGame.Package/DemoGame.Package.csproj", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("scripts/DemoGame.PackageAndRun/DemoGame.PackageAndRun.csproj", StringComparison.Ordinal)));
         Assert.IsTrue(violations.Any(value => value.Contains("Directory.Build.targets", StringComparison.Ordinal)));
     }
 

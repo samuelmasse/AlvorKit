@@ -1,0 +1,164 @@
+namespace AlvorKit;
+
+/// <summary>Tests packaging specs, environment scrubbing, loose-file verification, payload copying, and archives.</summary>
+[TestClass]
+public class GamePackageTest
+{
+    /// <summary>Scrubs dev, dotnet, AlvorKit, and game env vars while preserving essential OS baseline variables.</summary>
+    [TestMethod]
+    public void BuildCleanBaselineStripsDevAndGameVariables()
+    {
+        var source = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = @"C:\Windows\System32",
+            ["USERPROFILE"] = @"C:\Users\Player",
+            ["LOCALAPPDATA"] = @"C:\Users\Player\AppData\Local",
+            ["DOTNET_ROOT"] = @"C:\dotnet",
+            ["ALVORKIT_WINDOWING_AGENT"] = "1",
+            ["SOULSRE_DSR_PATH"] = @"D:\DSR",
+            ["MSBUILD_EXE_PATH"] = @"C:\msbuild",
+        };
+
+        var clean = GamePackageEnvironment.BuildCleanBaseline(source, true);
+
+        Assert.HasCount(3, clean);
+        Assert.AreEqual(@"C:\Windows\System32", clean["PATH"]);
+        Assert.AreEqual(@"C:\Users\Player", clean["USERPROFILE"]);
+        Assert.AreEqual(@"C:\Users\Player\AppData\Local", clean["LOCALAPPDATA"]);
+        Assert.IsFalse(clean.ContainsKey("DOTNET_ROOT"));
+        Assert.IsFalse(clean.ContainsKey("ALVORKIT_WINDOWING_AGENT"));
+        Assert.IsFalse(clean.ContainsKey("SOULSRE_DSR_PATH"));
+    }
+
+    /// <summary>Preserves desktop session variables on Unix while stripping dev overrides.</summary>
+    [TestMethod]
+    public void BuildCleanBaselinePreservesUnixSessionVariables()
+    {
+        var source = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["HOME"] = "/home/player",
+            ["DISPLAY"] = ":0",
+            ["WAYLAND_DISPLAY"] = "wayland-0",
+            ["XDG_RUNTIME_DIR"] = "/run/user/1000",
+            ["DOTNET_CLI_HOME"] = "/tmp/dotnet",
+            ["ALVORKIT_AUDIO_SILENT"] = "1",
+        };
+
+        var clean = GamePackageEnvironment.BuildCleanBaseline(source, false);
+
+        Assert.HasCount(4, clean);
+        Assert.AreEqual("/home/player", clean["HOME"]);
+        Assert.AreEqual(":0", clean["DISPLAY"]);
+        Assert.IsFalse(clean.ContainsKey("DOTNET_CLI_HOME"));
+        Assert.IsFalse(clean.ContainsKey("ALVORKIT_AUDIO_SILENT"));
+    }
+
+    /// <summary>Splits forwarded executable arguments at the first double-dash separator.</summary>
+    [TestMethod]
+    public void SplitForwardedArgumentsSeparatesScriptAndChildArguments()
+    {
+        var (scriptArgs, forwardedArgs) = GamePackageCommandLine.SplitForwardedArguments(
+            ["--artifact", "CraftdigServer", "--", "--PublicServer", "true"]);
+
+        CollectionAssert.AreEqual(new[] { "--artifact", "CraftdigServer" }, scriptArgs);
+        CollectionAssert.AreEqual(new[] { "--PublicServer", "true" }, forwardedArgs);
+    }
+
+    /// <summary>Rejects missing executables and undeclared loose sidecar files during verification.</summary>
+    [TestMethod]
+    public void VerifierDetectsMissingExecutableAndUnexpectedLooseFiles()
+    {
+        using var workspace = TempWorkspace.Create("AlvorKit.Packaging");
+        workspace.Write("out/Demo.exe", "exe");
+        workspace.Write("out/Demo.pdb", "pdb");
+        workspace.Write("out/Audio/Laser.wav", "wav");
+        workspace.Write("out/Load.txt", "Native");
+
+        var violations = GamePackageVerifier.Verify(
+            Path.Combine(workspace.Root, "out"),
+            "Demo.exe",
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Load.txt" });
+
+        Assert.HasCount(2, violations);
+        Assert.IsTrue(violations.Any(v => v.Contains("Audio/Laser.wav", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(v => v.Contains("Demo.pdb", StringComparison.Ordinal)));
+    }
+
+    /// <summary>Copies declared base resources, mods, manifests, and Load.txt while honoring excluded resource dirs.</summary>
+    [TestMethod]
+    public void PayloadCopiesDeclaredModsAndExcludesIgnoredSubdirectories()
+    {
+        using var workspace = TempWorkspace.Create("AlvorKit.Packaging");
+        workspace.Write("res/Demo/Fonts/Font.ttf", "font");
+        workspace.Write("bin/Demo.Native/Release/Demo.Native.dll", "dll");
+        workspace.Write("res/Demo.Native/Shaders/World.glsl", "glsl");
+        workspace.Write("res/Demo.Native/Local/Retail.png", "secret");
+        var outDir = workspace.CreateDirectory("dist");
+        var mod = GameModSpec.MultiAssembly(
+            "Native",
+            ["src/Demo.Native/Demo.Native.csproj"],
+            ["Demo.Native"],
+            "res/Demo.Native",
+            "res",
+            ["Local"]);
+        var artifact = GameArtifactSpec.Desktop("Demo", "src/Demo/Demo.csproj") with
+        {
+            ResourceDirectory = "res/Demo",
+            Mods = [mod],
+        };
+
+        var expected = GamePackagePayload.Copy(workspace.Root, artifact, outDir);
+
+        Assert.IsTrue(File.Exists(Path.Combine(outDir, "Fonts", "Font.ttf")));
+        Assert.IsTrue(File.Exists(Path.Combine(outDir, "Mods", "Native", "Demo.Native.dll")));
+        Assert.IsTrue(File.Exists(Path.Combine(outDir, "Mods", "Native", "res", "Shaders", "World.glsl")));
+        Assert.IsFalse(File.Exists(Path.Combine(outDir, "Mods", "Native", "res", "Local", "Retail.png")));
+        Assert.AreEqual("Native", File.ReadAllText(Path.Combine(outDir, "Load.txt")).Trim());
+        Assert.Contains("Load.txt", expected);
+        Assert.Contains("Fonts/Font.ttf", expected);
+        Assert.Contains("Mods/Native/Demo.Native.dll", expected);
+    }
+
+    /// <summary>Creates tar.gz archives with executable Unix permissions on the main binary.</summary>
+    [TestMethod]
+    public void ArchiveWritesExecutableUnixModeForLinuxTarGz()
+    {
+        using var workspace = TempWorkspace.Create("AlvorKit.Packaging");
+        workspace.Write("out/Demo", "elf");
+        workspace.Write("out/Load.txt", "Native");
+        var outDir = Path.Combine(workspace.Root, "out");
+        var archiveDir = Path.Combine(workspace.Root, "archives");
+
+        var tarPath = GamePackageArchive.Create(outDir, archiveDir, "Demo", "linux-x64", "Demo");
+
+        Assert.IsTrue(File.Exists(tarPath));
+        using var file = File.OpenRead(tarPath);
+        using var gzip = new GZipStream(file, CompressionMode.Decompress);
+        using var reader = new TarReader(gzip);
+        var modes = new Dictionary<string, UnixFileMode>();
+
+        while (reader.GetNextEntry() is { } entry)
+            modes[entry.Name] = entry.Mode;
+
+        Assert.IsTrue(modes["Demo/Demo"].HasFlag(UnixFileMode.UserExecute));
+        Assert.IsFalse(modes["Demo/Load.txt"].HasFlag(UnixFileMode.UserExecute));
+    }
+
+    /// <summary>Discovers a standard desktop game project from a repository checkout.</summary>
+    [TestMethod]
+    public void DiscoverFindsSingleDesktopGameProject()
+    {
+        using var workspace = TempWorkspace.Create("AlvorKit.Packaging");
+        workspace.Write(
+            "src/SpaceGame/SpaceGame.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup>"
+            + "<ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Loop\\AlvorKit.Engine.Loop.csproj\" />"
+            + "</ItemGroup></Project>");
+
+        var spec = GamePackageSpec.Discover(workspace.Root);
+
+        Assert.AreEqual("SpaceGame", spec.GameName);
+        Assert.HasCount(1, spec.Artifacts);
+        Assert.AreEqual("src/SpaceGame/SpaceGame.csproj", spec.Artifacts[0].ProjectPath);
+    }
+}

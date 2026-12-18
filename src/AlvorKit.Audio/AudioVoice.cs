@@ -26,20 +26,31 @@ public unsafe class AudioVoice : IDisposable
         this.files = files;
     }
 
-    /// <summary>Starts streaming from a custom <see cref="PcmStreamOpener"/> or throws on failure.</summary>
-    public void Play(PcmStreamOpener opener, AudioPlayOptions options)
+    /// <summary>Starts streaming from <paramref name="opener"/> or throws on failure.</summary>
+    public void Play(PcmStreamOpener opener, AudioPlayOptions options) => Play(opener, ".wav", options);
+
+    /// <summary>Starts streaming from <paramref name="opener"/> with <paramref name="extension"/> or throws on failure.</summary>
+    public void Play(PcmStreamOpener opener, string extension, AudioPlayOptions options)
     {
-        if (!TryPlay(opener, options, out var error))
+        if (!TryPlay(opener, extension, options, out var error))
             throw new InvalidDataException(error);
     }
 
-    /// <summary>Attempts to start streaming from a custom <see cref="PcmStreamOpener"/> without throwing.</summary>
-    public bool TryPlay(PcmStreamOpener opener, AudioPlayOptions options, out string error)
+    /// <summary>Attempts to start streaming from <paramref name="opener"/> without throwing.</summary>
+    public bool TryPlay(PcmStreamOpener opener, AudioPlayOptions options, out string error) =>
+        TryPlay(opener, ".wav", options, out error);
+
+    /// <summary>Attempts to start streaming from <paramref name="opener"/> with <paramref name="extension"/>.</summary>
+    public bool TryPlay(PcmStreamOpener opener, string extension, AudioPlayOptions options, out string error)
     {
         Stop();
-        registeredName = files.Register(opener);
+        registeredName = files.Register(opener, extension);
         return TryStartPath(registeredName, options, out error);
     }
+
+    /// <summary>Attempts to start streaming encoded audio bytes in memory (WAV, MP3, OGG, FLAC).</summary>
+    public bool TryPlayMemory(ReadOnlyMemory<byte> data, string extension, AudioPlayOptions options, out string error) =>
+        TryPlay(MemoryPcmStream.Opener(data), extension, options, out error);
 
     /// <summary>Attempts to start streaming an audio file path directly through miniaudio.</summary>
     public bool TryPlayFile(string path, AudioPlayOptions options, out string error)

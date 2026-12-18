@@ -1,7 +1,7 @@
 <Project>
 
     <PropertyGroup>
-        <AlvorShaderDelivery Condition="'$(AlvorShaderDelivery)' == ''">Content</AlvorShaderDelivery>
+        <AlvorShaderDelivery Condition="'$(AlvorShaderDelivery)' == ''">Embedded</AlvorShaderDelivery>
         <_AlvorShaderCompilerRel>$(MSBuildThisFileDirectory)..\scripts\AlvorKit.Script.ShaderCompile\AlvorKit.Script.ShaderCompile.csproj</_AlvorShaderCompilerRel>
         <_AlvorShaderCompilerProject>$([System.IO.Path]::GetFullPath('$(_AlvorShaderCompilerRel)'))</_AlvorShaderCompilerProject>
     </PropertyGroup>

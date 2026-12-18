@@ -29,10 +29,10 @@ Do not use IDE solution edits or `dotnet sln add/remove` to manage membership.
 The watcher is optional and does not repair project references; agents and CI
 must not assume it is installed or running.
 
-## Game Launchers And Icons
+## Game Launchers, Packaging, And Icons
 
-Every desktop AlvorKit game repository has both a release launcher and a
-development launcher:
+Every desktop AlvorKit game repository maintains release, development, and
+packaging executables:
 
 - `src/<Game>/<Game>.csproj`: `<OutputType>WinExe</OutputType>` for console-free
   release launches. It must not reference `AlvorKit.Engine.Bridge` or
@@ -41,6 +41,11 @@ development launcher:
   `<WorkspaceStartup>true</WorkspaceStartup>`, and a reference to
   `AlvorKit.Engine.Bridge` (plus `AlvorKit.Bridge.Generator` as an analyzer)
   with `new BridgeSetup()` passed to `RootLoop.Run`.
+- `scripts/<Game>.Package/<Game>.Package.csproj` and
+  `scripts/<Game>.PackageAndRun/<Game>.PackageAndRun.csproj`:
+  `<OutputType>Exe</OutputType>`, `<AlvorUseIcon>false</AlvorUseIcon>`,
+  referencing `AlvorKit.Packaging` (or `<Game>.Package` for `PackageAndRun` when
+  sharing a custom `GamePackageSpec`).
 - `RootLoop` infers the initial window title once at window creation from the
   entry assembly's `<AssemblyTitle>` (`AssemblyTitleAttribute`), which the .NET
   SDK populates from the project/assembly name by default (so `<Game>.Dev`
@@ -48,7 +53,8 @@ development launcher:
   only when a custom display title is wanted; do not dynamically mutate window
   titles at runtime.
 
-Import `$(AlvorKitRoot)build\AlvorKit.Icon.targets` from a root
+Import `$(AlvorKitRoot)build\AlvorKit.Icon.targets` and
+`$(AlvorKitRoot)build\AlvorKit.Package.targets` from a root
 `Directory.Build.targets`. For all non-test executable projects (`WinExe`,
 `Exe`, or projects declaring `<AlvorIcon>`):
 

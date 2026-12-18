@@ -1,5 +1,6 @@
 <Project>
 
     <Import Project="$(AlvorKitRoot)build\AlvorKit.Icon.targets" />
+    <Import Project="$(AlvorKitRoot)build\AlvorKit.Package.targets" />
 
 </Project>

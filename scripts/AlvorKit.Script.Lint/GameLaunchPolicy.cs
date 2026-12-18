@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Validates standard release, <c>.Dev</c> + AlvorBridge, and icon-target wiring for desktop AlvorKit games.</summary>
+/// <summary>Validates standard release, <c>.Dev</c> + AlvorBridge, packaging scripts, and root build targets for desktop AlvorKit games.</summary>
 internal static class GameLaunchPolicy
 {
     /// <summary>Returns policy violations for desktop AlvorKit game repositories, or empty for non-game checkouts.</summary>
@@ -33,7 +33,8 @@ internal static class GameLaunchPolicy
         var violations = new List<string>();
         ValidateReleaseProject(releaseRelative, releaseDoc, violations);
         ValidateDevProject(root, repoNamespace, violations);
-        ValidateIconTargets(root, violations);
+        ValidatePackageProjects(root, repoNamespace, releaseDoc, violations);
+        ValidateRootTargets(root, releaseDoc, violations);
         return violations;
     }
 
@@ -78,8 +79,50 @@ internal static class GameLaunchPolicy
             violations.Add($"{devRelative}: development launcher must reference AlvorKit.Engine.Bridge.csproj.");
     }
 
-    /// <summary>Verifies the repository root imports <c>AlvorKit.Icon.targets</c> from <c>Directory.Build.targets</c>.</summary>
-    private static void ValidateIconTargets(string root, List<string> violations)
+    /// <summary>Verifies <c>scripts/&lt;Game&gt;.Package</c> and <c>scripts/&lt;Game&gt;.PackageAndRun</c> exist and use <c>AlvorKit.Packaging</c>.</summary>
+    private static void ValidatePackageProjects(
+        string root,
+        string repoNamespace,
+        XDocument releaseDoc,
+        List<string> violations)
+    {
+        if (string.Equals(ReadProperty(releaseDoc, "AlvorPackagePolicy"), "false", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        ValidatePackageProject(root, $"{repoNamespace}.Package", null, violations);
+        ValidatePackageProject(root, $"{repoNamespace}.PackageAndRun", $"{repoNamespace}.Package.csproj", violations);
+    }
+
+    private static void ValidatePackageProject(
+        string root,
+        string projectName,
+        string? alternateReferenceFileName,
+        List<string> violations)
+    {
+        var relative = $"scripts/{projectName}/{projectName}.csproj";
+        var path = Path.Combine(root, "scripts", projectName, $"{projectName}.csproj");
+
+        if (!File.Exists(path))
+        {
+            violations.Add($"{relative}: missing required packaging script project.");
+            return;
+        }
+
+        var doc = XDocument.Load(path);
+        var outputType = ResolveScriptsOutputType(root, doc);
+
+        if (!string.Equals(outputType, "Exe", StringComparison.OrdinalIgnoreCase))
+            violations.Add($"{relative}: packaging script must compile with <OutputType>Exe</OutputType>.");
+
+        var usesPackaging = HasProjectReference(doc, "AlvorKit.Packaging.csproj")
+            || (alternateReferenceFileName != null && HasProjectReference(doc, alternateReferenceFileName));
+
+        if (!usesPackaging)
+            violations.Add($"{relative}: packaging script must reference AlvorKit.Packaging.csproj.");
+    }
+
+    /// <summary>Verifies the repository root imports <c>AlvorKit.Icon.targets</c> and <c>AlvorKit.Package.targets</c>.</summary>
+    private static void ValidateRootTargets(string root, XDocument releaseDoc, List<string> violations)
     {
         var targetsPath = Path.Combine(root, "Directory.Build.targets");
 
@@ -90,12 +133,18 @@ internal static class GameLaunchPolicy
         }
 
         var targetsDoc = XDocument.Load(targetsPath);
-        var importsIconTargets = targetsDoc.Descendants("Import")
+        var imports = targetsDoc.Descendants("Import")
             .Select(element => element.Attribute("Project")?.Value)
-            .Any(path => path != null && path.EndsWith("AlvorKit.Icon.targets", StringComparison.OrdinalIgnoreCase));
+            .Where(path => path != null)
+            .ToArray();
 
-        if (!importsIconTargets)
+        if (!imports.Any(path => path!.EndsWith("AlvorKit.Icon.targets", StringComparison.OrdinalIgnoreCase)))
             violations.Add("Directory.Build.targets: must import AlvorKit.Icon.targets.");
+
+        var skipPackage = string.Equals(ReadProperty(releaseDoc, "AlvorPackagePolicy"), "false", StringComparison.OrdinalIgnoreCase);
+
+        if (!skipPackage && !imports.Any(path => path!.EndsWith("AlvorKit.Package.targets", StringComparison.OrdinalIgnoreCase)))
+            violations.Add("Directory.Build.targets: must import AlvorKit.Package.targets.");
     }
 
     /// <summary>Resolves <c>OutputType</c> from the dev project or <c>scripts/Directory.Build.props</c>.</summary>

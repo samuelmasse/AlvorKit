@@ -36,6 +36,9 @@ jobs:
         run: |
           dotnet restore AlvorStarter.slnx
           dotnet build AlvorStarter.slnx --no-restore
+      - name: Package
+        working-directory: AlvorStarter
+        run: dotnet run --project scripts/AlvorStarter.Package -- --current --verify
       - name: Lint
         working-directory: AlvorKit
         run: dotnet run --project scripts/AlvorKit.Script.Lint -- --repo-root ../AlvorStarter

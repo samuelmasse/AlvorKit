@@ -80,7 +80,8 @@ or Commit Mode work.
   behavior, and implementation changes.
 - Game C# source files have a 350-line hard ceiling. Test files may be up to
   750 lines when related scenarios read better together.
-- Every desktop AlvorKit game repository maintains two executables:
+- Every desktop AlvorKit game repository maintains release, development, and
+  packaging executables:
   - `src/<Game>/<Game>.csproj` with `<OutputType>WinExe</OutputType>` for
     console-free release launches, excluding `AlvorKit.Engine.Bridge` and
     `AlvorKit.Bridge`.
@@ -88,25 +89,23 @@ or Commit Mode work.
     `<WorkspaceStartup>true</WorkspaceStartup>`, and `AlvorKit.Engine.Bridge`
     wired with `new BridgeSetup()` (or `new BridgeSetup("<Game>")`) for console +
     AlvorBridge development launches.
-- Import `$(AlvorKitRoot)build\AlvorKit.Icon.targets` from the repository root
-  `Directory.Build.targets`. Supply a square `res/Icon.png` (or per-project
-  `<AlvorIcon>`) for a game-specific icon; omitting it deterministically applies
-  AlvorKit's built-in icon for both the Windows executable and `RootLoop` window.
-- Window titles are static process identity inferred once at startup from the
-  entry assembly's `<AssemblyTitle>` (defaulting to the project/assembly name,
-  including `.Dev` for development launchers). Do not set boilerplate
-  `screen.Title = ...` in game code or dynamically mutate the window title while
-  running; use `<AssemblyTitle>` in the executable `.csproj` only when a custom
-  display title is wanted, and keep live state, level names, or telemetry in
+  - `scripts/<Game>.Package/<Game>.Package.csproj` and
+    `scripts/<Game>.PackageAndRun/<Game>.PackageAndRun.csproj` (`Exe`,
+    `<AlvorUseIcon>false</AlvorUseIcon>`) calling `AlvorKit.Packaging`.
+- Import `$(AlvorKitRoot)build\AlvorKit.Icon.targets` and
+  `$(AlvorKitRoot)build\AlvorKit.Package.targets` from the root
+  `Directory.Build.targets`. Supply a square `res/Icon.png` (or `<AlvorIcon>`)
+  for a custom icon; omitting it applies AlvorKit's default icon.
+- Window titles are static process identity inferred at startup from
+  `<AssemblyTitle>` (defaulting to the assembly name, including `.Dev`). Do not
+  set `screen.Title` or mutate the window title at runtime; keep live state in
   in-game UI or AlvorBridge.
-- Every full desktop AlvorKit game must implement the modern windowing, display,
-  and input standards in `../AlvorKit/docs/WindowingAndDisplay.md` and
-  `../AlvorKit/docs/InputAndControls.md`: `GameUserPaths` (`Documents/My Games/<Game>/`),
-  `WindowConfigSetup` and `InputConfigSetup` in the release launcher only (omitted
-  in `.Dev`), opt-in `EngineShortcutsSetup`, `PerfOverlaySetup` plus a game
-  `IPerfSection` in both launchers, 3-state windowing (Windowed / Maximized /
-  Borderless), 2-way `VSyncMode` (`Off` / `On`), foreground/background FPS caps,
-  and no duplicate windowing or keybind persistence in game settings files.
+- Every desktop AlvorKit game implements `../AlvorKit/docs/WindowingAndDisplay.md`
+  and `../AlvorKit/docs/InputAndControls.md`: `GameUserPaths` (`My Games/<Game>/`,
+  machine-local `LocalCacheDirectory` for regenerable caches), release-only
+  `WindowConfigSetup` and `InputConfigSetup` (omitted in `.Dev`), opt-in
+  `EngineShortcutsSetup`, `PerfOverlaySetup` + `IPerfSection`, 3-state windowing,
+  2-way `VSyncMode`, FPS caps, and no duplicate window/keybind config files.
 
 ## Game Policy Router
 

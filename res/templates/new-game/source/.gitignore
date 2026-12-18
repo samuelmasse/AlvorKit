@@ -1,6 +1,7 @@
 .vs/
 .vscode/
 bin/
+dist/
 obj/
 out/
 tmp/

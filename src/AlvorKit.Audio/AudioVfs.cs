@@ -29,9 +29,13 @@ public unsafe class AudioVfs : IDisposable
     }
 
     /// <summary>Registers a stream opener under a unique virtual WAV path.</summary>
-    public string Register(PcmStreamOpener opener)
+    public string Register(PcmStreamOpener opener) => Register(opener, ".wav");
+
+    /// <summary>Registers a stream opener under a unique virtual path with <paramref name="extension"/> (for example <c>.wav</c> or <c>.mp3</c>).</summary>
+    public string Register(PcmStreamOpener opener, string extension)
     {
-        var name = $"{Interlocked.Increment(ref nextName)}.wav";
+        var normalized = NormalizeExtension(extension);
+        var name = $"{Interlocked.Increment(ref nextName)}{normalized}";
         openers[name] = opener;
         return name;
     }
@@ -133,6 +137,12 @@ public unsafe class AudioVfs : IDisposable
     }
 
     private static IPcmStream Stream(nint handle) => (IPcmStream)GCHandle.FromIntPtr(handle).Target!;
+
+    private static string NormalizeExtension(string extension)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(extension);
+        return extension.StartsWith('.') ? extension : $".{extension}";
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Native
