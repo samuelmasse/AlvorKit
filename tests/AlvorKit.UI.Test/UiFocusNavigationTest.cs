@@ -221,6 +221,31 @@ public class UiFocusNavigationTest
         Assert.IsFalse(h.Runtime.Input.Context.IsActive);
     }
 
+    /// <summary>Focusable widgets without OnClick or OnPress leave Confirm unconsumed for custom update handlers.</summary>
+    [TestMethod]
+    public void FocusScope_CustomConfirmWidget_ReceivesUnconsumedConfirm()
+    {
+        using var h = new UiTestHarness();
+        var activated = 0;
+        UiSyntax.Node(h.Ui, out var scope)
+            .SizeRelativeV((1, 1))
+            .IsFocusScopeV(true);
+        UiSyntax.Node(scope, out var item)
+            .SizeRelativeV((0, 0)).SizeV((120, 30)).OffsetV((20, 20)).IsFocusableV(true)
+            .OnUpdateF(() =>
+            {
+                if (item.IsFocusedR && h.Runtime.Input.Confirm.WasPressed)
+                    activated++;
+            });
+        h.Frame();
+
+        PressKey(h, Keys.Down);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(item));
+
+        PressKey(h, Keys.Enter);
+        Assert.AreEqual(1, activated);
+    }
+
     private static void PressKey(UiTestHarness h, Keys key)
     {
         h.Host.RaiseKeyDown(key);

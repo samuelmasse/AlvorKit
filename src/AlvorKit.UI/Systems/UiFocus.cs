@@ -159,14 +159,14 @@ public class UiFocus(Keyboard keyboard, InputActions actions, UiInputMap uiInput
 
         if (state.KeyboardNav && !IsEditingText && state.Focused != default && index >= 0 && uiInput.Confirm.WasPressed)
         {
-            uiInput.Confirm.Consume();
-            var click = state.Focused.OnClickFV.Resolve();
+            var action = state.Focused.OnClickFV.Resolve() ?? state.Focused.OnPressFV.Resolve();
 
-            if (click != null)
-                click();
-            else state.Focused.OnPressFV.Resolve()?.Invoke();
-
-            return;
+            if (action != null)
+            {
+                uiInput.Confirm.Consume();
+                action();
+                return;
+            }
         }
 
         HandleDirectionalNavigation(surfaces, index);
