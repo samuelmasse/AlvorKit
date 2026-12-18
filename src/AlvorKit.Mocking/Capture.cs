@@ -53,25 +53,42 @@ internal static partial class Capture
     {
         ArgumentNullException.ThrowIfNull(invoke);
         MockGenericCallsite.Prepare(invoke);
+        MockRuntimeBackendRegistry.ExplicitOperation?.PrepareCapture(invoke);
 
         return RunPrepared(
             operation,
             expectedOperationKind,
+            invoke,
             invoke);
     }
 
-    private static MockCapturedInvocation RunPrepared(
+    internal static MockCapturedInvocation RunPrepared(
         CaptureOperation operation,
         MockInvocationOperationKind? expectedOperationKind,
-        Action invoke)
+        Action invoke,
+        Delegate diagnosticDelegate)
     {
         object?[]? firstArguments = null;
 
         try
         {
             Start(operation, expectedOperationKind);
-            invoke();
-            ValidateSingleInvocation();
+
+            try
+            {
+                invoke();
+            }
+            catch (NullReferenceException) when (Context.InvocationCount == 0)
+            {
+                var detail = MockRuntimeBackendRegistry.ExplicitOperation?.DiagnoseMissedCapture(diagnosticDelegate);
+
+                if (detail != null)
+                    throw new MockException(detail);
+
+                throw;
+            }
+
+            ValidateSingleInvocation(diagnosticDelegate);
 
             var first = Context;
             firstArguments = first.Args;
@@ -79,7 +96,7 @@ internal static partial class Capture
             {
                 Disambiguate();
                 invoke();
-                ValidateDisambiguation(first);
+                ValidateDisambiguation(first, diagnosticDelegate);
                 CaptureOrdinaryMatcherProcessing.Process(
                     Context,
                     first.Method!,
@@ -199,39 +216,6 @@ internal static partial class Capture
             throw new MockException("A capture expression must contain exactly one mocked call.");
     }
 
-    private static void ValidateSingleInvocation()
-    {
-        if (Context.InvocationCount != 1 ||
-            Context.Instance is null ||
-            Context.Method is null ||
-            Context.Args is null)
-        {
-            throw new MockException(
-                $"Failed to capture one mocked call for {Context.Operation.ToString().ToLowerInvariant()}.");
-        }
-    }
-
-    private static void ValidateDisambiguation(CaptureContext first)
-    {
-        ValidateSingleInvocation();
-
-        if (first.Method != Context.Method ||
-            !ReferenceEquals(first.Instance, Context.Instance))
-        {
-            throw new MockException(
-                "Matcher disambiguation must replay the same mocked receiver and method.");
-        }
-
-        if (FirstMatchers.Count != SecondMatchers.Count)
-        {
-            throw new MockException(
-                $"Matcher capture changed from {FirstMatchers.Count} to " +
-                $"{SecondMatchers.Count} matchers between passes.");
-        }
-
-        ValidateIndexedDisambiguation();
-    }
-
     /// <summary>Gets the synthetic receiver prefix used by captured operation kinds.</summary>
     private static int CaptureParameterOffset() =>
         Context.ExpectedOperationKind is
@@ -239,5 +223,4 @@ internal static partial class Capture
             MockInvocationOperationKind.StructMethod
             ? 1
             : 0;
-
 }

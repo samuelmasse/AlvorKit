@@ -8,6 +8,7 @@
         <ProjectReference Include="..\..\src\AlvorKit.Mocking\AlvorKit.Mocking.csproj" />
         <ProjectReference Include="..\..\src\AlvorKit.Mocking.Dynamic\AlvorKit.Mocking.Dynamic.csproj" />
         <ProjectReference Include="..\..\src\AlvorKit.Mocking.Interception\AlvorKit.Mocking.Interception.csproj" />
+        <ProjectReference Include="..\..\src\AlvorKit.Mocking.MSTest\AlvorKit.Mocking.MSTest.csproj" />
     </ItemGroup>
 
     <ItemGroup>

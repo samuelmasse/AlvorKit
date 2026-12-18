@@ -3,6 +3,9 @@ namespace AlvorKit;
 /// <summary>Selects Mocking operation interception capabilities.</summary>
 public static class MockInterception
 {
+    /// <summary>Gets whether a live <see cref="IInterceptionBackend"/> is attached for automatic concrete mocking.</summary>
+    public static bool IsLiveBackendEnabled => MockInterceptionOperationBackend.Instance.Coordinator.HasLiveBackend;
+
     /// <summary>
     /// Binds one selected owned caller site to an exact Mocking instance-operation
     /// wrapper while the caller route is being prepared.
@@ -24,11 +27,6 @@ public static class MockInterception
     /// <returns>
     /// An exact typed wrapper suitable for the prepared route's managed handler.
     /// </returns>
-    /// <remarks>
-    /// This cold-path operation only binds Mocking behavior. The consumer remains
-    /// responsible for preparing and activating the corresponding caller rewrite
-    /// through <see cref="MockInterceptionPreparationCoordinator"/>.
-    /// </remarks>
     public static TDelegate BindOwnedInstanceCaller<TDelegate>(
         MethodInfo caller,
         int originalIlOffset,
@@ -42,10 +40,22 @@ public static class MockInterception
             original);
 
     /// <summary>
-    /// Enables the Interception operation backend. Repeated calls are
-    /// idempotent.
+    /// Enables the Interception operation backend without attaching a live profiler backend.
+    /// Repeated calls are idempotent.
     /// </summary>
     public static void Enable() =>
-        MockRuntimeBackendRegistry.RegisterOperation(
-            MockInterceptionOperationBackend.Instance);
+        MockRuntimeBackendRegistry.RegisterOperation(MockInterceptionOperationBackend.Instance);
+
+    /// <summary>
+    /// Enables the Interception operation backend and attaches a live <see cref="IInterceptionBackend"/>
+    /// so <see cref="Mock.Create{T}"/>, <see cref="Mock.CreateLoose{T}"/>, <see cref="Mock.Partial{T}"/>,
+    /// and static <see cref="Mock.When"/> expressions automatically intercept concrete non-virtual methods.
+    /// Repeated calls with the same backend are idempotent.
+    /// </summary>
+    public static void Enable(IInterceptionBackend backend)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        MockRuntimeBackendRegistry.RegisterOperation(MockInterceptionOperationBackend.Instance);
+        MockInterceptionOperationBackend.Instance.Coordinator.Attach(backend);
+    }
 }

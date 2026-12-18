@@ -19,6 +19,9 @@ public static partial class Mock
 
         Type runtimeType =
             MockRuntimeBackendRegistry.Proxy.ResolveMockType(type);
+        if (type.IsClass)
+            MockRuntimeBackendRegistry.ExplicitOperation?.PrepareMockType(type, type.IsSealed);
+
         object mock = RuntimeHelpers.GetUninitializedObject(runtimeType);
         if (mock is IMock proxy)
         {
@@ -78,12 +81,22 @@ public static partial class Mock
             Sealed.Add(instance, new(MockFallbackBehavior.Partial, Types.Get(type)));
         }
 
+        if (type.IsClass)
+            MockRuntimeBackendRegistry.ExplicitOperation?.PrepareMockType(type, true);
+
         return instance;
     }
 
     /// <summary>Partially mocks an existing object instance while preserving its concrete type.</summary>
     public static T Partial<T>(T instance) where T : class =>
         (T)PartialCore(instance);
+
+    /// <summary>Partially mocks a runtime-typed existing instance for fixture initialization.</summary>
+    internal static object PartialObject(object instance)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+        return PartialCore(instance);
+    }
 
     /// <summary>Throws when a type cannot carry mock state in this dispatch model.</summary>
     private static void ValidateMockableType(Type type)

@@ -9,11 +9,18 @@ public static partial class Mock
 
         try
         {
+            MockRuntimeBackendRegistry.ExplicitOperation?.PrepareCapture(action);
             Capture.Start();
             action.Invoke();
 
-            if (Capture.Context.Instance is null || Capture.Context.Method is null || Capture.Context.Args is null)
-                throw new MockException("Failed to capture an event invocation. Ensure the event exists on the mock.");
+            if (Capture.Context.Instance == null || Capture.Context.Method == null || Capture.Context.Args == null)
+            {
+                string? detail = MockRuntimeBackendRegistry.ExplicitOperation?.DiagnoseMissedCapture(action);
+                string message = detail != null
+                    ? $"Failed to capture an event invocation. {detail}"
+                    : "Failed to capture an event invocation. Ensure the event exists on the mock.";
+                throw new MockException(message);
+            }
 
             var mocked = GetMocked(Capture.Context.Instance)!;
             var ev = Events.Get(mocked, Capture.Context.Method) ?? throw new MockException(

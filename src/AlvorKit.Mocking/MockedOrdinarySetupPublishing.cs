@@ -143,4 +143,39 @@ internal static class MockedOrdinarySetupPublishing
             new MockTypedCallbackBehavior(normalized),
             projectors);
     }
+
+    /// <summary>Adds configured passthrough behavior for a captured instance call.</summary>
+    internal static void AddPassthrough(
+        this Mocked mocked,
+        MethodInfo method,
+        object?[] arguments,
+        ReadOnlySpan<MockSnapshotProjector> projectors)
+    {
+        if (method.IsAbstract || mocked.Type.Type.IsInterface)
+        {
+            throw new MockException(
+                $"Cannot configure Passthrough on abstract or interface method " +
+                $"'{method.DeclaringType?.Name}.{method.Name}'.");
+        }
+
+        MockedSetupPublication.Publish(
+            mocked,
+            method,
+            arguments,
+            new MockPassthroughBehavior(),
+            projectors);
+    }
+
+    /// <summary>Adds configured strict failure behavior for a captured instance call.</summary>
+    internal static void AddStrict(
+        this Mocked mocked,
+        MethodInfo method,
+        object?[] arguments,
+        ReadOnlySpan<MockSnapshotProjector> projectors) =>
+        MockedSetupPublication.Publish(
+            mocked,
+            method,
+            arguments,
+            new MockStrictBehavior(),
+            projectors);
 }

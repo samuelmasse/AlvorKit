@@ -6,7 +6,8 @@ internal static partial class ProxyTypeBuilder
     private static List<MethodInfo> GetVirtualOrAbstractMethods(Type baseType)
     {
         var methods = baseType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-            .Where(m => m.DeclaringType != typeof(object))
+            .Where(m => m.GetBaseDefinition().DeclaringType != typeof(object))
+            .Where(m => !IsCompilerGeneratedRecordHelper(m))
             .Where(m => m.IsAbstract || (m.IsVirtual && !m.IsFinal) || baseType.IsInterface)
             .Distinct()
             .ToList();
@@ -15,6 +16,31 @@ internal static partial class ProxyTypeBuilder
             methods.AddRange(baseType.GetInterfaces().SelectMany(i => i.GetMethods(BindingFlags.Public | BindingFlags.Instance)));
 
         return methods;
+    }
+
+    private static bool IsCompilerGeneratedRecordHelper(MethodInfo method)
+    {
+        if (method.Name == "<Clone>$")
+            return true;
+
+        if (method.IsSpecialName
+            && method.Name == "get_EqualityContract"
+            && method.ReturnType == typeof(Type)
+            && method.GetParameters().Length == 0)
+        {
+            return true;
+        }
+
+        if (!method.IsDefined(typeof(CompilerGeneratedAttribute), false))
+            return false;
+
+        if (method.Name == "PrintMembers")
+            return true;
+
+        ParameterInfo[] parameters = method.GetParameters();
+        return method.Name == "Equals"
+            && parameters.Length == 1
+            && parameters[0].ParameterType == method.DeclaringType;
     }
 
     /// <summary>Defines validated proxy methods for virtual, abstract, and interface members.</summary>

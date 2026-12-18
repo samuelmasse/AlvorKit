@@ -170,17 +170,36 @@ public sealed class MockSetupClause
         AddTypedCallback(callback);
     }
 
-    /// <summary>Executes the preserved original receiver-free operation.</summary>
-    public void Passthrough() =>
-        RequireReceiverFree().Publish(
-            MockReceiverFreeBehavior.Passthrough(
-                projectors.Snapshot()));
+    /// <summary>Allows the matching void call to succeed without running any side effect.</summary>
+    public void DoNothing() => Do(static _ => { });
 
-    /// <summary>Rejects the matching receiver-free call with a strict diagnostic.</summary>
-    public void Strict() =>
-        RequireReceiverFree().Publish(
-            MockReceiverFreeBehavior.Strict(
-                projectors.Snapshot()));
+    /// <summary>Executes the preserved original operation.</summary>
+    public void Passthrough()
+    {
+        if (receiverFree != null)
+        {
+            receiverFree.Publish(
+                MockReceiverFreeBehavior.Passthrough(
+                    projectors.Snapshot()));
+            return;
+        }
+
+        mocked!.AddPassthrough(method, args, projectors.Snapshot());
+    }
+
+    /// <summary>Rejects the matching call with a strict diagnostic.</summary>
+    public void Strict()
+    {
+        if (receiverFree != null)
+        {
+            receiverFree.Publish(
+                MockReceiverFreeBehavior.Strict(
+                    projectors.Snapshot()));
+            return;
+        }
+
+        mocked!.AddStrict(method, args, projectors.Snapshot());
+    }
 
     private void AddTypedCallback(Delegate callback)
     {

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>MSTest base fixtures for automatic AlvorKit.Mocking field and SUT injection.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MSTest.TestFramework" Version="3.8.2" />
+        <ProjectReference Include="..\AlvorKit.Mocking\AlvorKit.Mocking.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -129,6 +129,7 @@ internal static class MockProxyGenericMethodEmitter
         MockProxyMethodBodyIl.Emit(
             proxyMethod.GetILGenerator(),
             constructedMethod,
+            null,
             constructedPrefix,
             null,
             null,

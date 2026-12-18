@@ -30,6 +30,10 @@ public partial class InterceptionProfiler :
     private static nint nativeHandle;
     private static bool resolverInstalled;
 
+    /// <summary>Gets whether the current process has a configured interception profiler path.</summary>
+    public static bool IsProfilerLoaded =>
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PathEnvironmentVariable));
+
     /// <summary>Gets the connected profiler's negotiated features and limits.</summary>
     public InterceptionCapabilities Capabilities => capabilities;
 

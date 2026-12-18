@@ -43,34 +43,16 @@ internal static class Rewire
 
         try
         {
-            var capturedEvent = Events.Get(mocked, method);
-            if (capturedEvent is not null && entryArguments[0] is not null)
-            {
-                source = MockInvocationExecutionSource.EventAccessor;
-                Events.HandleAddAndRemove(
-                    mocked,
-                    method,
-                    capturedEvent,
-                    (Delegate)entryArguments[0]!);
-                _ = MockInvocationCapture.CompleteReturned(
-                    mocked,
-                    token,
-                    method,
-                    args,
-                    null,
-                    source);
-                return true;
-            }
-
             MockReceiverFreeSetup? receiverFreeSetup =
-                mocked.ReceiverFree is null
+                mocked.ReceiverFree == null
                     ? null
                     : matcherEvaluation?
                         .SelectedReceiverFreeSetup ??
                     mocked.ReceiverFreeSetups!.Find(
                         mocked.ReceiverFree,
                         entryArguments);
-            if (receiverFreeSetup is not null)
+
+            if (receiverFreeSetup != null)
             {
                 failureStage = MockInvocationFailureStage.Behavior;
                 return MockReceiverFreeExecution.Execute(
@@ -86,13 +68,15 @@ internal static class Rewire
                     out continuation);
             }
 
-            var behavior = matcherEvaluation is null
+            var behavior = matcherEvaluation == null
                 ? mocked.FindBehavior(method, entryArguments)
                 : matcherEvaluation.SelectedBehavior;
-            if (behavior is not null)
+
+            if (behavior != null)
             {
                 failureStage = MockInvocationFailureStage.Behavior;
                 MockBehaviorExecution execution = behavior.Claim();
+
                 if (execution.Kind ==
                     MockBehaviorExecutionKind.Passthrough)
                 {
@@ -104,6 +88,7 @@ internal static class Rewire
                         matcherEvaluation?.SelectedSetup);
                     return false;
                 }
+
                 if (execution.Kind ==
                     MockBehaviorExecutionKind.Strict)
                 {
@@ -115,6 +100,7 @@ internal static class Rewire
                             method,
                             entryArguments));
                 }
+
                 if (execution.Kind is
                     MockBehaviorExecutionKind.TypedCallback or
                     MockBehaviorExecutionKind.TypedReturnFactory or
@@ -138,6 +124,7 @@ internal static class Rewire
                     method,
                     args,
                     out result);
+
                 if (matcherEvaluation?.HasExitProjectors == true)
                     return true;
 
@@ -152,6 +139,28 @@ internal static class Rewire
                     observeAsync:
                         execution.Kind ==
                         MockBehaviorExecutionKind.Callback);
+                return true;
+            }
+
+            var capturedEvent = Events.Get(mocked, method);
+
+            if (capturedEvent != null &&
+                entryArguments.Length > 0 &&
+                entryArguments[0] is Delegate eventHandler)
+            {
+                source = MockInvocationExecutionSource.EventAccessor;
+                Events.HandleAddAndRemove(
+                    mocked,
+                    method,
+                    capturedEvent,
+                    eventHandler);
+                _ = MockInvocationCapture.CompleteReturned(
+                    mocked,
+                    token,
+                    method,
+                    args,
+                    null,
+                    source);
                 return true;
             }
 

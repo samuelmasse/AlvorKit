@@ -26,7 +26,10 @@ internal static class Events
 
         lock (mocked)
         {
-            var ev = mocked.Type.EventType.GetEvent(key);
+            const BindingFlags flags =
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.FlattenHierarchy;
+            var ev = mocked.Type.EventType.GetEvent(key, flags);
+
             if (ev != null)
             {
                 mocked.Type.Events.TryAdd(method, ev);

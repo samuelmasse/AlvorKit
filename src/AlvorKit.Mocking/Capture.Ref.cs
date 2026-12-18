@@ -9,7 +9,8 @@ internal static partial class Capture
     {
         ArgumentNullException.ThrowIfNull(invoke);
         MockGenericCallsite.Prepare(invoke);
-        return RunPrepared(operation, null, () => invoke());
+        MockRuntimeBackendRegistry.ExplicitOperation?.PrepareCapture(invoke);
+        return RunPrepared(operation, null, () => invoke(), invoke);
     }
 
     /// <summary>Runs one read-only managed-reference capture operation.</summary>
@@ -19,6 +20,7 @@ internal static partial class Capture
     {
         ArgumentNullException.ThrowIfNull(invoke);
         MockGenericCallsite.Prepare(invoke);
-        return RunPrepared(operation, null, () => invoke());
+        MockRuntimeBackendRegistry.ExplicitOperation?.PrepareCapture(invoke);
+        return RunPrepared(operation, null, () => invoke(), invoke);
     }
 }

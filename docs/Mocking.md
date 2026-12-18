@@ -100,6 +100,50 @@ Mock.Verify(() => mapper.Map(Arg.Any<int>()))
 
 Each constructed method has its own setup and verification identity.
 
+## Automatic fixture injection (`MockedTest`, `[Mock]`, `[Sut]`, `Mock.Auto`)
+
+To avoid manually declaring every collaborator and constructor call in each
+test, annotate test fields with `[Mock]`, `[PartialMock]`, `[Provide]`, and
+`[Sut]` and either inherit `MockedTest` / `MockedTest<TSut>` (from
+`AlvorKit.Mocking.MSTest`) or call `Mock.Init(this)`:
+
+```csharp
+[TestClass]
+public class CheckoutServiceTests : MockedTest<CheckoutService>
+{
+    [Mock] private readonly InventoryStore store = null!;
+    [Mock] private readonly PricingEngine pricing = null!;
+
+    [TestMethod]
+    public void PlaceOrder_ComputesTotalAndReservesStock()
+    {
+        Mock.When(() => store.ComputeTotal(10, 4)).Return(40);
+        Mock.When(() => pricing.Quote(2, 5)).Return(15);
+        Mock.When(() => store.Reserve("ITEM-7", 4)).DoNothing();
+
+        Assert.AreEqual(55, Sut.PlaceOrder("ITEM-7", 4, 2, 5));
+        Mock.Verify(() => store.Reserve("ITEM-7", 4)).Once();
+    }
+}
+```
+
+- Declare only the collaborators you configure or verify. Any remaining
+  constructor parameters on `TSut` are auto-mocked (`Strict` by default;
+  override `UndeclaredDependencyBehavior => MockBehavior.Loose` or pass
+  `[Sut(MockBehavior.Loose)]` for loose undeclared dependencies) and can still
+  be retrieved with `Dep<T>()`.
+- Use `[Mock(MockBehavior.Loose)]` for a loose mock, `[PartialMock]` on a
+  pre-initialized real field to wrap it with `Mock.Partial(...)`, and
+  `[Provide]` on a pre-initialized real or value field to inject it into `Sut`.
+- When a single test class exercises several different SUT types, use the
+  inline auto-mocker instead:
+
+```csharp
+var auto = Mock.Auto<CheckoutService>().Use(realConfig);
+Mock.When(() => auto.Dep<PricingEngine>().Quote(2, 5)).Return(15);
+int total = auto.Sut.PlaceOrder("ITEM-7", 4, 2, 5);
+```
+
 ## Strict, loose, and partial behavior
 
 Choose the fallback policy when creating the target:
@@ -122,11 +166,17 @@ Worker partial = Mock.Partial(existing);
 - A partial mock preserves the supplied object and calls the original
   implementation when no setup matches.
 
-Interface and overridable class members use the ordinary proxy path. Calls to
-concrete nonvirtual members need to originate in an explicitly selected
-Interception caller; see [Operation interception](#operation-interception).
+Interface and overridable class members use the ordinary proxy path. Concrete
+nonvirtual classes, `sealed` classes, `Mock.Partial(existing)`, and static
+methods inside a `MockSession` are automatically intercepted when a live
+`IInterceptionBackend` is attached via `MockInterception.Enable(backend)` (or
+automatically via `build/AlvorKit.Mocking.Interception.targets`); see
+[Operation interception](#operation-interception).
 
-For receiver-free operations, unmatched calls in an active session run the
+On non-abstract instance mocks, `.Passthrough()` runs the preserved original
+implementation for that setup, and `.Strict()` fails with a strict diagnostic
+for that setup (useful to forbid one call on a loose or partial mock). For
+receiver-free operations, unmatched calls in an active session run the
 original operation and are recorded. Add `.Strict()` to a receiver-free setup
 when the matching operation should fail instead, or `.Passthrough()` when an
 explicit matching setup should call the original operation.
@@ -149,10 +199,10 @@ The main terminal setup operations are:
 - `.Return(value)` and `.ReturnSequence(values)` for ordinary return values;
 - `.ReturnFactory(factory)` for a value produced on each call;
 - `.Answer(callback)` for a callback that returns the result;
-- `.Do(callback)` for a void callback;
+- `.Do(callback)` or `.DoNothing()` for a void setup;
 - `.Throw(exception)` for a configured failure;
-- `.Passthrough()` for supported receiver-free operations; and
-- `.Strict()` for supported receiver-free operations.
+- `.Passthrough()` for non-abstract instance or receiver-free operations; and
+- `.Strict()` for instance or receiver-free operations.
 
 `MockCall` exposes ordinary arguments by their declared parameter index:
 
@@ -451,18 +501,56 @@ invocation timeline.
 ## Operation interception
 
 Concrete nonvirtual and receiver-free operations use the
-`AlvorKit.Mocking.Interception` adapter over `AlvorKit.Interception`. The
-selected CoreCLR test process loads the native profiler at startup, then the
-managed preparation layer validates the original loaded IL, publishes exact
-typed Mocking wrappers, and activates the caller rewrite.
+`AlvorKit.Mocking.Interception` adapter over `AlvorKit.Interception`. There are
+two ways to run interception in CoreCLR test processes:
 
-The callee does not need to belong to the test assembly. Selection belongs to
-the caller method and original IL offset, and the profiler allowlist limits
-which modules may be rewritten. Missing or stale method bodies, signature
-mismatches, ambiguous operations, and unsupported IL fail before activation.
+### Automatic concrete and static mocking (recommended)
 
-Use the repository's child-process launcher so profiler variables never leak
-into the parent test runner:
+Reference `AlvorKit.Mocking`, `AlvorKit.Mocking.Dynamic`,
+`AlvorKit.Mocking.Interception`, and `AlvorKit.Interception.CoreClr` in your
+test project (or `tests/Directory.Build.props`) and import
+`build/AlvorKit.Mocking.Interception.targets`:
+
+```xml
+<Import Project="$(AlvorKitRoot)build\AlvorKit.Mocking.Interception.targets" />
+```
+
+The targets file automatically:
+
+- generates an internal `[ModuleInitializer]` that enables `MockDynamic` and
+  attaches `MockInterception.Enable(InterceptionProfiler.Connect())` when the
+  profiler is loaded;
+- computes `ALVORKIT_INTERCEPTION_MODULES` from the test assembly and its
+  direct and transitive non-framework managed references; and
+- writes an `obj/.../alvorkit.interception.runsettings` file and sets
+  `<RunSettingsFilePath>`, so plain `dotnet test`, `dotnet test --no-build`,
+  and IDE test explorers activate the CoreCLR profiler automatically without
+  leaking profiler environment variables into the parent shell.
+
+With a live backend attached, `Mock.Create<ConcreteDep>()`,
+`Mock.CreateLoose<ConcreteDep>()`, `Mock.Partial(realInstance)`, and static
+`Mock.When(() => StaticHelper.Call(...))` inside `Mock.Session()` install
+callee-side `InterceptionDispatchPlan` wrappers automatically. Unmocked real
+instances of the same concrete class execute untouched original IL with zero
+allocation.
+
+Non-virtual generic methods and non-virtual methods on generic concrete classes
+are not supported by callee-side `ExactDispatch`; make those members virtual,
+use an interface, or use explicit caller-side routes below. To add extra
+assemblies to the profiler allowlist, set
+`<AlvorInterceptionExtraModules>ModuleA;ModuleB</AlvorInterceptionExtraModules>`.
+To opt a specific test project out, set
+`<AlvorMockingInterception>false</AlvorMockingInterception>`.
+
+### Explicit caller-side routes
+
+Call-site scoping (`.AtSite(...)`), `WhenNew`, `WhenConstructorBody`, field
+reads/writes, live struct receivers, and manual caller-side route tests use
+explicit `InterceptionRoutePlan` preparation and `MockInterception.Enable()`
+(without attaching the automatic callee-side coordinator).
+
+Use the repository's child-process launcher when driving explicit caller-side
+tests or custom profiler flags:
 
 ```powershell
 dotnet run --project scripts/AlvorKit.Script.TestInterception -- `
@@ -742,9 +830,12 @@ idempotent. Dynamic owns proxy and callback runtime emission.
 ### CoreCLR Interception
 
 Concrete and receiver-free suites also reference
-`AlvorKit.Mocking.Interception` and call `MockInterception.Enable()` before
-binding operation wrappers. The selected test process must load the
-Interception profiler at startup. Repeated calls are idempotent.
+`AlvorKit.Mocking.Interception` and `AlvorKit.Interception.CoreClr`. Import
+`build/AlvorKit.Mocking.Interception.targets` (or call
+`MockInterception.Enable(InterceptionProfiler.Connect())` directly) for
+automatic concrete and static mocking, or call `MockInterception.Enable()`
+when driving explicit caller-side operation bindings. Repeated calls are
+idempotent.
 
 ReJIT changes future managed calls and known inliners; an invocation already
 active on old native code finishes on that old version. Interception cannot

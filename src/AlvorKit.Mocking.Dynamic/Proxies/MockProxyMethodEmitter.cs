@@ -37,8 +37,12 @@ internal static class MockProxyMethodEmitter
             returnType,
             parameters,
             callbackType);
+        bool canCallBase = !source.IsAbstract
+            && source.DeclaringType != null
+            && !source.DeclaringType.IsInterface
+            && (!returnType.IsByRef || MockManagedReferenceAbi.IsSupported(returnType));
         MethodBuilder? finalizer =
-            MockManagedReferenceAbi.IsSupported(returnType)
+            MockManagedReferenceAbi.IsSupported(returnType) || canCallBase
                 ? MockProxyDispatchEmitter.DefineFinalizer(cache, source)
                 : null;
         FieldBuilder? resultStorage =
@@ -47,6 +51,7 @@ internal static class MockProxyMethodEmitter
         MockProxyMethodBodyIl.Emit(
             proxyMethod.GetILGenerator(),
             method,
+            canCallBase ? source : null,
             prefix,
             finalizer,
             resultStorage,

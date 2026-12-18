@@ -10,6 +10,7 @@ internal static class MockProxyMethodBodyIl
     internal static void Emit(
         ILGenerator il,
         FieldInfo method,
+        MethodInfo? baseMethod,
         MethodInfo prefix,
         MethodInfo? finalizer,
         FieldInfo? resultStorage,
@@ -84,9 +85,84 @@ internal static class MockProxyMethodBodyIl
         }
 
         il.MarkLabel(unhandled);
+
+        if (baseMethod != null && finalizer != null)
+        {
+            EmitBasePassthrough(il, baseMethod, finalizer, returnType, parameters, state);
+            return;
+        }
+
         EmitFailure(
             il,
             "Generated proxy dispatch unexpectedly requested an original body.");
+    }
+
+    private static void EmitBasePassthrough(
+        ILGenerator il,
+        MethodInfo baseMethod,
+        MethodInfo finalizer,
+        Type returnType,
+        IReadOnlyList<MockIlParameter> parameters,
+        LocalBuilder state)
+    {
+        bool hasResult = returnType != typeof(void);
+        LocalBuilder? baseResult = hasResult ? il.DeclareLocal(returnType) : null;
+        LocalBuilder exception = il.DeclareLocal(typeof(Exception));
+        Label done = il.BeginExceptionBlock();
+
+        il.Emit(OpCodes.Ldarg_0);
+
+        for (int index = 0; index < parameters.Count; index++)
+            il.Emit(OpCodes.Ldarg, index + 1);
+
+        il.Emit(OpCodes.Call, baseMethod);
+
+        if (baseResult != null)
+            il.Emit(OpCodes.Stloc, baseResult);
+
+        il.Emit(OpCodes.Leave, done);
+        il.BeginCatchBlock(typeof(Exception));
+        il.Emit(OpCodes.Stloc, exception);
+        EmitBaseFinalizerCall(il, finalizer, exception, state, baseResult, returnType, parameters);
+        il.Emit(OpCodes.Rethrow);
+        il.EndExceptionBlock();
+
+        EmitBaseFinalizerCall(il, finalizer, null, state, baseResult, returnType, parameters);
+
+        if (baseResult != null)
+            il.Emit(OpCodes.Ldloc, baseResult);
+
+        il.Emit(OpCodes.Ret);
+    }
+
+    private static void EmitBaseFinalizerCall(
+        ILGenerator il,
+        MethodInfo finalizer,
+        LocalBuilder? exception,
+        LocalBuilder state,
+        LocalBuilder? baseResult,
+        Type returnType,
+        IReadOnlyList<MockIlParameter> parameters)
+    {
+        Label skip = il.DefineLabel();
+        il.Emit(OpCodes.Ldloc, state);
+        il.Emit(OpCodes.Brfalse, skip);
+
+        if (exception != null)
+            il.Emit(OpCodes.Ldloc, exception);
+        else il.Emit(OpCodes.Ldnull);
+
+        il.Emit(OpCodes.Ldloc, state);
+
+        if (baseResult != null)
+            il.Emit(returnType.IsByRef ? OpCodes.Ldloc : OpCodes.Ldloca, baseResult);
+
+        for (int index = 0; index < parameters.Count; index++)
+            il.Emit(OpCodes.Ldarg, index + 1);
+
+        il.Emit(OpCodes.Call, finalizer);
+        il.Emit(OpCodes.Pop);
+        il.MarkLabel(skip);
     }
 
     private static void EmitManagedReferenceReturn(

@@ -192,6 +192,16 @@ public sealed class MockRuntimeBackendSelectionTest
     {
         public string Name => "conflicting-operation";
 
+        public void PrepareMockType(Type type, bool includeVirtuals)
+        {
+        }
+
+        public void PrepareCapture(Delegate capture)
+        {
+        }
+
+        public string? DiagnoseMissedCapture(Delegate capture) => null;
+
         public TDelegate BindInterception<TDelegate>(
             MockInterceptionSiteDescriptor site,
             MemberInfo operation,

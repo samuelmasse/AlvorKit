@@ -143,17 +143,21 @@ public sealed class MockSetupClause<T>
             projectors.Snapshot());
     }
 
-    /// <summary>Executes the preserved original receiver-free operation.</summary>
-    public void Passthrough() =>
-        RequireReceiverFree().Publish(
-            MockReceiverFreeBehavior.Passthrough(
-                projectors.Snapshot()));
+    /// <summary>Executes the preserved original operation.</summary>
+    public void Passthrough()
+    {
+        if (receiverFree != null)
+            receiverFree.Publish(MockReceiverFreeBehavior.Passthrough(projectors.Snapshot()));
+        else mocked!.AddPassthrough(method, args, projectors.Snapshot());
+    }
 
-    /// <summary>Rejects the matching receiver-free call with a strict diagnostic.</summary>
-    public void Strict() =>
-        RequireReceiverFree().Publish(
-            MockReceiverFreeBehavior.Strict(
-                projectors.Snapshot()));
+    /// <summary>Rejects the matching call with a strict diagnostic.</summary>
+    public void Strict()
+    {
+        if (receiverFree != null)
+            receiverFree.Publish(MockReceiverFreeBehavior.Strict(projectors.Snapshot()));
+        else mocked!.AddStrict(method, args, projectors.Snapshot());
+    }
 
     /// <summary>Publishes one ordinary heap-safe constant through the shared setup store.</summary>
     internal void AddOrdinaryReturn<TValue>(TValue value) =>

@@ -1,0 +1,139 @@
+<Project>
+
+    <PropertyGroup>
+        <_AlvorMockInterceptionEnabled Condition="'$(AlvorMockingInterception)' != ''">$(AlvorMockingInterception)</_AlvorMockInterceptionEnabled>
+        <_AlvorMockInterceptionEnabled Condition="'$(_AlvorMockInterceptionEnabled)' == '' and '$(IsTestProject)' == 'true'">true</_AlvorMockInterceptionEnabled>
+        <_AlvorMockInterceptionEnabled Condition="'$(_AlvorMockInterceptionEnabled)' == ''">false</_AlvorMockInterceptionEnabled>
+
+        <_AlvorMockAutoInitEnabled Condition="'$(AlvorMockingAutoInit)' != ''">$(AlvorMockingAutoInit)</_AlvorMockAutoInitEnabled>
+        <_AlvorMockAutoInitEnabled Condition="'$(_AlvorMockAutoInitEnabled)' == ''">$(_AlvorMockInterceptionEnabled)</_AlvorMockAutoInitEnabled>
+
+        <_AlvorMockInterceptionArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</_AlvorMockInterceptionArch>
+        <_AlvorMockInterceptionRid Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(_AlvorMockInterceptionArch)' == 'X64'">win-x64</_AlvorMockInterceptionRid>
+        <_AlvorMockInterceptionRid Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(_AlvorMockInterceptionArch)' == 'X64'">linux-x64</_AlvorMockInterceptionRid>
+        <_AlvorMockInterceptionRid Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(_AlvorMockInterceptionArch)' == 'Arm64'">linux-arm64</_AlvorMockInterceptionRid>
+        <_AlvorMockInterceptionRid Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(_AlvorMockInterceptionArch)' == 'Arm64'">osx-arm64</_AlvorMockInterceptionRid>
+
+        <_AlvorMockInterceptionFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">AlvorKit.Interception.Profiler.Native.dll</_AlvorMockInterceptionFileName>
+        <_AlvorMockInterceptionFileName Condition="$([MSBuild]::IsOSPlatform('Linux'))">libAlvorKit.Interception.Profiler.Native.so</_AlvorMockInterceptionFileName>
+        <_AlvorMockInterceptionFileName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libAlvorKit.Interception.Profiler.Native.dylib</_AlvorMockInterceptionFileName>
+
+        <_AlvorMockConfig Condition="'$(Configuration)' != ''">$(Configuration)</_AlvorMockConfig>
+        <_AlvorMockConfig Condition="'$(_AlvorMockConfig)' == ''">Debug</_AlvorMockConfig>
+
+        <_AlvorMockRawGeneratedDir Condition="'$(IntermediateOutputPath)' != ''">$(IntermediateOutputPath)</_AlvorMockRawGeneratedDir>
+        <_AlvorMockRawGeneratedDir Condition="'$(_AlvorMockRawGeneratedDir)' == '' and '$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)\$(_AlvorMockConfig)\</_AlvorMockRawGeneratedDir>
+        <_AlvorMockRawGeneratedDir Condition="'$(_AlvorMockRawGeneratedDir)' == ''">$(MSBuildProjectDirectory)\obj\$(_AlvorMockConfig)\</_AlvorMockRawGeneratedDir>
+
+        <_AlvorMockGeneratedDir>$([System.IO.Path]::GetFullPath('$(_AlvorMockRawGeneratedDir)', '$(MSBuildProjectDirectory)'))</_AlvorMockGeneratedDir>
+        <_AlvorMockInterceptionRunSettingsPath>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'alvorkit.interception.runsettings'))</_AlvorMockInterceptionRunSettingsPath>
+        <_AlvorMockAutoInitFile>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'AlvorKit.Mocking.AutoInit.g.cs'))</_AlvorMockAutoInitFile>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_AlvorMockInterceptionEnabled)' == 'true' and '$(_AlvorMockInterceptionRid)' != '' and '$(RunSettingsFilePath)' == ''">
+        <RunSettingsFilePath>$(_AlvorMockInterceptionRunSettingsPath)</RunSettingsFilePath>
+    </PropertyGroup>
+
+    <Target Name="AlvorGenerateMockingAutoInit"
+            BeforeTargets="BeforeCompile;CoreCompile"
+            Condition="'$(_AlvorMockAutoInitEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <_AlvorMockAutoInitLines Include="// &lt;auto-generated /&gt;" />
+            <_AlvorMockAutoInitLines Include="#nullable enable" />
+            <_AlvorMockAutoInitLines Include="namespace AlvorKit%3B" />
+            <_AlvorMockAutoInitLines Include="internal static class AlvorKitMockingAutoInitializer" />
+            <_AlvorMockAutoInitLines Include="{" />
+            <_AlvorMockAutoInitLines Include="    [global::System.Runtime.CompilerServices.ModuleInitializer]" />
+            <_AlvorMockAutoInitLines Include="    internal static void Initialize()" />
+            <_AlvorMockAutoInitLines Include="    {" />
+            <_AlvorMockAutoInitLines Include="        global::AlvorKit.MockDynamic.Enable()%3B" />
+            <_AlvorMockAutoInitLines Include="        if (global::AlvorKit.InterceptionProfiler.IsProfilerLoaded)" />
+            <_AlvorMockAutoInitLines Include="            global::AlvorKit.MockInterception.Enable(global::AlvorKit.InterceptionProfiler.Connect())%3B" />
+            <_AlvorMockAutoInitLines Include="        else global::AlvorKit.MockInterception.Enable()%3B" />
+            <_AlvorMockAutoInitLines Include="    }" />
+            <_AlvorMockAutoInitLines Include="}" />
+        </ItemGroup>
+        <MakeDir Directories="$(_AlvorMockGeneratedDir)" />
+        <WriteLinesToFile File="$(_AlvorMockAutoInitFile)"
+                          Lines="@(_AlvorMockAutoInitLines)"
+                          Overwrite="true"
+                          WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <Compile Include="$(_AlvorMockAutoInitFile)" />
+            <FileWrites Include="$(_AlvorMockAutoInitFile)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="AlvorGenerateInterceptionRunSettings"
+            AfterTargets="Build"
+            Condition="'$(_AlvorMockInterceptionEnabled)' == 'true' and '$(_AlvorMockInterceptionRid)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <PropertyGroup>
+            <_AlvorMockProfilerPath>$([System.IO.Path]::GetFullPath('$(TargetDir)runtimes\$(_AlvorMockInterceptionRid)\native\$(_AlvorMockInterceptionFileName)'))</_AlvorMockProfilerPath>
+        </PropertyGroup>
+        <ItemGroup>
+            <_AlvorRawModule Include="$(AssemblyName)" />
+            <_AlvorRawModule Include="@(_ResolvedProjectReferencePaths->'%(Filename)')" />
+            <_AlvorRawModule Include="@(ReferenceCopyLocalPaths->'%(Filename)')"
+                             Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
+            <_AlvorRawModule Include="$(AlvorInterceptionExtraModules)"
+                             Condition="'$(AlvorInterceptionExtraModules)' != ''" />
+            <_AlvorFilteredModule Include="@(_AlvorRawModule)"
+                                  Condition="'%(Identity)' != ''
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('System.'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('Microsoft.'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('MSTest'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('testhost'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('NuGet.'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('Mono.Cecil'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('Newtonsoft.'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('coverlet'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('xunit'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('nunit'))
+                                      and !$([System.String]::Copy('%(Identity)').StartsWith('AlvorKit.Interception.Profiler'))
+                                      and '%(Identity)' != 'AlvorKit.Mocking'
+                                      and '%(Identity)' != 'AlvorKit.Mocking.Emit'
+                                      and '%(Identity)' != 'AlvorKit.Mocking.Dynamic'
+                                      and '%(Identity)' != 'AlvorKit.Mocking.Interception'
+                                      and '%(Identity)' != 'AlvorKit.Mocking.MSTest'
+                                      and '%(Identity)' != 'AlvorKit.Interception'
+                                      and '%(Identity)' != 'AlvorKit.Interception.CoreClr'
+                                      and '%(Identity)' != 'AlvorKit.Testing'" />
+        </ItemGroup>
+        <RemoveDuplicates Inputs="@(_AlvorFilteredModule)">
+            <Output TaskParameter="Filtered" ItemName="_AlvorUniqueModule" />
+        </RemoveDuplicates>
+        <PropertyGroup>
+            <_AlvorMockModulesValue>@(_AlvorUniqueModule, ';')</_AlvorMockModulesValue>
+            <_AlvorMockProfilerPathEscaped>$([System.String]::Copy('$(_AlvorMockProfilerPath)').Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;').Replace('&gt;', '&amp;gt;'))</_AlvorMockProfilerPathEscaped>
+            <_AlvorMockModulesValueEscaped>$([System.String]::Copy('$(_AlvorMockModulesValue)').Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;').Replace('&gt;', '&amp;gt;'))</_AlvorMockModulesValueEscaped>
+        </PropertyGroup>
+        <ItemGroup Condition="Exists('$(_AlvorMockProfilerPath)')">
+            <_AlvorRunSettingsLines Include="&lt;RunSettings&gt;" />
+            <_AlvorRunSettingsLines Include="  &lt;RunConfiguration&gt;" />
+            <_AlvorRunSettingsLines Include="    &lt;EnvironmentVariables&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;CORECLR_ENABLE_PROFILING&gt;1&lt;/CORECLR_ENABLE_PROFILING&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;CORECLR_PROFILER&gt;{3840ACF7-5AF1-49EA-BF94-5F7086C57F57}&lt;/CORECLR_PROFILER&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;CORECLR_PROFILER_PATH&gt;$(_AlvorMockProfilerPathEscaped)&lt;/CORECLR_PROFILER_PATH&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;CORECLR_PROFILER_PATH_64&gt;$(_AlvorMockProfilerPathEscaped)&lt;/CORECLR_PROFILER_PATH_64&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;CORECLR_PROFILER_PATH_ARM64&gt;$(_AlvorMockProfilerPathEscaped)&lt;/CORECLR_PROFILER_PATH_ARM64&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;ALVORKIT_INTERCEPTION_PROFILER_PATH&gt;$(_AlvorMockProfilerPathEscaped)&lt;/ALVORKIT_INTERCEPTION_PROFILER_PATH&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;DOTNET_ReadyToRun&gt;0&lt;/DOTNET_ReadyToRun&gt;" />
+            <_AlvorRunSettingsLines Include="      &lt;ALVORKIT_INTERCEPTION_MODULES&gt;$(_AlvorMockModulesValueEscaped)&lt;/ALVORKIT_INTERCEPTION_MODULES&gt;" />
+            <_AlvorRunSettingsLines Include="    &lt;/EnvironmentVariables&gt;" />
+            <_AlvorRunSettingsLines Include="  &lt;/RunConfiguration&gt;" />
+            <_AlvorRunSettingsLines Include="&lt;/RunSettings&gt;" />
+        </ItemGroup>
+        <ItemGroup Condition="!Exists('$(_AlvorMockProfilerPath)')">
+            <_AlvorRunSettingsLines Include="&lt;RunSettings /&gt;" />
+        </ItemGroup>
+        <MakeDir Directories="$(_AlvorMockGeneratedDir)" />
+        <WriteLinesToFile File="$(_AlvorMockInterceptionRunSettingsPath)"
+                          Lines="@(_AlvorRunSettingsLines)"
+                          Overwrite="true"
+                          WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <FileWrites Include="$(_AlvorMockInterceptionRunSettingsPath)" />
+        </ItemGroup>
+    </Target>
+
+</Project>
