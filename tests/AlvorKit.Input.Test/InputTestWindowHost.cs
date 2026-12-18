@@ -17,6 +17,7 @@ internal class InputTestWindowHost : IWindowHost
     public event Action<WindowTextInputEvent>? TextInput;
     public event Action<bool>? FocusChanged;
     public event Action<int, bool>? GamepadConnectionChanged;
+    public event Action<WindowFileDropEvent>? FilesDropped;
 
     public bool IsExiting { get; set; }
     public bool IsFocused { get; set; } = true;
@@ -131,4 +132,5 @@ internal class InputTestWindowHost : IWindowHost
     public void RaiseMove(Vec2i pos) => Move?.Invoke(new(pos));
     public void RaiseResize(Vec2u size) => Resize?.Invoke(new(size));
     public void RaiseText(Rune rune) => TextInput?.Invoke(new(rune));
+    public void RaiseFilesDropped(IReadOnlyList<string> paths) => FilesDropped?.Invoke(new(paths));
 }

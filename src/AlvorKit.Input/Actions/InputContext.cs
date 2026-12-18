@@ -6,6 +6,7 @@ public class InputContext
     private readonly string name;
     private readonly int priority;
     private readonly InputBlockPolicy blockPolicy;
+    private InputContext? gamepadGate;
     private int activeCount;
     private bool enabled;
 
@@ -17,6 +18,9 @@ public class InputContext
 
     /// <summary>Gets which hardware categories this context blocks from lower-priority contexts while active.</summary>
     public InputBlockPolicy BlockPolicy => blockPolicy;
+
+    /// <summary>Gets the optional gate context that must be active for gamepad bindings in this context to evaluate.</summary>
+    public InputContext? GamepadGate => gamepadGate;
 
     /// <summary>Gets whether this context is currently active (either enabled directly or via an active lease).</summary>
     public bool IsActive => enabled || activeCount > 0;
@@ -32,6 +36,12 @@ public class InputContext
 
     /// <summary>Explicitly enables or disables this context.</summary>
     public void SetEnabled(bool value) => enabled = value;
+
+    /// <summary>
+    /// Requires <paramref name="gate"/> to be active before gamepad bindings in this context evaluate; keyboard and
+    /// mouse bindings remain unaffected.
+    /// </summary>
+    public void SetGamepadGate(InputContext? gate) => gamepadGate = gate;
 
     /// <summary>Increments an activation lease count (pair with <see cref="PopLease"/> or <see cref="Acquire"/>).</summary>
     public void PushLease() => activeCount++;

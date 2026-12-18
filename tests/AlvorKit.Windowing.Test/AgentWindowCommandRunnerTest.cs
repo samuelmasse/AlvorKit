@@ -33,6 +33,24 @@ public class AgentWindowCommandRunnerTest
         StringAssert.Contains(output.ToString(), "updates=3");
     }
 
+    /// <summary>Verifies that the drop command raises FilesDropped with the requested path.</summary>
+    [TestMethod]
+    public void AgentWindowCommandRunner_Drop_RaisesFilesDropped()
+    {
+        var host = CreateAgent();
+        var loop = new WindowLoop(host);
+        var input = new WindowInput(loop);
+        IReadOnlyList<string>? dropped = null;
+        input.FilesDropped += e => dropped = e.Paths;
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var runner = new AgentWindowCommandRunner(host, output);
+
+        runner.Execute("drop C:\\Roms\\Super Mario Bros. 3.nes");
+
+        Assert.IsNotNull(dropped);
+        CollectionAssert.AreEqual(new[] { "C:\\Roms\\Super Mario Bros. 3.nes" }, dropped.ToArray());
+    }
+
     /// <summary>Verifies the remaining interactive commands and the reader loop.</summary>
     [TestMethod]
     public void AgentWindowCommandRunner_Run_HandlesScript()

@@ -97,8 +97,16 @@ public class InputBinding : IEquatable<InputBinding>
     public static InputBinding Gamepad(GamepadButtons button, GamepadButtons chordButton) =>
         Single(InputStep.Gamepad(button, chordButton));
 
+    /// <summary>Creates a gamepad trigger-chord button binding.</summary>
+    public static InputBinding Gamepad(GamepadButtons button, GamepadTriggerMask chordTriggers) =>
+        Single(InputStep.Gamepad(button, chordTriggers));
+
     /// <summary>Creates a gamepad trigger or axis binding.</summary>
     public static InputBinding GamepadAxis(GamepadAxis axis) => Single(InputStep.GamepadAxis(axis));
+
+    /// <summary>Creates a gamepad trigger-chord axis binding.</summary>
+    public static InputBinding GamepadAxis(GamepadAxis axis, GamepadTriggerMask chordTriggers) =>
+        Single(InputStep.GamepadAxis(axis).WithChordTriggers(chordTriggers));
 
     /// <summary>Creates a gamepad 2D thumbstick binding.</summary>
     public static InputBinding Stick(GamepadStick stick) => Single(InputStep.Stick(stick));

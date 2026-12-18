@@ -16,6 +16,7 @@ internal sealed class FakeWindowHost : IWindowHost
     public event Action<WindowTextInputEvent>? TextInput;
     public event Action<bool>? FocusChanged;
     public event Action<int, bool>? GamepadConnectionChanged;
+    public event Action<WindowFileDropEvent>? FilesDropped;
 
     public bool IsExiting { get; set; }
     public bool IsFocused { get; set; }
@@ -195,4 +196,6 @@ internal sealed class FakeWindowHost : IWindowHost
     }
 
     public void RaiseGamepadConnectionChanged(int index, bool connected) => GamepadConnectionChanged?.Invoke(index, connected);
+
+    public void RaiseFilesDropped(IReadOnlyList<string> paths) => FilesDropped?.Invoke(new(paths));
 }

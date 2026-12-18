@@ -334,7 +334,8 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         new(
             state, OnClosing, OnUpdateFrame, OnRenderFrame,
             OnKeyDown, OnKeyUp, OnMouseDown, OnMouseUp, OnMouseMove, OnMouseWheel,
-            OnTextInput, OnResize, OnMove, SetAgentClientSize, OnFocusChanged, OnGamepadConnectionChanged, commandLoop.OnUpdate);
+            OnTextInput, OnResize, OnMove, SetAgentClientSize, OnFocusChanged, OnGamepadConnectionChanged, OnFilesDropped,
+            commandLoop.OnUpdate);
 
     private static char SyntheticKeyChar(Keys key) => key switch
     {

@@ -44,6 +44,12 @@ public static class InputBindingTokenFormatter
     {
         AppendModifiers(sb, step.Modifiers);
 
+        if ((step.ChordTriggers & GamepadTriggerMask.Left) != 0)
+            sb.Append("Pad.LT+");
+
+        if ((step.ChordTriggers & GamepadTriggerMask.Right) != 0)
+            sb.Append("Pad.RT+");
+
         if (step.ChordButton != GamepadButtons.None)
             sb.Append("Pad.").Append(FormatGamepadButton(step.ChordButton)).Append('+');
 

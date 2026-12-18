@@ -18,7 +18,8 @@ internal class GlfwWindowCallbacks(
     Action<bool> iconify,
     Action<bool> maximize,
     Action<WindowTextInputEvent> textInput,
-    Action<int, bool> gamepadConnection)
+    Action<int, bool> gamepadConnection,
+    Action<WindowFileDropEvent> filesDropped)
 {
     /// <summary>Installs the callbacks used by <see cref="GlfwWindowHost"/>.</summary>
     internal void Register()
@@ -35,6 +36,7 @@ internal class GlfwWindowCallbacks(
         glfw.SetKeyCallback(window, (_, key, scancode, action, mods) => AcceptKey(key, scancode, action, mods));
         glfw.SetCharCallback(window, (_, codepoint) => textInput(new(new((int)codepoint))));
         glfw.SetJoystickCallback((jid, connection) => gamepadConnection((int)jid, connection == GlfwConnectionEvent.Connected));
+        glfw.SetDropCallback(window, AcceptDrop);
     }
 
     private void AcceptMouseButton(GlfwMouseButton button, GlfwInputAction action)
@@ -56,5 +58,28 @@ internal class GlfwWindowCallbacks(
             keyDown(new(mapped, scancode, mappedMods, action == GlfwInputAction.Repeat));
         else if (action == GlfwInputAction.Release)
             keyUp(new(mapped, scancode, mappedMods, false));
+    }
+
+    private unsafe void AcceptDrop(GlfwWindow _, int pathCount, nint paths)
+    {
+        if (pathCount <= 0 || paths == 0)
+            return;
+
+        var raw = (nint*)paths;
+        var list = new string[pathCount];
+        var written = 0;
+
+        for (var i = 0; i < pathCount; i++)
+        {
+            var value = Marshal.PtrToStringUTF8(raw[i]);
+
+            if (!string.IsNullOrEmpty(value))
+                list[written++] = value;
+        }
+
+        if (written == 0)
+            return;
+
+        filesDropped(new(written == pathCount ? list : list[..written]));
     }
 }

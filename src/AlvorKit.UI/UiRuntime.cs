@@ -80,7 +80,7 @@ public class UiRuntime : IEntArenaSource, IDisposable
         mouse.Hover(surfaces);
         mouse.Update(surfaces);
         tooltip.Update(delta, mouse.TooltipTarget, mouse.TooltipSurface);
-        focus.Update(surfaces);
+        focus.Update(surfaces, delta);
         surfaces.UpdateAll(update);
     }
 

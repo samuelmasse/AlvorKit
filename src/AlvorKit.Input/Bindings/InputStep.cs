@@ -5,12 +5,19 @@ namespace AlvorKit;
 /// <param name="Code">Encoded source identifier (cast enum value, UTF-16 char, stick index, or raw joystick index).</param>
 /// <param name="Modifiers">Required keyboard modifiers for this step.</param>
 /// <param name="ChordButton">Optional gamepad button that must be held simultaneously with this step.</param>
+/// <param name="ChordTriggers">Optional gamepad triggers that must be held simultaneously with this step.</param>
 public readonly record struct InputStep(
     InputSourceKind Source,
     int Code,
     InputModifierMask Modifiers,
-    GamepadButtons ChordButton)
+    GamepadButtons ChordButton,
+    GamepadTriggerMask ChordTriggers)
 {
+    /// <summary>Creates an input step without gamepad trigger chords.</summary>
+    public InputStep(InputSourceKind source, int code, InputModifierMask modifiers, GamepadButtons chordButton)
+        : this(source, code, modifiers, chordButton, GamepadTriggerMask.None)
+    {
+    }
     /// <summary>Gets whether this step has no source.</summary>
     public bool IsEmpty => Source == InputSourceKind.None;
 
@@ -32,7 +39,10 @@ public readonly record struct InputStep(
         or InputSourceKind.RawJoystickAxisNegative or InputSourceKind.RawJoystickHat;
 
     /// <summary>Gets the number of modifier constraints used to prioritize more specific chords over plain inputs.</summary>
-    public int Specificity => BitOperations.PopCount((uint)Modifiers) + (ChordButton != GamepadButtons.None ? 1 : 0);
+    public int Specificity =>
+        BitOperations.PopCount((uint)Modifiers)
+        + BitOperations.PopCount((uint)ChordButton)
+        + BitOperations.PopCount((uint)ChordTriggers);
 
     /// <summary>Creates a physical keyboard key step.</summary>
     public static InputStep Key(Keys key) => new(InputSourceKind.Key, (int)key, InputModifierMask.None, GamepadButtons.None);
@@ -67,21 +77,36 @@ public readonly record struct InputStep(
 
     /// <summary>Creates a gamepad button chord step (requiring <paramref name="chordButton"/> held simultaneously).</summary>
     public static InputStep Gamepad(GamepadButtons button, GamepadButtons chordButton) =>
-        new(InputSourceKind.GamepadButton, (int)button, InputModifierMask.None, chordButton);
+        new(InputSourceKind.GamepadButton, (int)button, InputModifierMask.None, chordButton, GamepadTriggerMask.None);
+
+    /// <summary>Creates a gamepad button chord step (requiring <paramref name="chordTriggers"/> held simultaneously).</summary>
+    public static InputStep Gamepad(GamepadButtons button, GamepadTriggerMask chordTriggers) =>
+        new(InputSourceKind.GamepadButton, (int)button, InputModifierMask.None, GamepadButtons.None, chordTriggers);
 
     /// <summary>Creates a gamepad axis step.</summary>
     public static InputStep GamepadAxis(GamepadAxis axis) =>
-        new(InputSourceKind.GamepadAxis, (int)axis, InputModifierMask.None, GamepadButtons.None);
+        new(InputSourceKind.GamepadAxis, (int)axis, InputModifierMask.None, GamepadButtons.None, GamepadTriggerMask.None);
+
+    /// <summary>Creates a positive half-axis gamepad step (for example <c>Pad.LeftStickRight</c> or <c>Pad.LeftStickDown</c>).</summary>
+    public static InputStep GamepadAxisPositive(GamepadAxis axis) =>
+        new(InputSourceKind.GamepadAxisPositive, (int)axis, InputModifierMask.None, GamepadButtons.None, GamepadTriggerMask.None);
+
+    /// <summary>Creates a negative half-axis gamepad step (for example <c>Pad.LeftStickLeft</c> or <c>Pad.LeftStickUp</c>).</summary>
+    public static InputStep GamepadAxisNegative(GamepadAxis axis) =>
+        new(InputSourceKind.GamepadAxisNegative, (int)axis, InputModifierMask.None, GamepadButtons.None, GamepadTriggerMask.None);
 
     /// <summary>Creates a gamepad 2D stick step.</summary>
     public static InputStep Stick(GamepadStick stick) =>
-        new(InputSourceKind.GamepadStick, (int)stick, InputModifierMask.None, GamepadButtons.None);
+        new(InputSourceKind.GamepadStick, (int)stick, InputModifierMask.None, GamepadButtons.None, GamepadTriggerMask.None);
 
     /// <summary>Returns a copy of this step with updated keyboard modifiers.</summary>
     public InputStep WithModifiers(InputModifierMask modifiers) => this with { Modifiers = modifiers };
 
     /// <summary>Returns a copy of this step with a gamepad chord button.</summary>
     public InputStep WithChordButton(GamepadButtons chordButton) => this with { ChordButton = chordButton };
+
+    /// <summary>Returns a copy of this step with gamepad chord triggers.</summary>
+    public InputStep WithChordTriggers(GamepadTriggerMask chordTriggers) => this with { ChordTriggers = chordTriggers };
 
     /// <summary>Formats this step into its canonical TOML token representation.</summary>
     public string FormatToken() => InputBindingTokenParser.FormatStep(this);

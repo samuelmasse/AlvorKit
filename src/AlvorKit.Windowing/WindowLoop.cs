@@ -36,6 +36,9 @@ public class WindowLoop
     /// <summary>Raised once when the host requests close or the host loop ends.</summary>
     public event Action? Unload;
 
+    /// <summary>Raised when one or more file or directory paths are dropped onto the window.</summary>
+    public event Action<WindowFileDropEvent>? FilesDropped;
+
     /// <summary>Gets the underlying window host managed by this loop.</summary>
     internal IWindowHost Host => host;
 
@@ -86,6 +89,7 @@ public class WindowLoop
         host.UpdateFrame += OnUpdateFrame;
         host.RenderFrame += OnRenderFrame;
         host.FocusChanged += OnFocusChanged;
+        host.FilesDropped += OnFilesDropped;
     }
 
     /// <summary>Runs the host event loop until the host exits.</summary>
@@ -112,6 +116,8 @@ public class WindowLoop
             mouse.ReleaseHeld();
         }
     }
+
+    private void OnFilesDropped(WindowFileDropEvent e) => FilesDropped?.Invoke(e);
 
     private void UnloadOnce()
     {

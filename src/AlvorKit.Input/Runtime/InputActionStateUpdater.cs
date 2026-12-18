@@ -25,18 +25,10 @@ internal static class InputActionStateUpdater
                 state.HasPendingTap = false;
         }
 
-        if (state.SuppressedUntilRelease)
-        {
-            if (!physicalDown && !physicalPressed)
-                state.SuppressedUntilRelease = false;
-
-            state.PhysicalDown = physicalDown;
-            state.IsDown = options.Behavior == InputBehaviorMode.Toggle && state.ToggleActive;
-            state.Value = state.IsDown ? 1f : 0f;
+        if (TryHandleSuppressed(options, physicalDown, physicalPressed, ref state))
             return;
-        }
 
-        var rose = physicalPressed || (physicalDown && !state.PhysicalDown);
+        var rose = physicalPressed;
         var fell = physicalReleased || (!physicalDown && state.PhysicalDown);
 
         if (rose)
@@ -168,5 +160,52 @@ internal static class InputActionStateUpdater
                 axes[i].ClearOutput();
             else vectors[i].ClearOutput();
         }
+    }
+
+    private static bool TryHandleSuppressed(
+        InputActionOptions options,
+        bool physicalDown,
+        bool physicalPressed,
+        ref DigitalActionState state)
+    {
+        if (state.SuppressedUntilRelease)
+        {
+            if (!physicalDown && !physicalPressed)
+                state.SuppressedUntilRelease = false;
+
+            state.PhysicalDown = physicalDown;
+            SetSuppressedOutput(options, ref state);
+            return true;
+        }
+
+        if (state.WaitingForRelease)
+        {
+            if (physicalPressed)
+                state.WaitingForRelease = false;
+            else
+            {
+                if (!physicalDown)
+                    state.WaitingForRelease = false;
+
+                state.PhysicalDown = false;
+                SetSuppressedOutput(options, ref state);
+                return true;
+            }
+        }
+
+        if (!state.PhysicalDown && physicalDown && !physicalPressed)
+        {
+            state.WaitingForRelease = true;
+            SetSuppressedOutput(options, ref state);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static void SetSuppressedOutput(InputActionOptions options, ref DigitalActionState state)
+    {
+        state.IsDown = options.Behavior == InputBehaviorMode.Toggle && state.ToggleActive;
+        state.Value = state.IsDown ? 1f : 0f;
     }
 }

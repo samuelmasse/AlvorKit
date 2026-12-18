@@ -4,6 +4,13 @@ namespace AlvorKit;
 /// <param name="window">The window loop that owns the input state.</param>
 public class WindowInput(WindowLoop window)
 {
+    /// <summary>Raised when one or more file or directory paths are dropped onto the window.</summary>
+    public event Action<WindowFileDropEvent>? FilesDropped
+    {
+        add => window.FilesDropped += value;
+        remove => window.FilesDropped -= value;
+    }
+
     /// <summary>Gets or sets the host clipboard text.</summary>
     public string Clipboard
     {

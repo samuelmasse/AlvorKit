@@ -38,6 +38,12 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 continue;
             }
 
+            var gateBlocked = context.GamepadGate is { IsActive: false };
+            var prevGamepadBlocked = consumed.IsGamepadBlocked;
+
+            if (gateBlocked)
+                consumed.SetGamepadBlocked(true);
+
             CollectContextActionsBySpecificity(context, definitions, actionContexts);
 
             for (var i = 0; i < orderedActionIndices.Count; i++)
@@ -65,6 +71,9 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 if (def.Kind == InputActionKind.Vector2)
                     EvaluateVector2(delta, def, ResolveRouting(players, def.PlayerIndex), settings, ref vectors[idx]);
             }
+
+            if (gateBlocked)
+                consumed.SetGamepadBlocked(prevGamepadBlocked);
 
             consumed.ApplyBlockPolicy(context.BlockPolicy);
         }
@@ -179,6 +188,8 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
         var repeated = false;
         var value = 0f;
         var bindings = definition.Bindings;
+        var wasHeld = state.PhysicalDown || state.WaitingForRelease || state.SuppressedUntilRelease;
+        var canHold = state.PhysicalDown && !state.WaitingForRelease;
 
         for (var i = 0; i < bindings.Length; i++)
         {
@@ -188,9 +199,9 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 continue;
 
             var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
-            var sample = steps.Sample(binding.Primary, routing, match, settings, binding.Processors, consumed, state.PhysicalDown);
+            var sample = steps.Sample(binding.Primary, routing, match, settings, binding.Processors, consumed, wasHeld);
 
-            if (sample.Down || sample.Pressed)
+            if (!state.SuppressedUntilRelease && (sample.Pressed || (sample.Down && canHold)))
                 steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
 
             down |= sample.Down;

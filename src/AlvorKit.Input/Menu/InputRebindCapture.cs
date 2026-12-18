@@ -49,7 +49,7 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
         state = default;
     }
 
-    /// <summary>Polls hardware input during capture and returns a captured binding, <c>null</c> while listening, or sets <paramref name="cancelled"/>.</summary>
+    /// <summary>Polls hardware input during capture, returning a binding, <c>null</c>, or setting <paramref name="cancelled"/>.</summary>
     public InputBinding? Poll(out bool cancelled)
     {
         cancelled = false;
@@ -150,8 +150,7 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
                 continue;
             }
 
-            var mods = (state.Filter & InputCaptureFilter.AllowModifiers) != 0 ? ActiveModifiers(kb) : InputModifierMask.None;
-            result = InputBinding.Key(key, mods);
+            result = InputBinding.Key(key, AllowedModifiers(kb));
             return true;
         }
 
@@ -168,39 +167,31 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
 
     private bool TryPollMouseButtons([NotNullWhen(true)] out InputBinding? result)
     {
-        result = null;
-        var mouse = actions.Mouse;
-        var mods = (state.Filter & InputCaptureFilter.AllowModifiers) != 0 ? ActiveModifiers(actions.Keyboard) : InputModifierMask.None;
-        var pressed = mouse.PressedButtons;
+        var pressed = actions.Mouse.PressedButtons;
 
-        if (!pressed.IsEmpty)
+        if (pressed.IsEmpty)
         {
-            result = InputBinding.Mouse(pressed[0], mods);
-            return true;
+            result = null;
+            return false;
         }
 
-        return false;
+        result = InputBinding.Mouse(pressed[0], AllowedModifiers(actions.Keyboard));
+        return true;
     }
 
     private bool TryPollMouseWheel([NotNullWhen(true)] out InputBinding? result)
     {
-        result = null;
-        var mouse = actions.Mouse;
-        var mods = (state.Filter & InputCaptureFilter.AllowModifiers) != 0 ? ActiveModifiers(actions.Keyboard) : InputModifierMask.None;
+        var wheelY = actions.Mouse.Wheel.Y;
 
-        if (mouse.Wheel.Y > 0f)
+        if (wheelY == 0f)
         {
-            result = InputBinding.Single(new(InputSourceKind.MouseWheelUp, 0, mods, GamepadButtons.None));
-            return true;
+            result = null;
+            return false;
         }
 
-        if (mouse.Wheel.Y < 0f)
-        {
-            result = InputBinding.Single(new(InputSourceKind.MouseWheelDown, 0, mods, GamepadButtons.None));
-            return true;
-        }
-
-        return false;
+        var kind = wheelY > 0f ? InputSourceKind.MouseWheelUp : InputSourceKind.MouseWheelDown;
+        result = InputBinding.Single(new(kind, 0, AllowedModifiers(actions.Keyboard), GamepadButtons.None));
+        return true;
     }
 
     private bool TryPollGamepad(out InputBinding? result, out bool cancelled)
@@ -214,10 +205,27 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
             if (!pads.IsConnected(slot))
                 continue;
 
+            var allowChord = (state.Filter & InputCaptureFilter.AllowModifiers) != 0;
+            var ltDown = pads.Axis(slot, GamepadAxis.LeftTrigger) >= TriggerCaptureThreshold;
+            var ltPrev = pads.PreviousAxis(slot, GamepadAxis.LeftTrigger) >= TriggerCaptureThreshold;
+            var ltChord = allowChord && ltDown ? GamepadTriggerMask.Left : GamepadTriggerMask.None;
+
             if (pads.IsButtonPressed(slot, GamepadButtons.Back))
             {
+                if (ltChord != GamepadTriggerMask.None)
+                {
+                    result = InputBinding.Gamepad(GamepadButtons.Back, ltChord);
+                    return true;
+                }
+
                 cancelled = true;
                 return true;
+            }
+
+            if (allowChord && ltDown && !ltPrev)
+            {
+                state.PendingGamepadTrigger = GamepadTriggerMask.Left;
+                continue;
             }
 
             for (var bit = 0; bit < 15; bit++)
@@ -226,22 +234,18 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
 
                 if (pads.IsButtonPressed(slot, button))
                 {
-                    result = InputBinding.Gamepad(button);
+                    result = InputBinding.Gamepad(button, ltChord);
                     return true;
                 }
             }
 
-            if (pads.Axis(slot, GamepadAxis.LeftTrigger) >= TriggerCaptureThreshold
-                && pads.PreviousAxis(slot, GamepadAxis.LeftTrigger) < TriggerCaptureThreshold)
+            if ((!allowChord && TryPollTrigger(pads, slot, GamepadAxis.LeftTrigger, GamepadTriggerMask.None, out result))
+                || TryPollTrigger(pads, slot, GamepadAxis.RightTrigger, ltChord, out result))
+                return true;
+
+            if (state.PendingGamepadTrigger == GamepadTriggerMask.Left && !ltDown && ltPrev)
             {
                 result = InputBinding.GamepadAxis(GamepadAxis.LeftTrigger);
-                return true;
-            }
-
-            if (pads.Axis(slot, GamepadAxis.RightTrigger) >= TriggerCaptureThreshold
-                && pads.PreviousAxis(slot, GamepadAxis.RightTrigger) < TriggerCaptureThreshold)
-            {
-                result = InputBinding.GamepadAxis(GamepadAxis.RightTrigger);
                 return true;
             }
 
@@ -249,28 +253,18 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
                 || TryPollStickDirection(pads, slot, GamepadAxis.LeftY, out result)
                 || TryPollStickDirection(pads, slot, GamepadAxis.RightX, out result)
                 || TryPollStickDirection(pads, slot, GamepadAxis.RightY, out result))
-            {
                 return true;
-            }
         }
 
         return false;
     }
 
-    private static bool TryPollStickDirection(Gamepads pads, int slot, GamepadAxis axis, out InputBinding? binding)
+    private static bool TryPollTrigger(
+        Gamepads pads, int slot, GamepadAxis axis, GamepadTriggerMask chord, out InputBinding? binding)
     {
-        var cur = pads.Axis(slot, axis);
-        var prev = pads.PreviousAxis(slot, axis);
-
-        if (cur >= StickCaptureThreshold && prev < StickCaptureThreshold)
+        if (pads.Axis(slot, axis) >= TriggerCaptureThreshold && pads.PreviousAxis(slot, axis) < TriggerCaptureThreshold)
         {
-            binding = InputBinding.Single(new(InputSourceKind.GamepadAxisPositive, (int)axis, InputModifierMask.None, GamepadButtons.None));
-            return true;
-        }
-
-        if (cur <= -StickCaptureThreshold && prev > -StickCaptureThreshold)
-        {
-            binding = InputBinding.Single(new(InputSourceKind.GamepadAxisNegative, (int)axis, InputModifierMask.None, GamepadButtons.None));
+            binding = InputBinding.GamepadAxis(axis, chord);
             return true;
         }
 
@@ -278,21 +272,47 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
         return false;
     }
 
+    private static bool TryPollStickDirection(Gamepads pads, int slot, GamepadAxis axis, out InputBinding? binding)
+    {
+        var cur = pads.Axis(slot, axis);
+        var prev = pads.PreviousAxis(slot, axis);
+        var kind = cur >= StickCaptureThreshold && prev < StickCaptureThreshold
+            ? InputSourceKind.GamepadAxisPositive
+            : cur <= -StickCaptureThreshold && prev > -StickCaptureThreshold
+                ? InputSourceKind.GamepadAxisNegative
+                : (InputSourceKind?)null;
+
+        if (kind is null)
+        {
+            binding = null;
+            return false;
+        }
+
+        binding = InputBinding.Single(new(kind.Value, (int)axis, InputModifierMask.None, GamepadButtons.None));
+        return true;
+    }
+
     private void UpdateModifierPreview(Keyboard kb)
     {
+        if (state.PendingGamepadTrigger == GamepadTriggerMask.Left)
+        {
+            var glyph = actions.Devices.ResolveGlyphStyle(actions.Settings.Gamepad.GlyphPreference);
+            state.LivePreview = prompts.FormatStep(InputStep.GamepadAxis(GamepadAxis.LeftTrigger), glyph) + "+...";
+            return;
+        }
+
         var mods = ActiveModifiers(kb);
         state.LivePreview = mods == InputModifierMask.None
             ? IdlePreview(state.Filter)
             : prompts.FormatStep(InputStep.Modifier(mods), GamepadGlyphStyle.Generic) + "+...";
     }
 
-    private static string IdlePreview(InputCaptureFilter filter)
-    {
-        if ((filter & (InputCaptureFilter.Mouse | InputCaptureFilter.Gamepad)) == 0)
-            return (filter & InputCaptureFilter.MouseWheel) != 0 ? "Press key or scroll..." : "Press a key...";
+    private static string IdlePreview(InputCaptureFilter filter) =>
+        (filter & (InputCaptureFilter.Mouse | InputCaptureFilter.Gamepad)) != 0 ? "Press any key or button..." :
+        (filter & InputCaptureFilter.MouseWheel) != 0 ? "Press key or scroll..." : "Press a key...";
 
-        return "Press any key or button...";
-    }
+    private InputModifierMask AllowedModifiers(Keyboard kb) =>
+        (state.Filter & InputCaptureFilter.AllowModifiers) != 0 ? ActiveModifiers(kb) : InputModifierMask.None;
 
     private static InputModifierMask ActiveModifiers(Keyboard kb)
     {
@@ -305,10 +325,8 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
     }
 
     private static bool IsModifierKey(Keys key) =>
-        key is Keys.LeftShift or Keys.RightShift
-            or Keys.LeftControl or Keys.RightControl
-            or Keys.LeftAlt or Keys.RightAlt
-            or Keys.LeftSuper or Keys.RightSuper;
+        key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl
+            or Keys.LeftAlt or Keys.RightAlt or Keys.LeftSuper or Keys.RightSuper;
 
     private struct CaptureState
     {
@@ -318,6 +336,7 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
         public int TargetSlot;
         public InputCaptureFilter Filter;
         public Keys PendingModifier;
+        public GamepadTriggerMask PendingGamepadTrigger;
         public string? LivePreview;
         public InputContextLease Lease;
     }

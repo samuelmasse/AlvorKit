@@ -22,6 +22,7 @@ public class BlendScrollView(BlendStyle s)
         float wheelStep)
     {
         BlendScrollHandle handle = new();
+        EntMut lastFocused = default;
 
         Node(parent, out var viewportNode);
         Node(viewportNode, out var contentNode);
@@ -41,10 +42,26 @@ public class BlendScrollView(BlendStyle s)
                     Maximum());
             })
             .OnUpdateF(() =>
+            {
+                var focused = FindFocusedDescendant(contentNode);
+
+                if (focused != lastFocused)
+                {
+                    lastFocused = focused;
+
+                    if (focused != default && Maximum() > 0)
+                    {
+                        var relTop = focused.PositionR.Y - viewportNode.PositionR.Y;
+                        var relBot = relTop + focused.SizeR.Y;
+                        handle.EnsureVisible(handle.Offset + relTop, handle.Offset + relBot, viewportNode.SizeR.Y);
+                    }
+                }
+
                 handle.Offset = Math.Clamp(
                     handle.Offset,
                     0,
-                    Maximum()));
+                    Maximum());
+            });
         {
             contentNode
                 .Mutate()
@@ -107,5 +124,21 @@ public class BlendScrollView(BlendStyle s)
                        viewportNode.SizeR.Y
                        - ThumbHeight());
         }
+    }
+
+    private static EntMut FindFocusedDescendant(EntMut node)
+    {
+        if (node.IsFocusedR)
+            return node;
+
+        foreach (var child in node.NodesR.Span)
+        {
+            var focused = FindFocusedDescendant(child);
+
+            if (focused != default)
+                return focused;
+        }
+
+        return default;
     }
 }

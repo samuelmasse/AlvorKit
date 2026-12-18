@@ -18,6 +18,7 @@ internal class AgentWindowEventDriver(
     Action<Vec2u> setClientSize,
     Action<bool> focusChanged,
     Action<int, bool> gamepadConnectionChanged,
+    Action<WindowFileDropEvent> filesDropped,
     Action<double>? afterUpdate)
 {
     /// <summary>Closes the simulated window and raises the closing event once.</summary>
@@ -90,6 +91,13 @@ internal class AgentWindowEventDriver(
     {
         state.IsFocused = isFocused;
         focusChanged(isFocused);
+    }
+
+    /// <summary>Injects a synthetic OS file-drop event with one or more paths.</summary>
+    internal void DropFiles(IReadOnlyList<string> paths)
+    {
+        if (paths.Count > 0)
+            filesDropped(new(paths));
     }
 
     /// <summary>Connects a synthetic gamepad slot.</summary>

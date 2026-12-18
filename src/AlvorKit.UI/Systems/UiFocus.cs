@@ -3,6 +3,8 @@ namespace AlvorKit;
 /// <summary>Tracks keyboard and gamepad focus, leases UI/TextEntry contexts, and dispatches directional and confirm navigation.</summary>
 public class UiFocus(Keyboard keyboard, InputActions actions, UiInputMap uiInput) : IDisposable
 {
+    private const double RightStickScrollStepsPerSecond = 16.5;
+
     private readonly UiFocusNavigator navigator = new();
     private FocusState state;
 
@@ -135,7 +137,7 @@ public class UiFocus(Keyboard keyboard, InputActions actions, UiInputMap uiInput
             ReconcileMissingFocus(surfaces, focusables, scopeChanged);
     }
 
-    internal void Update(UiSurfaces surfaces)
+    internal void Update(UiSurfaces surfaces, double delta)
     {
         navigator.Collect(surfaces, state.NavigateScopesOnly);
         SyncScopeLease();
@@ -156,6 +158,8 @@ public class UiFocus(Keyboard keyboard, InputActions actions, UiInputMap uiInput
 
         if (!navigator.HasActiveScope)
             return;
+
+        HandleRightStickScroll(surfaces, index, delta);
 
         if (state.KeyboardNav && !IsEditingText && state.Focused != default && index >= 0 && uiInput.Confirm.WasPressed)
         {
@@ -197,6 +201,38 @@ public class UiFocus(Keyboard keyboard, InputActions actions, UiInputMap uiInput
             Focus(target, true, surfaces);
 
         return true;
+    }
+
+    private void HandleRightStickScroll(UiSurfaces surfaces, int index, double delta)
+    {
+        if (IsEditingText || delta <= 0)
+            return;
+
+        var stick = uiInput.Scroll.Value;
+
+        if (stick == Vec2.Zero)
+            return;
+
+        var target = navigator.ResolveScrollTarget(index, out var surface);
+
+        if (target == default || surface == null)
+            return;
+
+        var active = surfaces.Activate(surface);
+        try
+        {
+            var onScroll = target.OnScrollFV.Resolve();
+
+            if (onScroll != null)
+            {
+                var scale = (float)(delta * RightStickScrollStepsPerSecond);
+                onScroll(new(-stick.X * scale, -stick.Y * scale));
+            }
+        }
+        finally
+        {
+            surfaces.Restore(active);
+        }
     }
 
     private void HandleDirectionalNavigation(UiSurfaces surfaces, int index)

@@ -8,6 +8,7 @@ public class UiInputMap
 
     private readonly InputContext context;
     private readonly Vector2Action navigate;
+    private readonly Vector2Action scroll;
     private readonly DigitalAction confirm;
     private readonly DigitalAction cancel;
     private readonly DigitalAction nextFocus;
@@ -20,6 +21,9 @@ public class UiInputMap
 
     /// <summary>Gets the 2D directional navigation action (arrows, D-pad, and left thumbstick).</summary>
     public Vector2Action Navigate => navigate;
+
+    /// <summary>Gets the 2D UI scroll action (gamepad right thumbstick).</summary>
+    public Vector2Action Scroll => scroll;
 
     /// <summary>Gets the confirm/activate action (Enter, Keypad Enter, and Gamepad A).</summary>
     public DigitalAction Confirm => confirm;
@@ -55,6 +59,14 @@ public class UiInputMap
             InputBinding.Arrows(),
             InputBinding.DPad(),
             InputBinding.Stick(GamepadStick.Left));
+        scroll = actions.DefineVector2(
+            ContextName,
+            "Scroll",
+            "Scroll",
+            ContextName,
+            InputPlayerRouting.AnyPlayer,
+            navOptions,
+            InputBinding.Stick(GamepadStick.Right));
         confirm = actions.DefineDigital(
             ContextName,
             "Confirm",
@@ -82,11 +94,13 @@ public class UiInputMap
             ContextName,
             "PagePrev",
             "Previous Page",
-            InputBinding.Gamepad(GamepadButtons.LeftBumper));
+            InputBinding.Gamepad(GamepadButtons.LeftBumper),
+            InputBinding.Key(Keys.LeftBracket));
         pageNext = actions.DefineDigital(
             ContextName,
             "PageNext",
             "Next Page",
-            InputBinding.Gamepad(GamepadButtons.RightBumper));
+            InputBinding.Gamepad(GamepadButtons.RightBumper),
+            InputBinding.Key(Keys.RightBracket));
     }
 }

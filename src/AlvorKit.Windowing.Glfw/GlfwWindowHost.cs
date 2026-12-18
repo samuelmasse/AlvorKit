@@ -82,7 +82,8 @@ public class GlfwWindowHost : IWindowHost, IDisposable
             runtime.AcceptIconify,
             runtime.AcceptMaximize,
             AcceptTextInput,
-            AcceptGamepadConnection);
+            AcceptGamepadConnection,
+            AcceptFilesDropped);
         callbacks.Register();
     }
 
@@ -114,6 +115,8 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public event Action<bool>? FocusChanged;
     /// <inheritdoc />
     public event Action<int, bool>? GamepadConnectionChanged;
+    /// <inheritdoc />
+    public event Action<WindowFileDropEvent>? FilesDropped;
 
     /// <inheritdoc />
     public virtual void GetMonitors(List<MonitorInfo> destination) => runtime.GetMonitors(destination);
@@ -171,6 +174,8 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     protected void OnFocusChanged(bool focused) => FocusChanged?.Invoke(focused);
     /// <summary>Raises a controller hot-plug connection event.</summary>
     protected void OnGamepadConnectionChanged(int index, bool connected) => GamepadConnectionChanged?.Invoke(index, connected);
+    /// <summary>Raises a file-drop event.</summary>
+    protected void OnFilesDropped(WindowFileDropEvent e) => FilesDropped?.Invoke(e);
 
     /// <summary>Runs immediately before GLFW polls native events.</summary>
     protected virtual void BeforePollEvents() { }
@@ -200,5 +205,11 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     {
         if (AcceptsNativeEvents)
             OnGamepadConnectionChanged(index, connected);
+    }
+
+    private void AcceptFilesDropped(WindowFileDropEvent e)
+    {
+        if (AcceptsNativeEvents)
+            OnFilesDropped(e);
     }
 }

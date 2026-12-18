@@ -60,7 +60,7 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
     {
         var s = blend.S;
         Node(root, out var toolbar)
-            .Mutate(s.HorizontalRow)
+            .Mutate(s.HorizontalRow).SizeWeightTypeV(SizeWeightType.Self).SizeV((0, s.Metrics.ButtonHeight))
             .InnerSpacingV(s.Metrics.CompactSpacing);
         {
             var search = blend.Fields.TextField(toolbar, new()
@@ -89,7 +89,7 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
         }
 
         Node(root, out categoryRow)
-            .Mutate(s.HorizontalRow)
+            .Mutate(s.HorizontalRow).SizeWeightTypeV(SizeWeightType.Self).SizeV((0, s.Metrics.ButtonHeight))
             .InnerSpacingV(s.Metrics.CompactSpacing);
     }
 
@@ -199,7 +199,7 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
     {
         var s = blend.S;
         Node(root, out var footer)
-            .Mutate(s.HorizontalRow)
+            .Mutate(s.HorizontalRow).SizeWeightTypeV(SizeWeightType.Self).SizeV((0, s.Metrics.FieldHeight))
             .InnerSpacingV(s.Metrics.LooseSpacing);
         {
             var mouseSens = blend.Fields.SliderField(footer, new()

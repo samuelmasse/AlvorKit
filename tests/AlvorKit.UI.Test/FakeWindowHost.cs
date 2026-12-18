@@ -17,6 +17,7 @@ internal sealed class FakeWindowHost : IWindowHost
     public event Action<WindowTextInputEvent>? TextInput;
     public event Action<bool>? FocusChanged;
     public event Action<int, bool>? GamepadConnectionChanged;
+    public event Action<WindowFileDropEvent>? FilesDropped;
 
     public bool IsExiting { get; private set; }
     public bool IsFocused { get; set; } = true;
@@ -139,4 +140,6 @@ internal sealed class FakeWindowHost : IWindowHost
     internal void RaiseResize(Vec2u size) => Resize?.Invoke(new(size));
 
     internal void RaiseText(Rune rune) => TextInput?.Invoke(new(rune));
+
+    internal void RaiseFilesDropped(IReadOnlyList<string> paths) => FilesDropped?.Invoke(new(paths));
 }

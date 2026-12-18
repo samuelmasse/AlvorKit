@@ -246,6 +246,163 @@ public class UiFocusNavigationTest
         Assert.AreEqual(1, activated);
     }
 
+    /// <summary>Vertical navigation stays inside scrollable containers until their edge, and right stick scrolls smoothly.</summary>
+    [TestMethod]
+    public void ScrollContainer_StaysInsideUntilEdge_AndRightStickScrolls()
+    {
+        using var h = new UiTestHarness();
+        var scrollOffset = 0f;
+        var rows = new EntMut[6];
+
+        UiSyntax.Node(h.Ui, out var scope)
+            .SizeRelativeV((1, 1))
+            .IsFocusScopeV(true);
+
+        UiSyntax.Node(scope, out var viewport)
+            .SizeRelativeV((0, 0)).SizeV((300, 120)).OffsetV((40, 40))
+            .InnerLayoutV(InnerLayout.VerticalList)
+            .InnerSizingV(InnerSizing.None)
+            .InnerScrollOffsetF(() => (0f, -scrollOffset))
+            .IsScrollableV(true)
+            .OnScrollF(delta => scrollOffset = Math.Clamp(scrollOffset - (delta.Y * 40f), 0f, 300f));
+        {
+            UiSyntax.Node(viewport, out var content)
+                .SizeRelativeV((1, 0)).SizeV((0, 340));
+            {
+                for (var i = 0; i < rows.Length; i++)
+                {
+                    // Add an extra 40px header gap before row 3 so row 3 sits below the footer in screen Y before scrolling.
+                    var y = (i * 44f) + (i >= 3 ? 40f : 0f);
+                    var rowTop = y;
+                    var rowBottom = y + 36f;
+                    UiSyntax.Node(content, out rows[i])
+                        .SizeRelativeV((0, 0)).SizeV((260, 36)).OffsetV((10, y)).IsFocusableV(true)
+                        .OnFocusF(() =>
+                        {
+                            if (rowTop < scrollOffset)
+                                scrollOffset = Math.Clamp(rowTop, 0f, 300f);
+                            else if (rowBottom > scrollOffset + 120f)
+                                scrollOffset = Math.Clamp(rowBottom - 120f, 0f, 300f);
+                        });
+                }
+            }
+        }
+
+        UiSyntax.Node(scope, out var footer)
+            .SizeRelativeV((0, 0)).SizeV((140, 36)).OffsetV((120, 175)).IsFocusableV(true);
+
+        h.Frame();
+        h.Focus.Focus(rows[0], true);
+        h.Frame();
+
+        // Pressing Down walks every row inside the scroll container without jumping prematurely to footer.
+        for (var i = 1; i < rows.Length; i++)
+        {
+            PressKey(h, Keys.Down);
+            Assert.IsTrue(h.Focus.IsKeyboardFocused(rows[i]), $"Expected focus on row {i}, got {h.Focus.Focused}");
+        }
+
+        // Pressing Down on the last row now cleanly exits to the footer below.
+        PressKey(h, Keys.Down);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(footer));
+
+        // Reset scroll to top -> pressing Down on footer wraps cleanly to visible top row 0.
+        scrollOffset = 0f;
+        h.Frame();
+        PressKey(h, Keys.Down);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(rows[0]));
+
+        // Right stick down increases scrollOffset at the boosted speed (16.5 steps/s); right stick up decreases it.
+        h.Host.Gamepads[0] = new GamepadState { RightStick = (0f, 1f) };
+        h.Frame();
+        h.Frame();
+        var scrolledDown = scrollOffset;
+        Assert.IsTrue(scrolledDown > 18f, $"Expected boosted right-stick scroll > 18px over 2 frames, got {scrolledDown}");
+
+        h.Host.Gamepads[0] = new GamepadState { RightStick = (0f, -1f) };
+        h.Frame();
+        Assert.IsTrue(scrollOffset < scrolledDown);
+    }
+
+    /// <summary>Scrolling past the focused control causes directional input to pick up from the first visible control.</summary>
+    [TestMethod]
+    public void ScrollContainer_ScrolledPastFocus_PicksUpFromFirstVisibleControl()
+    {
+        using var h = new UiTestHarness();
+        var scrollOffset = 0f;
+        var leftCols = new EntMut[8];
+        var rightCols = new EntMut[8];
+
+        UiSyntax.Node(h.Ui, out var scope)
+            .SizeRelativeV((1, 1))
+            .IsFocusScopeV(true);
+
+        // Viewport is 132px tall (fits 3 rows of 36px + 8px gap = 44px pitch).
+        UiSyntax.Node(scope, out var viewport)
+            .SizeRelativeV((0, 0)).SizeV((320, 132)).OffsetV((40, 40))
+            .InnerLayoutV(InnerLayout.VerticalList)
+            .InnerSizingV(InnerSizing.None)
+            .InnerScrollOffsetF(() => (0f, -scrollOffset))
+            .IsScrollableV(true)
+            .OnScrollF(delta => scrollOffset = Math.Clamp(scrollOffset - (delta.Y * 40f), 0f, 400f));
+        {
+            UiSyntax.Node(viewport, out var content)
+                .SizeRelativeV((1, 0)).SizeV((0, 400));
+            {
+                for (var i = 0; i < leftCols.Length; i++)
+                {
+                    var y = i * 44f;
+                    UiSyntax.Node(content, out leftCols[i])
+                        .SizeRelativeV((0, 0)).SizeV((120, 36)).OffsetV((10, y)).IsFocusableV(true);
+                    UiSyntax.Node(content, out rightCols[i])
+                        .SizeRelativeV((0, 0)).SizeV((120, 36)).OffsetV((160, y)).IsFocusableV(true);
+                }
+            }
+        }
+
+        h.Frame();
+
+        // Focus row 0 right column, then scroll down to 120px:
+        // row 2 is at y = 88..124 -> only 4px visible at top edge (skipped), rows 3..5 are fully visible.
+        h.Focus.Focus(rightCols[0], true);
+        scrollOffset = 120f;
+        h.Frame();
+
+        // Down picks topmost visible row (row 3) and preserves column alignment (rightCols[3]).
+        PressKey(h, Keys.Down);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(rightCols[3]), $"Expected rightCols[3], got {h.Focus.Focused}");
+
+        // Focus row 0 again while scrolled down -> Up picks bottommost visible row (row 5).
+        h.Focus.Focus(leftCols[0], true);
+        h.Frame();
+        PressKey(h, Keys.Up);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(leftCols[5]), $"Expected leftCols[5], got {h.Focus.Focused}");
+
+        // Focus row 0 again while scrolled down -> Right picks topmost visible leftmost, Left picks topmost visible rightmost.
+        h.Focus.Focus(leftCols[0], true);
+        h.Frame();
+        PressKey(h, Keys.Right);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(leftCols[3]), $"Expected leftCols[3], got {h.Focus.Focused}");
+
+        h.Focus.Focus(leftCols[0], true);
+        h.Frame();
+        PressKey(h, Keys.Left);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(rightCols[3]), $"Expected rightCols[3], got {h.Focus.Focused}");
+
+        // Focus row 7 (bottom), then scroll back to top (rows 0..2 visible):
+        // Up picks bottommost visible (row 2), Down picks topmost visible (row 0).
+        h.Focus.Focus(leftCols[7], true);
+        scrollOffset = 0f;
+        h.Frame();
+        PressKey(h, Keys.Up);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(leftCols[2]), $"Expected leftCols[2], got {h.Focus.Focused}");
+
+        h.Focus.Focus(leftCols[7], true);
+        h.Frame();
+        PressKey(h, Keys.Down);
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(leftCols[0]), $"Expected leftCols[0], got {h.Focus.Focused}");
+    }
+
     private static void PressKey(UiTestHarness h, Keys key)
     {
         h.Host.RaiseKeyDown(key);

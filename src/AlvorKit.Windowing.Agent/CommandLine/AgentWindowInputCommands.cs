@@ -16,6 +16,7 @@ internal static class AgentWindowInputCommands
         root.Subcommands.Add(CreateSizeCommand(protocol));
         root.Subcommands.Add(CreateTextCommand(protocol));
         root.Subcommands.Add(CreateClipboardCommand(protocol));
+        root.Subcommands.Add(CreateDropCommand(protocol));
         root.Subcommands.Add(CreateBoolCommand("focus", "Set whether the window reports focus.", protocol.SetFocus));
         root.Subcommands.Add(CreateBoolCommand("visible", "Set whether the window reports visibility.", protocol.SetVisible));
         AgentWindowGamepadCommands.AddTo(root, protocol);
@@ -103,6 +104,18 @@ internal static class AgentWindowInputCommands
         var command = new Command("clipboard", "Set clipboard text.");
         command.Arguments.Add(value);
         command.SetAction(parseResult => protocol.Clipboard(parseResult.GetValue(value)));
+        return command;
+    }
+
+    /// <summary>Creates the file-drop command.</summary>
+    /// <param name="protocol">Command protocol that receives the dropped file path.</param>
+    /// <returns>The configured command.</returns>
+    private static Command CreateDropCommand(AgentWindowCommandProtocol protocol)
+    {
+        var path = AgentWindowCommandArguments.Words("path");
+        var command = new Command("drop", "Inject a file drop event.");
+        command.Arguments.Add(path);
+        command.SetAction(parseResult => protocol.Drop(parseResult.GetValue(path)));
         return command;
     }
 

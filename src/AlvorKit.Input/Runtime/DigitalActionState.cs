@@ -14,6 +14,7 @@ internal struct DigitalActionState
     public bool PhysicalDown;
     public bool ToggleActive;
     public bool SuppressedUntilRelease;
+    public bool WaitingForRelease;
     public bool LongHoldFired;
     public float Value;
     public double HoldDuration;
@@ -36,6 +37,14 @@ internal struct DigitalActionState
         IsDown = false;
         Value = 0f;
         IsHeldLong = false;
+        PhysicalDown = false;
+        SuppressedUntilRelease = false;
+        WaitingForRelease = false;
+        LongHoldFired = false;
+        HoldDuration = 0;
+        RepeatTimer = 0;
+        TimeSinceLastTap = 0;
+        HasPendingTap = false;
         ClearEdges();
     }
 }

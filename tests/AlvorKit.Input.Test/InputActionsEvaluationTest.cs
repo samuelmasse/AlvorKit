@@ -463,6 +463,167 @@ public class InputActionsEvaluationTest
         Assert.IsFalse(lastLayerDelta);
     }
 
+    /// <summary>Held shared bindings do not bounce across overlapping pause/menu contexts or TextEntry release.</summary>
+    [TestMethod]
+    public void SharedBindingAcrossContextTransitions_RequiresFreshPress()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var shortcuts = actions.DefineContext("MenuShortcuts", InputPriority.PauseMenu - 20, InputBlockPolicy.PassThrough, true);
+        var menu = actions.DefineContext("Menu", InputPriority.PauseMenu, InputBlockPolicy.PassThrough, false);
+        var toggleMenu = actions.DefineDigital(
+            "MenuShortcuts", "ToggleMenu", "Open Menu",
+            InputBinding.Key(Keys.Escape), InputBinding.Gamepad(GamepadButtons.Start));
+        var menuBack = actions.DefineDigital(
+            "Menu", "Back", "Menu Back",
+            InputBinding.Key(Keys.Escape), InputBinding.Gamepad(GamepadButtons.Start));
+
+        var menuOpen = false;
+        var openCount = 0;
+        var closeCount = 0;
+        var menuBackReleased = false;
+        InputContextLease menuLease = default;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            menuBackReleased |= menuBack.WasReleased;
+
+            if (!menuOpen && toggleMenu.WasPressed)
+            {
+                menuOpen = true;
+                openCount++;
+                menuLease = menu.Acquire();
+            }
+            else if (menuOpen && menuBack.WasPressed)
+            {
+                menuOpen = false;
+                closeCount++;
+                menuLease.Dispose();
+            }
+        };
+
+        // Hold Escape across 3 frames to open menu: opens once and stays open.
+        host.RaiseKeyDown(Keys.Escape);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.Escape);
+        host.RaiseUpdate(0.016);
+
+        Assert.IsTrue(menuOpen);
+        Assert.AreEqual(1, openCount);
+        Assert.AreEqual(0, closeCount);
+        Assert.IsFalse(menuBackReleased);
+
+        // Hold Escape across 3 frames to close menu: closes once and stays closed (no instant reopen).
+        host.RaiseKeyDown(Keys.Escape);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.Escape);
+        host.RaiseUpdate(0.016);
+
+        Assert.IsFalse(menuOpen);
+        Assert.AreEqual(1, openCount);
+        Assert.AreEqual(1, closeCount);
+
+        // Releasing Escape while menu was inactive must not fire a phantom WasReleased on reactivation.
+        menuBackReleased = false;
+        menuLease = menu.Acquire();
+        menuOpen = true;
+        host.RaiseUpdate(0.016);
+        Assert.IsFalse(menuBackReleased);
+
+        // Canceling TextEntry with Escape held across frames must not back out of the menu.
+        var textLease = actions.TextEntryContext.Acquire();
+        host.RaiseKeyDown(Keys.Escape);
+        host.RaiseUpdate(0.016);
+        textLease.Dispose();
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.Escape);
+        host.RaiseUpdate(0.016);
+
+        Assert.IsTrue(menuOpen);
+        Assert.AreEqual(1, closeCount);
+
+        // Same handoff holds for Gamepad Start.
+        host.Gamepads[0] = new(GamepadButtons.Start, default, default, 0f, 0f);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate(0.016);
+
+        Assert.IsFalse(menuOpen);
+        Assert.AreEqual(2, closeCount);
+        Assert.AreEqual(1, openCount);
+        Assert.IsTrue(shortcuts.IsActive);
+    }
+
+    /// <summary>Held analog triggers and already-held movement keys do not spuriously fire newly activated digital actions.</summary>
+    [TestMethod]
+    public void HeldTriggerAndModifierChord_RequireFreshPrimaryPress()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var high = actions.DefineContext("High", InputPriority.PauseMenu, InputBlockPolicy.PassThrough, true);
+        var low = actions.DefineContext("Low", InputPriority.Gameplay, InputBlockPolicy.PassThrough, true);
+        var highFire = actions.DefineDigital("High", "Trigger", "High Trigger", InputBinding.GamepadAxis(GamepadAxis.RightTrigger));
+        var lowFire = actions.DefineDigital("Low", "Trigger", "Low Trigger", InputBinding.GamepadAxis(GamepadAxis.RightTrigger));
+        var quickSave = actions.DefineDigital("Low", "QuickSave", "Quick Save", InputBinding.Key(Keys.S, InputModifierMask.Control));
+        var move = actions.DefineVector2("Low", "Move", "Move", InputBinding.Wasd());
+
+        var highHits = 0;
+        var lowHits = 0;
+        var saveHits = 0;
+        var moveWhileCtrl = Vec2.Zero;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+
+            if (highFire.WasPressed)
+            {
+                highHits++;
+                high.SetEnabled(false);
+            }
+
+            if (lowFire.WasPressed)
+                lowHits++;
+
+            if (quickSave.WasPressed)
+                saveHits++;
+
+            moveWhileCtrl = move.Value;
+        };
+
+        // Pulling RT closes High; keeping RT held on subsequent frames must not fire Low.
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0.8f);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        host.RaiseUpdate(0.016);
+        Assert.AreEqual(1, highHits);
+        Assert.AreEqual(0, lowHits);
+        Assert.IsFalse(lowFire.IsDown);
+
+        // Releasing RT and pulling fresh fires Low cleanly.
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate(0.016);
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0.8f);
+        host.RaiseUpdate(0.016);
+        Assert.AreEqual(1, lowHits);
+
+        // Holding S first then pressing Ctrl must not trigger Ctrl+S or steal S from Move.
+        host.RaiseKeyDown(Keys.S);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseUpdate(0.016);
+        Assert.AreEqual(0, saveHits);
+        Assert.AreEqual(new Vec2(0f, 1f), moveWhileCtrl);
+        Assert.IsTrue(low.IsActive);
+    }
+
     /// <summary>Per-frame InputActions.Update executes with zero managed heap allocations after warm-up.</summary>
     [TestMethod]
     public void UpdateHotPath_DoesNotAllocate()
@@ -484,5 +645,57 @@ public class InputActionsEvaluationTest
             host.RaiseUpdate();
 
         Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    /// <summary>GamepadGate blocks gamepad bindings while inactive without blocking keyboard bindings or lower gameplay contexts.</summary>
+    [TestMethod]
+    public void GamepadGate_GatesOnlyGamepadBindingsWhileAllowingKeyboardAndLowerContexts()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var gate = actions.DefineContext("Bridge", InputPriority.CommandBar, InputBlockPolicy.PassThrough, false);
+        var shortcuts = actions.DefineContext("Shortcuts", InputPriority.CommandBar + 5, InputBlockPolicy.PassThrough, true);
+        shortcuts.SetGamepadGate(gate);
+        actions.DefineContext("Gameplay", InputPriority.Gameplay, InputBlockPolicy.PassThrough, true);
+
+        var fullscreen = actions.DefineDigital("Shortcuts", "Fullscreen", "Fullscreen",
+            InputBinding.Key(Keys.F11), InputBinding.Gamepad(GamepadButtons.Y));
+        var attack = actions.DefineDigital("Gameplay", "Attack", "Attack", InputBinding.Gamepad(GamepadButtons.Y));
+
+        var fsHits = 0;
+        var attackHits = 0;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            if (fullscreen.WasPressed) fsHits++;
+            if (attack.WasPressed) attackHits++;
+        };
+
+        // Gate inactive: keyboard F11 works directly, while Pad Y skips Shortcuts and reaches Gameplay.
+        host.RaiseKeyDown(Keys.F11);
+        host.RaiseUpdate();
+        host.RaiseKeyUp(Keys.F11);
+        host.RaiseUpdate();
+        Assert.AreEqual(1, fsHits);
+
+        host.Gamepads[0] = new(GamepadButtons.Y, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        Assert.AreEqual(1, fsHits);
+        Assert.AreEqual(1, attackHits);
+
+        // Gate active: Pad Y now triggers Fullscreen and is consumed before Gameplay.
+        using (gate.Acquire())
+        {
+            host.Gamepads[0] = new(GamepadButtons.Y, default, default, 0f, 0f);
+            host.RaiseUpdate();
+            host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+            host.RaiseUpdate();
+        }
+
+        Assert.AreEqual(2, fsHits);
+        Assert.AreEqual(1, attackHits);
     }
 }

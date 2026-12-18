@@ -38,6 +38,8 @@ internal class InputConsumedState
     internal bool IsWheelConsumed => flags.WheelConsumed;
     internal bool IsMouseDeltaConsumed => flags.MouseDeltaConsumed;
 
+    internal void SetGamepadBlocked(bool blocked) => flags.GamepadBlocked = blocked;
+
     internal bool IsKeyConsumed(Keys key) => flags.KeyboardBlocked || ((uint)key < keys.Length && keys[(int)key]);
     internal bool IsMouseButtonConsumed(MouseButton button) => flags.MouseBlocked || ((uint)button < mouseButtons.Length && mouseButtons[(int)button]);
     internal bool IsGamepadButtonConsumed(int slot, GamepadButtons button) =>

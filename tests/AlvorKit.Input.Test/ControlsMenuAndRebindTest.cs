@@ -80,4 +80,78 @@ public class ControlsMenuAndRebindTest
         acc.DiscardOutward(1);
         Assert.AreEqual(0f, acc.Remainder);
     }
+
+    /// <summary>Gamepad rebind capture supports holding LT to record LT+button/trigger chords or releasing LT alone.</summary>
+    [TestMethod]
+    public void RebindCapture_CapturesGamepadLtChordsAndStandaloneLt()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var prompts = new InputPromptFormatter(actions);
+        var capture = new InputRebindCapture(actions, prompts);
+        var save = actions.DefineDigital("Emulator", "Save", "Save", InputBinding.Key(Keys.F5));
+        InputBinding? captured = null;
+        var cancelled = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+
+            if (capture.IsCapturing)
+                captured = capture.Poll(out cancelled);
+        };
+
+        // Hold LT then press RB -> captures LT+RB chord (with token + prompt roundtrip).
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        capture.Begin(save.Id, 0, InputCaptureFilter.Gamepad | InputCaptureFilter.AllowModifiers);
+        host.RaiseUpdate();
+
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0.9f, 0f);
+        host.RaiseUpdate();
+        Assert.IsNull(captured);
+        Assert.IsTrue(capture.IsCapturing);
+        StringAssert.Contains(capture.LivePreview, "LT+");
+
+        host.Gamepads[0] = new(GamepadButtons.RightBumper, default, default, 0.9f, 0f);
+        host.RaiseUpdate();
+        Assert.IsFalse(cancelled);
+        var expectedSave = InputBinding.Gamepad(GamepadButtons.RightBumper, GamepadTriggerMask.Left);
+        Assert.AreEqual(expectedSave, captured);
+        Assert.AreEqual("Pad.LT+Pad.RB", InputBindingTokenParser.FormatBinding(captured!));
+        Assert.IsTrue(InputBindingTokenParser.TryParse("Pad.LT+Pad.RB", out var parsedSave));
+        Assert.AreEqual(expectedSave, parsedSave);
+        Assert.AreEqual("LT+RB", prompts.FormatBinding(captured!, GamepadGlyphStyle.Xbox));
+
+        // Hold LT then pull RT -> captures LT+RT trigger chord.
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        captured = null;
+        capture.Begin(save.Id, 0, InputCaptureFilter.Gamepad | InputCaptureFilter.AllowModifiers);
+        host.RaiseUpdate();
+
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0.9f, 0f);
+        host.RaiseUpdate();
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0.9f, 0.9f);
+        host.RaiseUpdate();
+        var expectedRt = InputBinding.GamepadAxis(GamepadAxis.RightTrigger, GamepadTriggerMask.Left);
+        Assert.AreEqual(expectedRt, captured);
+        Assert.AreEqual("Pad.LT+Pad.RT", InputBindingTokenParser.FormatBinding(captured!));
+        Assert.IsTrue(InputBindingTokenParser.TryParse("Pad.LT+Pad.RT", out var parsedRt));
+        Assert.AreEqual(expectedRt, parsedRt);
+
+        // Pull and release LT alone -> captures standalone LT.
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        captured = null;
+        capture.Begin(save.Id, 0, InputCaptureFilter.Gamepad | InputCaptureFilter.AllowModifiers);
+        host.RaiseUpdate();
+
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0.9f, 0f);
+        host.RaiseUpdate();
+        Assert.IsNull(captured);
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        Assert.AreEqual(InputBinding.GamepadAxis(GamepadAxis.LeftTrigger), captured);
+    }
 }

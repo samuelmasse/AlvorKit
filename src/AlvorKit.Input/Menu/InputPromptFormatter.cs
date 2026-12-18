@@ -124,6 +124,12 @@ public class InputPromptFormatter(InputActions actions)
         var sb = new StringBuilder();
         AppendModifiers(sb, step.Modifiers);
 
+        if ((step.ChordTriggers & GamepadTriggerMask.Left) != 0)
+            sb.Append(FormatGamepadAxis(GamepadAxis.LeftTrigger, glyphStyle)).Append('+');
+
+        if ((step.ChordTriggers & GamepadTriggerMask.Right) != 0)
+            sb.Append(FormatGamepadAxis(GamepadAxis.RightTrigger, glyphStyle)).Append('+');
+
         if (step.ChordButton != GamepadButtons.None)
             sb.Append(FormatGamepadButton(step.ChordButton, glyphStyle)).Append('+');
 
@@ -230,8 +236,10 @@ public class InputPromptFormatter(InputActions actions)
         (GamepadButtons.Start, GamepadGlyphStyle.Nintendo) => "Plus",
         (GamepadButtons.LeftBumper, _) => "LB",
         (GamepadButtons.RightBumper, _) => "RB",
-        (GamepadButtons.LeftThumb, _) => "L3",
-        (GamepadButtons.RightThumb, _) => "R3",
+        (GamepadButtons.LeftThumb, GamepadGlyphStyle.PlayStation) => "L3",
+        (GamepadButtons.RightThumb, GamepadGlyphStyle.PlayStation) => "R3",
+        (GamepadButtons.LeftThumb, _) => "LS",
+        (GamepadButtons.RightThumb, _) => "RS",
         (GamepadButtons.DPadUp, _) => "D-Up",
         (GamepadButtons.DPadDown, _) => "D-Down",
         (GamepadButtons.DPadLeft, _) => "D-Left",

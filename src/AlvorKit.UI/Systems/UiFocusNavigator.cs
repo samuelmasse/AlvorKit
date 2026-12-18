@@ -4,10 +4,13 @@ namespace AlvorKit;
 internal class UiFocusNavigator
 {
     private readonly List<EntMut> focusables = [];
+    private readonly List<EntMut> focusableScrollOwners = [];
     private readonly List<UiSurface> focusableSurfaces = [];
     private HashSet<EntMut> prevInits = [];
     private HashSet<EntMut> curInits = [];
     private EntMut topScope;
+    private EntMut firstScrollable;
+    private UiSurface? firstScrollableSurface;
     private bool hasActiveScope;
 
     /// <summary>Gets the collected active focusable nodes for the current frame.</summary>
@@ -27,8 +30,11 @@ internal class UiFocusNavigator
     {
         (prevInits, curInits) = (curInits, prevInits);
         focusables.Clear();
+        focusableScrollOwners.Clear();
         focusableSurfaces.Clear();
         curInits.Clear();
+        firstScrollable = default;
+        firstScrollableSurface = null;
 
         EntMut foundScope = default;
         UiSurface? topScopeSurface = null;
@@ -55,7 +61,7 @@ internal class UiFocusNavigator
             var active = surfaces.Activate(topScopeSurface!);
             try
             {
-                CollectFocusables(topScope, false, topScopeSurface!);
+                CollectFocusables(topScope, false, default, topScopeSurface!);
             }
             finally
             {
@@ -73,7 +79,7 @@ internal class UiFocusNavigator
             var active = surfaces.Activate(surface);
             try
             {
-                CollectFocusables(surface.Root, false, surface);
+                CollectFocusables(surface.Root, false, default, surface);
             }
             finally
             {
@@ -134,7 +140,25 @@ internal class UiFocusNavigator
 
     /// <summary>Resolves a spatial 2D directional step across collected focusables.</summary>
     internal EntMut FindArrowTarget(int currentIndex, int dirX, int dirY) =>
-        UiFocusDirectional.FindTarget(focusables, currentIndex, dirX, dirY);
+        UiFocusDirectional.FindTarget(focusables, focusableScrollOwners, currentIndex, dirX, dirY);
+
+    /// <summary>Resolves the active scrollable node for right-stick scrolling (focused ancestor or first scrollable in scope).</summary>
+    internal EntMut ResolveScrollTarget(int currentIndex, out UiSurface? surface)
+    {
+        if ((uint)currentIndex < (uint)focusableScrollOwners.Count)
+        {
+            var owner = focusableScrollOwners[currentIndex];
+
+            if (owner != default)
+            {
+                surface = focusableSurfaces[currentIndex];
+                return owner;
+            }
+        }
+
+        surface = firstScrollableSurface;
+        return firstScrollable;
+    }
 
     private static void FindTopFocusScope(
         EntMut node,
@@ -161,24 +185,34 @@ internal class UiFocusNavigator
             FindTopFocusScope(child, inputDisabled, surface, ref topScope, ref topScopeSurface);
     }
 
-    private void CollectFocusables(EntMut node, bool inputDisabled, UiSurface surface)
+    private void CollectFocusables(EntMut node, bool inputDisabled, EntMut scrollOwner, UiSurface surface)
     {
         if (!UiTree.IsActive(node))
             return;
 
         var isFocusable = node.IsFocusableFV.Resolve();
         inputDisabled |= node.IsInputDisabledFV.Resolve();
+        var isScrollable = !inputDisabled && node.IsScrollableFV.Resolve();
+
+        if (isScrollable && firstScrollable == default)
+        {
+            firstScrollable = node;
+            firstScrollableSurface = surface;
+        }
 
         if (isFocusable && !inputDisabled)
         {
             focusables.Add(node);
+            focusableScrollOwners.Add(scrollOwner);
             focusableSurfaces.Add(surface);
 
             if (node.IsInitialFocusFV.Resolve())
                 curInits.Add(node);
         }
 
+        var childScrollOwner = isScrollable ? node : scrollOwner;
+
         foreach (var child in node.NodesR.Span)
-            CollectFocusables(child, inputDisabled, surface);
+            CollectFocusables(child, inputDisabled, childScrollOwner, surface);
     }
 }

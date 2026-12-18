@@ -30,4 +30,19 @@ public class WindowInputTest
         Assert.IsTrue(input.Track);
         Assert.IsTrue(mouse.Track);
     }
+
+    /// <summary>Verifies that file-drop events from the window host forward through WindowLoop and WindowInput.</summary>
+    [TestMethod]
+    public void WindowInput_FilesDropped_ForwardsHostPaths()
+    {
+        var (host, loop) = WindowingTestFactory.Create();
+        var input = new WindowInput(loop);
+        IReadOnlyList<string>? observed = null;
+
+        input.FilesDropped += e => observed = e.Paths;
+        host.RaiseFilesDropped(["a.nes", "b.zip"]);
+
+        Assert.IsNotNull(observed);
+        CollectionAssert.AreEqual(new[] { "a.nes", "b.zip" }, observed.ToArray());
+    }
 }

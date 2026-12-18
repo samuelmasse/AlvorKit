@@ -84,6 +84,14 @@ internal class AgentWindowCommandProtocol(
 
     internal void Clipboard(string[]? words) => host.Clipboard = JoinedWords(words);
 
+    internal void Drop(string[]? words)
+    {
+        var path = JoinedWords(words);
+
+        if (path.Length > 0)
+            host.Agent.DropFiles([path]);
+    }
+
     internal void Screenshot(string path)
     {
         if (screenshot == null)

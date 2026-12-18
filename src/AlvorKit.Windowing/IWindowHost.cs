@@ -45,6 +45,9 @@ public interface IWindowHost
     /// <summary>Raised when a controller slot connects or disconnects.</summary>
     event Action<int, bool>? GamepadConnectionChanged;
 
+    /// <summary>Raised when one or more file or directory paths are dropped onto the window.</summary>
+    event Action<WindowFileDropEvent>? FilesDropped;
+
     /// <summary>Gets whether the hosted window is closing or closed.</summary>
     bool IsExiting { get; }
 

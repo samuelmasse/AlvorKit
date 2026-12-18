@@ -46,6 +46,7 @@ public static class InputBindingTokenParser
         var segments = SplitChordSegments(trimmed);
         var modifiers = InputModifierMask.None;
         var chordButton = GamepadButtons.None;
+        var chordTriggers = GamepadTriggerMask.None;
 
         if (segments.Count == 1 && TryParseModifier(segments[0], out var standaloneMod))
         {
@@ -59,6 +60,8 @@ public static class InputBindingTokenParser
 
             if (TryParseModifier(token, out var mod))
                 modifiers |= mod;
+            else if (TryParseGamepadTrigger(token, out var padTrigger))
+                chordTriggers |= padTrigger;
             else if (TryParseGamepadButton(token, out var padButton))
                 chordButton |= padButton;
             else return false;
@@ -69,7 +72,7 @@ public static class InputBindingTokenParser
         if (!TryParseSource(tail, out var source, out var code))
             return false;
 
-        step = new(source, code, modifiers, chordButton);
+        step = new(source, code, modifiers, chordButton, chordTriggers);
         return true;
     }
 
@@ -272,6 +275,22 @@ public static class InputBindingTokenParser
             _ => InputModifierMask.None
         };
         return mask != InputModifierMask.None;
+    }
+
+    private static bool TryParseGamepadTrigger(string token, out GamepadTriggerMask trigger)
+    {
+        trigger = GamepadTriggerMask.None;
+
+        if (!token.StartsWith("Pad.", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        trigger = token[4..].ToUpperInvariant() switch
+        {
+            "LT" or "LEFTTRIGGER" or "L2" or "ZL" => GamepadTriggerMask.Left,
+            "RT" or "RIGHTTRIGGER" or "R2" or "ZR" => GamepadTriggerMask.Right,
+            _ => GamepadTriggerMask.None
+        };
+        return trigger != GamepadTriggerMask.None;
     }
 
     private static bool TryParseGamepadButton(string token, out GamepadButtons button)
