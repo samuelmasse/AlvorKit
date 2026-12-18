@@ -34,7 +34,7 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
             Filter = filter,
             SkipInitialFrame = true,
             PendingModifier = Keys.Unknown,
-            LivePreview = "Press any key or button...",
+            LivePreview = IdlePreview(filter),
             Lease = actions.RebindCaptureContext.Acquire()
         };
     }
@@ -75,8 +75,12 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
         if ((state.Filter & InputCaptureFilter.Keyboard) != 0 && TryPollKeyboard(kb, out var keyBinding))
             return Complete(keyBinding);
 
-        if ((state.Filter & InputCaptureFilter.Mouse) != 0 && TryPollMouse(out var mouseBinding))
+        if ((state.Filter & InputCaptureFilter.Mouse) != 0 && TryPollMouseButtons(out var mouseBinding))
             return Complete(mouseBinding);
+
+        if ((state.Filter & (InputCaptureFilter.Mouse | InputCaptureFilter.MouseWheel)) != 0
+            && TryPollMouseWheel(out var wheelBinding))
+            return Complete(wheelBinding);
 
         if ((state.Filter & InputCaptureFilter.Gamepad) != 0 && TryPollGamepad(out var padBinding, out var padCancelled))
         {
@@ -162,7 +166,7 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
         return false;
     }
 
-    private bool TryPollMouse([NotNullWhen(true)] out InputBinding? result)
+    private bool TryPollMouseButtons([NotNullWhen(true)] out InputBinding? result)
     {
         result = null;
         var mouse = actions.Mouse;
@@ -174,6 +178,15 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
             result = InputBinding.Mouse(pressed[0], mods);
             return true;
         }
+
+        return false;
+    }
+
+    private bool TryPollMouseWheel([NotNullWhen(true)] out InputBinding? result)
+    {
+        result = null;
+        var mouse = actions.Mouse;
+        var mods = (state.Filter & InputCaptureFilter.AllowModifiers) != 0 ? ActiveModifiers(actions.Keyboard) : InputModifierMask.None;
 
         if (mouse.Wheel.Y > 0f)
         {
@@ -269,8 +282,16 @@ public class InputRebindCapture(InputActions actions, InputPromptFormatter promp
     {
         var mods = ActiveModifiers(kb);
         state.LivePreview = mods == InputModifierMask.None
-            ? "Press any key or button..."
+            ? IdlePreview(state.Filter)
             : prompts.FormatStep(InputStep.Modifier(mods), GamepadGlyphStyle.Generic) + "+...";
+    }
+
+    private static string IdlePreview(InputCaptureFilter filter)
+    {
+        if ((filter & (InputCaptureFilter.Mouse | InputCaptureFilter.Gamepad)) == 0)
+            return (filter & InputCaptureFilter.MouseWheel) != 0 ? "Press key or scroll..." : "Press a key...";
+
+        return "Press any key or button...";
     }
 
     private static InputModifierMask ActiveModifiers(Keyboard kb)

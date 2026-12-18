@@ -85,6 +85,24 @@ public class InputConfigAndEngineShortcutsTest
         Assert.AreEqual(1, diagnostics.Count);
         Assert.AreEqual(1, partial.Actions[new("Gameplay", "Jump")].Bindings.Length);
         Assert.AreEqual(InputBinding.Key(Keys.Space), partial.Actions[new("Gameplay", "Jump")].Bindings[0]);
+
+        // Partial composites (secondary single-direction bindings) round-trip cleanly without empty fields.
+        actions.SetBindings(new("Gameplay", "Move"),
+            InputBinding.Wasd(),
+            InputBinding.Vec2(InputStep.Key(Keys.I), default, default, default));
+        actions.SetBindings(new("Gameplay", "Zoom"),
+            InputBinding.Axis(Keys.Minus, Keys.Equal),
+            InputBinding.Axis(default, InputStep.Key(Keys.KeypadAdd)));
+        var partialToml = InputConfigStore.Serialize(actions.ExportDocument());
+        StringAssert.Contains(partialToml, "{ Up = \"Key.I\" }");
+        StringAssert.Contains(partialToml, "{ Positive = \"Key.KeypadAdd\" }");
+        Assert.IsTrue(InputConfigStore.TryParse(partialToml, diagnostics, out var parsedPartial));
+        Assert.AreEqual(0, diagnostics.Count);
+        Assert.AreEqual(2, parsedPartial.Actions[new("Gameplay", "Move")].Bindings.Length);
+        Assert.AreEqual(InputStep.Key(Keys.I), parsedPartial.Actions[new("Gameplay", "Move")].Bindings[1].Steps[0]);
+        Assert.IsTrue(parsedPartial.Actions[new("Gameplay", "Move")].Bindings[1].Steps[1].IsEmpty);
+        Assert.AreEqual(InputStep.Key(Keys.KeypadAdd), parsedPartial.Actions[new("Gameplay", "Zoom")].Bindings[1].Steps[1]);
+        Assert.IsTrue(parsedPartial.Actions[new("Gameplay", "Zoom")].Bindings[1].Steps[0].IsEmpty);
     }
 
     /// <summary>Multiplayer games emit [Players] and player ownership comments, and honor loaded [Players] overrides.</summary>

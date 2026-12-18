@@ -253,13 +253,16 @@ public static class InputConfigStore
         binding = null;
         var procs = ParseProcessors(table);
 
-        if (TryReadString(table, "Up", out var up) && TryReadString(table, "Down", out var down)
-            && TryReadString(table, "Left", out var left) && TryReadString(table, "Right", out var right))
+        var hasVec2Key = table.ContainsKey("Up") || table.ContainsKey("Down")
+            || table.ContainsKey("Left") || table.ContainsKey("Right");
+
+        if (hasVec2Key)
         {
-            if (InputBindingTokenParser.TryParseStep(up, out var su)
-                && InputBindingTokenParser.TryParseStep(down, out var sd)
-                && InputBindingTokenParser.TryParseStep(left, out var sl)
-                && InputBindingTokenParser.TryParseStep(right, out var sr))
+            if (TryReadOptionalStep(table, "Up", out var su)
+                && TryReadOptionalStep(table, "Down", out var sd)
+                && TryReadOptionalStep(table, "Left", out var sl)
+                && TryReadOptionalStep(table, "Right", out var sr)
+                && (!su.IsEmpty || !sd.IsEmpty || !sl.IsEmpty || !sr.IsEmpty))
             {
                 binding = InputBinding.Vec2(su, sd, sl, sr).WithProcessors(procs);
                 return true;
@@ -269,9 +272,11 @@ public static class InputConfigStore
             return false;
         }
 
-        if (TryReadString(table, "Negative", out var neg) && TryReadString(table, "Positive", out var pos))
+        if (table.ContainsKey("Negative") || table.ContainsKey("Positive"))
         {
-            if (InputBindingTokenParser.TryParseStep(neg, out var sn) && InputBindingTokenParser.TryParseStep(pos, out var sp))
+            if (TryReadOptionalStep(table, "Negative", out var sn)
+                && TryReadOptionalStep(table, "Positive", out var sp)
+                && (!sn.IsEmpty || !sp.IsEmpty))
             {
                 binding = InputBinding.Axis(sn, sp).WithProcessors(procs);
                 return true;
@@ -305,6 +310,22 @@ public static class InputConfigStore
         InputModifierMatch? mods = TryReadString(table, "Modifiers", out var mt)
             && Enum.TryParse<InputModifierMatch>(mt, true, out var parsedMods) ? parsedMods : null;
         return new(scale, invert, dzIn, dzOut, curve, mods);
+    }
+
+    private static bool TryReadOptionalStep(TomlTable table, string key, out InputStep step)
+    {
+        step = default;
+
+        if (!table.TryGetValue(key, out var raw))
+            return true;
+
+        if (raw is not string token)
+            return false;
+
+        if (string.IsNullOrWhiteSpace(token))
+            return true;
+
+        return InputBindingTokenParser.TryParseStep(token, out step);
     }
 
     private static bool TryReadString(TomlTable table, string key, out string value)

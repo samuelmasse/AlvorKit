@@ -25,6 +25,9 @@ public class PerfOverlayScript(
             PerfOverlayOptions.ActionContext,
             PerfOverlayOptions.ActionName,
             "Performance Overlay",
+            "System",
+            InputPlayerRouting.AnyPlayer,
+            InputActionOptions.DefaultDigital,
             options.CycleBindings);
         perf.AutoScaleGraph = options.AutoScaleGraph;
         perf.Mode = options.InitialMode;

@@ -27,13 +27,15 @@ public class EngineShortcutsScript(
         if (options.IncludeFullscreen)
         {
             toggleFullscreen = actions.DefineDigital(
-                ContextName, ToggleFullscreenName, "Toggle Fullscreen", options.FullscreenBindings);
+                ContextName, ToggleFullscreenName, "Toggle Fullscreen", "System",
+                InputPlayerRouting.AnyPlayer, InputActionOptions.DefaultDigital, options.FullscreenBindings);
         }
 
         if (options.IncludeVSync)
         {
             toggleVSync = actions.DefineDigital(
-                ContextName, ToggleVSyncName, "Toggle VSync", options.VSyncBindings);
+                ContextName, ToggleVSyncName, "Toggle VSync", "System",
+                InputPlayerRouting.AnyPlayer, InputActionOptions.DefaultDigital, options.VSyncBindings);
         }
     }
 

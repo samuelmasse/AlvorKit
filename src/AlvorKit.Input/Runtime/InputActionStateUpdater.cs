@@ -118,10 +118,10 @@ internal static class InputActionStateUpdater
     internal static int ComputeDigitalStep(
         double delta, float value, bool impulseOnly, InputTimingSettings timing, ref int heldDirection, ref double timer)
     {
-        var dir = MathF.Abs(value) >= 0.45f ? MathF.Sign(value) : 0;
-
         if (impulseOnly)
-            return dir;
+            return value != 0f ? MathF.Sign(value) : 0;
+
+        var dir = MathF.Abs(value) >= 0.45f ? MathF.Sign(value) : 0;
 
         if (dir == 0)
         {

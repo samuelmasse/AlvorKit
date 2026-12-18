@@ -7,6 +7,7 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
     private readonly InputSequenceTracker sequences = new(keyboard, mouse);
     private readonly InputConsumedState consumed = new();
     private readonly List<int> orderedActionIndices = [];
+    private AxisFrameAccum[] axisAccum = [];
 
     /// <summary>Gets the active multi-step sequence prefix steps, if any.</summary>
     internal ReadOnlySpan<InputStep> PendingSequenceSteps => sequences.PendingSteps;
@@ -54,16 +55,15 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 else EvaluateDigital(delta, def, routing, settings, ref digitals[idx]);
             }
 
+            EvaluateContextAxes(delta, definitions, players, settings, axes);
+
             for (var i = 0; i < orderedActionIndices.Count; i++)
             {
                 var idx = orderedActionIndices[i];
                 var def = definitions[idx];
-                var routing = ResolveRouting(players, def.PlayerIndex);
 
-                if (def.Kind == InputActionKind.Axis)
-                    EvaluateAxis(delta, def, routing, settings, ref axes[idx]);
-                else if (def.Kind == InputActionKind.Vector2)
-                    EvaluateVector2(delta, def, routing, settings, ref vectors[idx]);
+                if (def.Kind == InputActionKind.Vector2)
+                    EvaluateVector2(delta, def, ResolveRouting(players, def.PlayerIndex), settings, ref vectors[idx]);
             }
 
             consumed.ApplyBlockPolicy(context.BlockPolicy);
@@ -108,8 +108,26 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
 
         for (var i = 0; i < bindings.Length; i++)
         {
-            var binding = bindings[i];
-            var score = binding.Kind == InputBindingKind.Sequence ? 100 + binding.Steps.Length : binding.Primary.Specificity;
+            var score = BindingSpecificity(bindings[i]);
+
+            if (score > max)
+                max = score;
+        }
+
+        return max;
+    }
+
+    private static int BindingSpecificity(InputBinding binding)
+    {
+        if (binding.Kind == InputBindingKind.Sequence)
+            return 100 + binding.Steps.Length;
+
+        var max = 0;
+        var steps = binding.Steps;
+
+        for (var i = 0; i < steps.Length; i++)
+        {
+            var score = steps[i].Specificity;
 
             if (score > max)
                 max = score;
@@ -187,21 +205,86 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
         InputActionStateUpdater.ApplyDigital(delta, definition.Options, settings, down, pressed, released, repeated, value, ref state);
     }
 
-    private void EvaluateAxis(
+    private void EvaluateContextAxes(
         double delta,
+        IReadOnlyList<InputActionDefinition> definitions,
+        InputPlayerRouting[] players,
+        InputSettings settings,
+        AxisActionState[] axes)
+    {
+        if (axisAccum.Length < axes.Length)
+            axisAccum = new AxisFrameAccum[axes.Length];
+
+        for (var i = 0; i < orderedActionIndices.Count; i++)
+        {
+            var idx = orderedActionIndices[i];
+
+            if (definitions[idx].Kind == InputActionKind.Axis)
+                axisAccum[idx] = default;
+        }
+
+        EvaluateAxisPass(true, definitions, players, settings, axes);
+        EvaluateAxisPass(false, definitions, players, settings, axes);
+
+        for (var i = 0; i < orderedActionIndices.Count; i++)
+        {
+            var idx = orderedActionIndices[i];
+            var def = definitions[idx];
+
+            if (def.Kind != InputActionKind.Axis)
+                continue;
+
+            ref readonly var acc = ref axisAccum[idx];
+            ref var state = ref axes[idx];
+            var raw = acc.HasDelta ? acc.DeltaSum : Math.Clamp(acc.Directional, -1f, 1f);
+            var value = raw * def.Options.Sensitivity * (def.Options.InvertX ? -1f : 1f);
+            state.RawValue = raw;
+            state.Delta = value - state.PreviousValue;
+            state.PreviousValue = value;
+            state.Value = value;
+            state.IsDeltaInput = acc.HasDelta;
+            state.DigitalStep = InputActionStateUpdater.ComputeDigitalStep(
+                delta, value, acc.HasDelta, settings.Timing, ref state.HeldStepDirection, ref state.RepeatTimer);
+        }
+    }
+
+    private void EvaluateAxisPass(
+        bool specificOnly,
+        IReadOnlyList<InputActionDefinition> definitions,
+        InputPlayerRouting[] players,
+        InputSettings settings,
+        AxisActionState[] axes)
+    {
+        for (var i = 0; i < orderedActionIndices.Count; i++)
+        {
+            var idx = orderedActionIndices[i];
+            var def = definitions[idx];
+
+            if (def.Kind != InputActionKind.Axis)
+                continue;
+
+            EvaluateAxisBindings(
+                def, ResolveRouting(players, def.PlayerIndex), settings, specificOnly, ref axes[idx], ref axisAccum[idx]);
+        }
+    }
+
+    private void EvaluateAxisBindings(
         InputActionDefinition definition,
         InputPlayerRouting routing,
         InputSettings settings,
-        ref AxisActionState state)
+        bool specificOnly,
+        ref AxisActionState state,
+        ref AxisFrameAccum acc)
     {
-        var directional = 0f;
-        var deltaSum = 0f;
-        var hasDelta = false;
         var bindings = definition.Bindings;
 
         for (var i = 0; i < bindings.Length; i++)
         {
             var binding = bindings[i];
+
+            if ((BindingSpecificity(binding) > 0) != specificOnly)
+                continue;
+
             var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
             var scale = binding.Processors.Scale * (binding.Processors.Invert ? -1f : 1f);
 
@@ -217,6 +300,16 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 if (pos.Down || pos.Pressed || (isAnalog && pos.Scalar > 0f))
                     steps.Consume(binding.Steps[1], pos.MatchedSlot, consumed);
 
+                var isDelta = (neg.IsDelta && neg.Scalar != 0f) || (pos.IsDelta && pos.Scalar != 0f);
+
+                if (isDelta)
+                {
+                    var deltaVal = ((pos.IsDelta ? pos.Scalar : 0f) - (neg.IsDelta ? neg.Scalar : 0f)) * scale;
+                    acc.DeltaSum += deltaVal;
+                    acc.HasDelta = true;
+                    continue;
+                }
+
                 if (neg.Pressed && !pos.Pressed) state.LastSocdDirection = -1;
                 if (pos.Pressed && !neg.Pressed) state.LastSocdDirection = 1;
 
@@ -226,8 +319,8 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                         neg.Down || neg.Pressed, pos.Down || pos.Pressed, state.LastSocdDirection, definition.Options.SocdMode);
                 var resolved = ApplyScalarCurve(combined, binding.Processors.CurveExponent) * scale;
 
-                if (MathF.Abs(resolved) > MathF.Abs(directional))
-                    directional = resolved;
+                if (MathF.Abs(resolved) > MathF.Abs(acc.Directional))
+                    acc.Directional = resolved;
             }
             else if (binding.Kind == InputBindingKind.Single)
             {
@@ -239,19 +332,10 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
                 var val = ApplyScalarCurve(sample.Scalar, binding.Processors.CurveExponent) * scale;
 
-                if (sample.IsDelta) { deltaSum += val; hasDelta = true; }
-                else if (MathF.Abs(val) > MathF.Abs(directional)) directional = val;
+                if (sample.IsDelta) { acc.DeltaSum += val; acc.HasDelta = true; }
+                else if (MathF.Abs(val) > MathF.Abs(acc.Directional)) acc.Directional = val;
             }
         }
-
-        var raw = hasDelta ? deltaSum : Math.Clamp(directional, -1f, 1f);
-        var value = raw * definition.Options.Sensitivity * (definition.Options.InvertX ? -1f : 1f);
-        state.RawValue = raw;
-        state.Delta = value - state.PreviousValue;
-        state.PreviousValue = value;
-        state.Value = value;
-        state.DigitalStep = InputActionStateUpdater.ComputeDigitalStep(
-            delta, value, hasDelta, settings.Timing, ref state.HeldStepDirection, ref state.RepeatTimer);
     }
 
     private void EvaluateVector2(
@@ -307,8 +391,11 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                     : InputMath.ResolveSocd(up.Down || up.Pressed, down.Down || down.Pressed, state.LastSocd.Y, socd);
                 var composite = new Vec2(vx, vy) * scaleSign;
 
-                if (composite.LengthSquared > directional.LengthSquared)
-                    directional = composite;
+                if (MathF.Abs(composite.X) > MathF.Abs(directional.X))
+                    directional = new(composite.X, directional.Y);
+
+                if (MathF.Abs(composite.Y) > MathF.Abs(directional.Y))
+                    directional = new(directional.X, composite.Y);
             }
             else if (binding.Kind == InputBindingKind.Single)
             {
@@ -378,4 +465,11 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
 
     private static InputPlayerRouting ResolveRouting(InputPlayerRouting[] players, int playerIndex) =>
         (uint)playerIndex < players.Length ? players[playerIndex] : InputPlayerRouting.AnyDevice;
+
+    private struct AxisFrameAccum
+    {
+        public float Directional;
+        public float DeltaSum;
+        public bool HasDelta;
+    }
 }

@@ -371,6 +371,98 @@ public class InputActionsEvaluationTest
         Assert.IsTrue(paused);
     }
 
+    /// <summary>Secondary partial Vector2 composites combine per-axis with primary bindings for diagonal movement.</summary>
+    [TestMethod]
+    public void PartialVector2Composite_CombinesPerAxisWithPrimaryBinding()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var pan = actions.DefineVector2("Camera", "Pan", "Pan",
+            InputBinding.Wasd(),
+            InputBinding.Vec2(InputStep.Key(Keys.Up), default, default, default));
+
+        var observed = Vec2.Zero;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            observed = pan.Value;
+        };
+
+        host.RaiseKeyDown(Keys.D);
+        host.RaiseKeyDown(Keys.Up);
+        host.RaiseUpdate();
+
+        Assert.IsTrue(observed.X > 0.7f, $"Expected positive X, got {observed}");
+        Assert.IsTrue(observed.Y < -0.7f, $"Expected negative Y, got {observed}");
+    }
+
+    /// <summary>Ctrl+Wheel axis composites preempt plain permissive Wheel composites, and wheel composites fire every scroll frame.</summary>
+    [TestMethod]
+    public void AxisCompositeWheel_SpecificityAndConsecutiveScrolls_WorkCleanly()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var wheelDown = new InputStep(InputSourceKind.MouseWheelDown, 0, InputModifierMask.None, GamepadButtons.None);
+        var wheelUp = new InputStep(InputSourceKind.MouseWheelUp, 0, InputModifierMask.None, GamepadButtons.None);
+        var ctrlWheelDown = new InputStep(InputSourceKind.MouseWheelDown, 0, InputModifierMask.Control, GamepadButtons.None);
+        var ctrlWheelUp = new InputStep(InputSourceKind.MouseWheelUp, 0, InputModifierMask.Control, GamepadButtons.None);
+        var permissive = InputActionOptions.DefaultAxis with { ModifierMatch = InputModifierMatch.Permissive };
+        var exact = InputActionOptions.DefaultAxis with { ModifierMatch = InputModifierMatch.Exact };
+
+        var layer = actions.DefineAxis("Camera", "LayerStep", "Change Z-Layer", "Camera", InputPlayerRouting.AnyPlayer, permissive,
+            InputBinding.Axis(InputStep.Key(Keys.Down, InputModifierMask.Control), InputStep.Key(Keys.Up, InputModifierMask.Control)),
+            InputBinding.Axis(wheelDown, wheelUp));
+        var zoom = actions.DefineAxis("Camera", "Zoom", "Zoom Camera", "Camera", InputPlayerRouting.AnyPlayer, exact,
+            InputBinding.Axis(Keys.Minus, Keys.Equal),
+            InputBinding.Axis(ctrlWheelDown, ctrlWheelUp));
+
+        var layerSteps = 0;
+        var zoomSteps = 0;
+        var lastLayerDelta = false;
+        var lastZoomDelta = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            layerSteps += layer.DigitalStep;
+            zoomSteps += zoom.DigitalStep;
+            lastLayerDelta = layer.IsDeltaInput;
+            lastZoomDelta = zoom.IsDeltaInput;
+        };
+
+        // Two consecutive wheel-up frames fire twice with zero RepeatDelay stall.
+        host.RaiseMouseWheel((0f, 1f));
+        host.RaiseUpdate(0.016);
+        host.RaiseMouseWheel((0f, 1f));
+        host.RaiseUpdate(0.016);
+        Assert.AreEqual(2, layerSteps);
+        Assert.AreEqual(0, zoomSteps);
+        Assert.IsTrue(lastLayerDelta);
+
+        // Shift + wheel still triggers permissive LayerStep.
+        host.RaiseKeyDown(Keys.LeftShift);
+        host.RaiseMouseWheel((0f, -1f));
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.LeftShift);
+        Assert.AreEqual(1, layerSteps);
+        Assert.AreEqual(0, zoomSteps);
+
+        // Ctrl + wheel beats plain wheel and triggers Zoom without changing LayerStep.
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseMouseWheel((0f, 1f));
+        host.RaiseUpdate(0.016);
+        Assert.AreEqual(1, layerSteps);
+        Assert.AreEqual(1, zoomSteps);
+        Assert.IsTrue(lastZoomDelta);
+
+        // Ctrl + Up triggers LayerStep as non-delta keyboard input.
+        host.RaiseKeyDown(Keys.Up);
+        host.RaiseUpdate(0.016);
+        Assert.AreEqual(2, layerSteps);
+        Assert.IsFalse(lastLayerDelta);
+    }
+
     /// <summary>Per-frame InputActions.Update executes with zero managed heap allocations after warm-up.</summary>
     [TestMethod]
     public void UpdateHotPath_DoesNotAllocate()

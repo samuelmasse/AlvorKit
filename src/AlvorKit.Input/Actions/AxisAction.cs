@@ -34,6 +34,9 @@ public readonly struct AxisAction
     /// <summary>Gets discrete stepped direction (-1, 0, or +1) with press and repeat cadence.</summary>
     public int DigitalStep => owner.ReadAxis(index).DigitalStep;
 
+    /// <summary>Gets whether the current frame's value came from a delta/impulse input such as the mouse wheel.</summary>
+    public bool IsDeltaInput => owner.ReadAxis(index).IsDeltaInput;
+
     /// <summary>Attaches plain-English Negative/Positive direction labels (for example <c>up</c>/<c>down</c>) for config docs.</summary>
     public AxisAction WithLabels(string negativeLabel, string positiveLabel)
     {

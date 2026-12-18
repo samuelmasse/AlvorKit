@@ -184,15 +184,11 @@ public static class InputConfigTomlWriter
 
         if (binding.Kind == InputBindingKind.AxisComposite)
         {
-            sb.Append("Negative = ").Append(InputConfigTomlGuide.Quote(steps[0].FormatToken()))
-                .Append(", Positive = ").Append(InputConfigTomlGuide.Quote(steps[1].FormatToken()));
+            AppendCompositeFields(sb, ["Negative", "Positive"], steps);
         }
         else if (binding.Kind == InputBindingKind.Vector2Composite)
         {
-            sb.Append("Up = ").Append(InputConfigTomlGuide.Quote(steps[0].FormatToken()))
-                .Append(", Down = ").Append(InputConfigTomlGuide.Quote(steps[1].FormatToken()))
-                .Append(", Left = ").Append(InputConfigTomlGuide.Quote(steps[2].FormatToken()))
-                .Append(", Right = ").Append(InputConfigTomlGuide.Quote(steps[3].FormatToken()));
+            AppendCompositeFields(sb, ["Up", "Down", "Left", "Right"], steps);
         }
         else sb.Append("Input = ").Append(InputConfigTomlGuide.Quote(binding.FormatToken()));
 
@@ -217,6 +213,23 @@ public static class InputConfigTomlWriter
             sb.Append(", Modifiers = ").Append(InputConfigTomlGuide.Quote(proc.ModifierMatch.Value.ToString()));
 
         sb.Append(" }");
+    }
+
+    private static void AppendCompositeFields(StringBuilder sb, ReadOnlySpan<string> names, ReadOnlySpan<InputStep> steps)
+    {
+        var wrote = false;
+
+        for (var i = 0; i < names.Length && i < steps.Length; i++)
+        {
+            if (steps[i].IsEmpty)
+                continue;
+
+            if (wrote)
+                sb.Append(", ");
+
+            sb.Append(names[i]).Append(" = ").Append(InputConfigTomlGuide.Quote(steps[i].FormatToken()));
+            wrote = true;
+        }
     }
 
     private static int CompareContextOrder(string a, string b)

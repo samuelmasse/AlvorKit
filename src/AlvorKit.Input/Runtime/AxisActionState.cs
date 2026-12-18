@@ -8,6 +8,7 @@ internal struct AxisActionState
     public float PreviousValue;
     public float Delta;
     public int DigitalStep;
+    public bool IsDeltaInput;
     public int LastSocdDirection;
     public int HeldStepDirection;
     public double RepeatTimer;
@@ -18,6 +19,7 @@ internal struct AxisActionState
         RawValue = 0f;
         Delta = 0f;
         DigitalStep = 0;
+        IsDeltaInput = false;
         HeldStepDirection = 0;
         RepeatTimer = 0;
     }
