@@ -83,6 +83,28 @@ public class InputDeviceTracker(Keyboard keyboard, Mouse mouse, Gamepads gamepad
         return FindFirstConnectedSlot();
     }
 
+    /// <summary>Resolves a zero-based connected-gamepad ordinal (0 = 1st connected controller), or active slot when negative.</summary>
+    public int ResolveConnectedSlotByOrdinal(int ordinal)
+    {
+        if (ordinal < 0)
+            return ResolveConnectedSlot();
+
+        var found = 0;
+
+        for (var i = 0; i < Gamepads.MaxSlots; i++)
+        {
+            if (!gamepads.IsConnected(i))
+                continue;
+
+            if (found == ordinal)
+                return i;
+
+            found++;
+        }
+
+        return -1;
+    }
+
     private bool DetectKeyboardMouseActivity()
     {
         if (!keyboard.PressedKeys.IsEmpty || !mouse.PressedButtons.IsEmpty || mouse.Wheel != Vec2.Zero)

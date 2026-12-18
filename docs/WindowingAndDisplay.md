@@ -37,7 +37,7 @@ Platform presentation behavior to keep in mind:
 `EngineShortcutsSetup` is opt-in per game and registers rebindable
 `Engine.ToggleFullscreen` (default `Key.F11`) and `Engine.ToggleVSync`
 (default `Key.F12`) actions in `RootInputActions`. Both can be customized in
-code or rebound/unbound (`[]`) in `controls.toml`. `WindowLoop` itself never
+code or rebound/unbound (`[]`) in `Controls.toml`. `WindowLoop` itself never
 hardcodes display shortcuts.
 
 ### 2. Multi-Monitor Support And Resolution-Independent Persistence
@@ -51,7 +51,7 @@ hardcodes display shortcuts.
   target monitor identity (`MonitorInfo`), normalized window bounds (stored as
   0..1 proportions of the monitor work area so changing displays or lowering
   desktop resolution keeps the window on-screen and proportionally sized),
-  `VSyncMode`, `MaxFps`, and `BackgroundMaxFps` to `window.toml`.
+  `VSyncMode`, `MaxFps`, and `BackgroundMaxFps` to `Window.toml`.
 - Development executables (`scripts/<Game>.Dev`) omit `WindowConfigSetup` and
   `InputConfigSetup` so dev launches start predictably without overwriting
   release user preferences.
@@ -190,9 +190,9 @@ settings:
 
 | Owner | Persisted In | Examples |
 | :--- | :--- | :--- |
-| AlvorKit (`WindowConfigSetup`) | `Documents/My Games/<Game>/window.toml` (release only) | Window mode, monitor, normalized bounds, `VSyncMode`, `MaxFps`, `BackgroundMaxFps` |
-| AlvorKit (`InputConfigSetup`) | `Documents/My Games/<Game>/controls.toml` (release only) | All action bindings, Hold/Toggle modes, presets, mouse/gamepad sensitivity, deadzones, glyph style |
-| Game (`AppUserSettings` / profile store) | `Documents/My Games/<Game>/settings.toml` | Internal `RenderScale` (25..200%), FOV, gamma/brightness, renderer mode, audio levels |
+| AlvorKit (`WindowConfigSetup`) | `Documents/My Games/<Game>/Window.toml` (release only) | Window mode, monitor, normalized bounds, `VSyncMode`, `MaxFps`, `BackgroundMaxFps` |
+| AlvorKit (`InputConfigSetup`) | `Documents/My Games/<Game>/Controls.toml` (release only) | All action bindings, Hold/Toggle modes, presets, mouse/gamepad sensitivity, deadzones, glyph style |
+| Game (`AppUserSettings` / profile store) | `Documents/My Games/<Game>/Settings.toml` | Internal `RenderScale` (25..200%), FOV, gamma/brightness, renderer mode, audio levels |
 
 Rendering quality guidelines:
 

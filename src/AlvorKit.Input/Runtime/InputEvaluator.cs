@@ -170,7 +170,7 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 continue;
 
             var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
-            var sample = steps.Sample(binding.Primary, routing, match, settings, consumed, state.PhysicalDown);
+            var sample = steps.Sample(binding.Primary, routing, match, settings, binding.Processors, consumed, state.PhysicalDown);
 
             if (sample.Down || sample.Pressed)
                 steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
@@ -207,29 +207,37 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
 
             if (binding.Kind == InputBindingKind.AxisComposite)
             {
-                var neg = steps.Sample(binding.Steps[0], routing, match, settings, consumed, false);
-                var pos = steps.Sample(binding.Steps[1], routing, match, settings, consumed, false);
+                var neg = steps.Sample(binding.Steps[0], routing, match, settings, binding.Processors, consumed, false);
+                var pos = steps.Sample(binding.Steps[1], routing, match, settings, binding.Processors, consumed, false);
+                var isAnalog = IsAnalogStep(binding.Steps[0]) || IsAnalogStep(binding.Steps[1]);
 
-                if (neg.Down || neg.Pressed) steps.Consume(binding.Steps[0], neg.MatchedSlot, consumed);
-                if (pos.Down || pos.Pressed) steps.Consume(binding.Steps[1], pos.MatchedSlot, consumed);
+                if (neg.Down || neg.Pressed || (isAnalog && neg.Scalar > 0f))
+                    steps.Consume(binding.Steps[0], neg.MatchedSlot, consumed);
+
+                if (pos.Down || pos.Pressed || (isAnalog && pos.Scalar > 0f))
+                    steps.Consume(binding.Steps[1], pos.MatchedSlot, consumed);
+
                 if (neg.Pressed && !pos.Pressed) state.LastSocdDirection = -1;
                 if (pos.Pressed && !neg.Pressed) state.LastSocdDirection = 1;
 
-                var resolved = InputMath.ResolveSocd(
-                    neg.Down || neg.Pressed, pos.Down || pos.Pressed, state.LastSocdDirection, definition.Options.SocdMode) * scale;
+                var combined = isAnalog
+                    ? pos.Scalar - neg.Scalar
+                    : InputMath.ResolveSocd(
+                        neg.Down || neg.Pressed, pos.Down || pos.Pressed, state.LastSocdDirection, definition.Options.SocdMode);
+                var resolved = ApplyScalarCurve(combined, binding.Processors.CurveExponent) * scale;
 
                 if (MathF.Abs(resolved) > MathF.Abs(directional))
                     directional = resolved;
             }
             else if (binding.Kind == InputBindingKind.Single)
             {
-                var sample = steps.Sample(binding.Primary, routing, match, settings, consumed, false);
+                var sample = steps.Sample(binding.Primary, routing, match, settings, binding.Processors, consumed, false);
 
                 if (sample.Scalar == 0f)
                     continue;
 
                 steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
-                var val = sample.Scalar * scale;
+                var val = ApplyScalarCurve(sample.Scalar, binding.Processors.CurveExponent) * scale;
 
                 if (sample.IsDelta) { deltaSum += val; hasDelta = true; }
                 else if (MathF.Abs(val) > MathF.Abs(directional)) directional = val;
@@ -262,34 +270,49 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
         {
             var binding = bindings[i];
             var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
+            var scaleSign = binding.Processors.Scale * (binding.Processors.Invert ? -1f : 1f);
 
             if (binding.Kind == InputBindingKind.Vector2Composite)
             {
-                var up = steps.Sample(binding.Steps[0], routing, match, settings, consumed, false);
-                var down = steps.Sample(binding.Steps[1], routing, match, settings, consumed, false);
-                var left = steps.Sample(binding.Steps[2], routing, match, settings, consumed, false);
-                var right = steps.Sample(binding.Steps[3], routing, match, settings, consumed, false);
+                var up = steps.Sample(binding.Steps[0], routing, match, settings, binding.Processors, consumed, false);
+                var down = steps.Sample(binding.Steps[1], routing, match, settings, binding.Processors, consumed, false);
+                var left = steps.Sample(binding.Steps[2], routing, match, settings, binding.Processors, consumed, false);
+                var right = steps.Sample(binding.Steps[3], routing, match, settings, binding.Processors, consumed, false);
+                var analogY = IsAnalogStep(binding.Steps[0]) || IsAnalogStep(binding.Steps[1]);
+                var analogX = IsAnalogStep(binding.Steps[2]) || IsAnalogStep(binding.Steps[3]);
 
-                if (up.Down || up.Pressed) steps.Consume(binding.Steps[0], up.MatchedSlot, consumed);
-                if (down.Down || down.Pressed) steps.Consume(binding.Steps[1], down.MatchedSlot, consumed);
-                if (left.Down || left.Pressed) steps.Consume(binding.Steps[2], left.MatchedSlot, consumed);
-                if (right.Down || right.Pressed) steps.Consume(binding.Steps[3], right.MatchedSlot, consumed);
+                if (up.Down || up.Pressed || (analogY && up.Scalar > 0f))
+                    steps.Consume(binding.Steps[0], up.MatchedSlot, consumed);
+
+                if (down.Down || down.Pressed || (analogY && down.Scalar > 0f))
+                    steps.Consume(binding.Steps[1], down.MatchedSlot, consumed);
+
+                if (left.Down || left.Pressed || (analogX && left.Scalar > 0f))
+                    steps.Consume(binding.Steps[2], left.MatchedSlot, consumed);
+
+                if (right.Down || right.Pressed || (analogX && right.Scalar > 0f))
+                    steps.Consume(binding.Steps[3], right.MatchedSlot, consumed);
 
                 if (left.Pressed && !right.Pressed) state.LastSocd = (-1, state.LastSocd.Y);
                 if (right.Pressed && !left.Pressed) state.LastSocd = (1, state.LastSocd.Y);
                 if (up.Pressed && !down.Pressed) state.LastSocd = (state.LastSocd.X, -1);
                 if (down.Pressed && !up.Pressed) state.LastSocd = (state.LastSocd.X, 1);
 
-                var vx = InputMath.ResolveSocd(left.Down || left.Pressed, right.Down || right.Pressed, state.LastSocd.X, definition.Options.SocdMode);
-                var vy = InputMath.ResolveSocd(up.Down || up.Pressed, down.Down || down.Pressed, state.LastSocd.Y, definition.Options.SocdMode);
-                var composite = new Vec2(vx, vy) * binding.Processors.Scale;
+                var socd = definition.Options.SocdMode;
+                var vx = analogX
+                    ? right.Scalar - left.Scalar
+                    : InputMath.ResolveSocd(left.Down || left.Pressed, right.Down || right.Pressed, state.LastSocd.X, socd);
+                var vy = analogY
+                    ? down.Scalar - up.Scalar
+                    : InputMath.ResolveSocd(up.Down || up.Pressed, down.Down || down.Pressed, state.LastSocd.Y, socd);
+                var composite = new Vec2(vx, vy) * scaleSign;
 
                 if (composite.LengthSquared > directional.LengthSquared)
                     directional = composite;
             }
             else if (binding.Kind == InputBindingKind.Single)
             {
-                var sample = steps.Sample(binding.Primary, routing, match, settings, consumed, false);
+                var sample = steps.Sample(binding.Primary, routing, match, settings, binding.Processors, consumed, false);
 
                 if (sample.Vector == Vec2.Zero)
                     continue;
@@ -297,23 +320,35 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
                 steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
 
                 if (sample.IsDelta)
+                {
                     deltaSum += new Vec2(
                         sample.Vector.X * settings.Mouse.Sensitivity.X * (settings.Mouse.InvertX ? -1f : 1f),
-                        sample.Vector.Y * settings.Mouse.Sensitivity.Y * (settings.Mouse.InvertY ? -1f : 1f)) * binding.Processors.Scale;
+                        sample.Vector.Y * settings.Mouse.Sensitivity.Y * (settings.Mouse.InvertY ? -1f : 1f)) * scaleSign;
+                }
                 else if (isDeltaMode)
                 {
                     var curved = InputMath.ApplyCurve(sample.Vector, binding.Processors.CurveExponent ?? settings.Timing.GamepadLookCurve);
-                    var scale = settings.Timing.GamepadLookSpeed * (float)delta * binding.Processors.Scale;
+                    var scale = settings.Timing.GamepadLookSpeed * (float)delta * scaleSign;
                     deltaSum += new Vec2(
                         curved.X * settings.Gamepad.Sensitivity.X * (settings.Gamepad.InvertX ? -1f : 1f) * scale,
                         curved.Y * settings.Gamepad.Sensitivity.Y * (settings.Gamepad.InvertY ? -1f : 1f) * scale);
                 }
-                else if (sample.Vector.LengthSquared > directional.LengthSquared)
-                    directional = sample.Vector * binding.Processors.Scale;
+                else
+                {
+                    var vec = binding.Processors.CurveExponent is { } exp
+                        ? InputMath.ApplyCurve(sample.Vector, exp)
+                        : sample.Vector;
+                    var scaled = vec * scaleSign;
+
+                    if (scaled.LengthSquared > directional.LengthSquared)
+                        directional = scaled;
+                }
             }
         }
 
-        var raw = isDeltaMode ? deltaSum + directional * (float)delta * settings.Timing.GamepadLookSpeed : InputMath.ClampMagnitude(directional);
+        var raw = isDeltaMode
+            ? deltaSum + directional * (float)delta * settings.Timing.GamepadLookSpeed
+            : InputMath.ClampMagnitude(directional);
         var finalValue = new Vec2(
             raw.X * definition.Options.Sensitivity * (definition.Options.InvertX ? -1f : 1f),
             raw.Y * definition.Options.Sensitivity * (definition.Options.InvertY ? -1f : 1f));
@@ -321,10 +356,24 @@ internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads,
         state.Value = finalValue;
         var heldX = state.HeldStep.X;
         var heldY = state.HeldStep.Y;
-        var stepX = InputActionStateUpdater.ComputeDigitalStep(delta, finalValue.X, isDeltaMode, settings.Timing, ref heldX, ref state.RepeatTimerX);
-        var stepY = InputActionStateUpdater.ComputeDigitalStep(delta, finalValue.Y, isDeltaMode, settings.Timing, ref heldY, ref state.RepeatTimerY);
+        var timing = settings.Timing;
+        var stepX = InputActionStateUpdater.ComputeDigitalStep(delta, finalValue.X, isDeltaMode, timing, ref heldX, ref state.RepeatTimerX);
+        var stepY = InputActionStateUpdater.ComputeDigitalStep(delta, finalValue.Y, isDeltaMode, timing, ref heldY, ref state.RepeatTimerY);
         state.HeldStep = (heldX, heldY);
         state.DigitalStep = (stepX, stepY);
+    }
+
+    private static bool IsAnalogStep(InputStep step) => step.Source is
+        InputSourceKind.GamepadAxis or InputSourceKind.GamepadAxisPositive or InputSourceKind.GamepadAxisNegative
+        or InputSourceKind.RawJoystickAxisPositive or InputSourceKind.RawJoystickAxisNegative;
+
+    private static float ApplyScalarCurve(float value, float? exponent)
+    {
+        if (!exponent.HasValue || value == 0f)
+            return value;
+
+        var exp = Math.Clamp(exponent.Value, 0.5f, 4f);
+        return MathF.CopySign(MathF.Pow(MathF.Abs(value), exp), value);
     }
 
     private static InputPlayerRouting ResolveRouting(InputPlayerRouting[] players, int playerIndex) =>

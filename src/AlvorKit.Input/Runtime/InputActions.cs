@@ -39,11 +39,17 @@ public class InputActions
     /// <summary>Gets all registered named presets.</summary>
     public IReadOnlyDictionary<string, InputPreset> Presets => state.Presets;
 
-    /// <summary>Gets the active preset name (defaults to <c>default</c>).</summary>
+    /// <summary>Gets the active preset name (defaults to <c>Default</c>).</summary>
     public string ActivePreset => state.ActivePreset;
 
     /// <summary>Gets a monotonically increasing revision incremented whenever bindings, presets, or settings change.</summary>
     public long Revision => state.Revision;
+
+    /// <summary>Gets the number of configured local players (1 for single-player games).</summary>
+    public int PlayerCount => state.Players.Length;
+
+    /// <summary>Gets the active player routing assignments indexed by zero-based player slot.</summary>
+    public ReadOnlySpan<InputPlayerRouting> PlayerRoutings => state.Players;
 
     /// <summary>Gets or sets the global user input tuning settings.</summary>
     public InputSettings Settings
@@ -80,10 +86,12 @@ public class InputActions
             PendingOverrides = [],
             ActionContexts = new InputContext[16],
             Players = [InputPlayerRouting.AnyDevice],
+            DefaultPlayers = [InputPlayerRouting.AnyDevice],
+            PendingPlayerOverrides = [],
             Digitals = new DigitalActionState[16],
             Axes = new AxisActionState[16],
             Vectors = new Vector2ActionState[16],
-            ActivePreset = "default",
+            ActivePreset = "Default",
             Settings = InputSettings.Default
         };
 
@@ -114,27 +122,38 @@ public class InputActions
     public bool TryGetContext(string name, [NotNullWhen(true)] out InputContext? context) =>
         state.ContextsByName.TryGetValue(name, out context);
 
-    /// <summary>Configures keyboard/mouse/gamepad routing for a zero-based local player slot.</summary>
+    /// <summary>Configures default routing for a zero-based local player slot, honoring loaded config overrides.</summary>
     public void SetPlayerRouting(int playerIndex, InputPlayerRouting routing)
     {
-        if (playerIndex < 0)
-            throw new ArgumentOutOfRangeException(nameof(playerIndex));
+        EnsurePlayerCapacity(playerIndex);
+        state.DefaultPlayers[playerIndex] = routing;
+        state.Players[playerIndex] = playerIndex < state.PendingPlayerOverrides.Length
+            ? state.PendingPlayerOverrides[playerIndex]
+            : routing;
+    }
 
-        if (playerIndex >= state.Players.Length)
+    /// <summary>Overrides runtime routing for a zero-based local player slot and notifies persistence listeners.</summary>
+    public void OverridePlayerRouting(int playerIndex, InputPlayerRouting routing)
+    {
+        EnsurePlayerCapacity(playerIndex);
+        state.Players[playerIndex] = routing;
+
+        if (playerIndex >= state.PendingPlayerOverrides.Length)
         {
-            var oldLength = state.Players.Length;
-            Array.Resize(ref state.Players, playerIndex + 1);
+            var oldLength = state.PendingPlayerOverrides.Length;
+            Array.Resize(ref state.PendingPlayerOverrides, playerIndex + 1);
 
-            for (var i = oldLength; i < state.Players.Length; i++)
-                state.Players[i] = InputPlayerRouting.AnyDevice;
+            for (var i = oldLength; i < state.PendingPlayerOverrides.Length; i++)
+                state.PendingPlayerOverrides[i] = state.Players[i];
         }
 
-        state.Players[playerIndex] = routing;
+        state.PendingPlayerOverrides[playerIndex] = routing;
+        NotifyChanged();
     }
 
     /// <summary>Defines or returns a digital action with default discrete-shortcut options.</summary>
     public DigitalAction DefineDigital(string context, string name, string displayName, params ReadOnlySpan<InputBinding> defaults) =>
-        DefineDigital(context, name, displayName, context, 0, InputActionOptions.DefaultDigital, defaults);
+        DefineDigital(context, name, displayName, context, InputPlayerRouting.AnyPlayer, InputActionOptions.DefaultDigital, defaults);
 
     /// <summary>Defines or returns a digital action with explicit options and player index.</summary>
     public DigitalAction DefineDigital(
@@ -152,7 +171,7 @@ public class InputActions
 
     /// <summary>Defines or returns a 1D axis action with default axis options.</summary>
     public AxisAction DefineAxis(string context, string name, string displayName, params ReadOnlySpan<InputBinding> defaults) =>
-        DefineAxis(context, name, displayName, context, 0, InputActionOptions.DefaultAxis, defaults);
+        DefineAxis(context, name, displayName, context, InputPlayerRouting.AnyPlayer, InputActionOptions.DefaultAxis, defaults);
 
     /// <summary>Defines or returns a 1D axis action with explicit options and player index.</summary>
     public AxisAction DefineAxis(
@@ -170,7 +189,7 @@ public class InputActions
 
     /// <summary>Defines or returns a 2D normalized movement vector action.</summary>
     public Vector2Action DefineVector2(string context, string name, string displayName, params ReadOnlySpan<InputBinding> defaults) =>
-        DefineVector2(context, name, displayName, context, 0, InputActionOptions.DefaultMove, defaults);
+        DefineVector2(context, name, displayName, context, InputPlayerRouting.AnyPlayer, InputActionOptions.DefaultMove, defaults);
 
     /// <summary>Defines or returns a 2D vector action with explicit options and player index.</summary>
     public Vector2Action DefineVector2(
@@ -235,10 +254,10 @@ public class InputActions
         NotifyChanged();
     }
 
-    /// <summary>Applies a named preset (or <c>default</c>) across all registered actions and clears user overrides.</summary>
+    /// <summary>Applies a named preset (or <c>Default</c>) across all registered actions and clears user overrides.</summary>
     public void ApplyPreset(string presetName)
     {
-        state.ActivePreset = string.IsNullOrWhiteSpace(presetName) ? "default" : presetName;
+        state.ActivePreset = string.IsNullOrWhiteSpace(presetName) ? "Default" : presetName;
         state.PendingOverrides.Clear();
 
         for (var i = 0; i < definitions.Count; i++)
@@ -247,11 +266,16 @@ public class InputActions
         NotifyChanged();
     }
 
-    /// <summary>Resets all actions and global settings back to factory defaults.</summary>
+    /// <summary>Resets all actions, player routing overrides, and global settings back to factory defaults.</summary>
     public void ResetAll()
     {
         state.Settings = InputSettings.Default;
-        ApplyPreset("default");
+        state.PendingPlayerOverrides = [];
+
+        for (var i = 0; i < state.Players.Length; i++)
+            state.Players[i] = state.DefaultPlayers[i];
+
+        ApplyPreset("Default");
     }
 
     /// <summary>Evaluates active device tracking and all prioritized input contexts for one frame.</summary>
@@ -270,12 +294,15 @@ public class InputActions
             state.Vectors);
     }
 
-    /// <summary>Applies a loaded controls document, preserving overrides for actions registered later by mods or scopes.</summary>
+    /// <summary>Applies a loaded controls document, preserving overrides for actions and players registered later.</summary>
     public void ApplyDocument(InputBindingsDocument document)
     {
         state.Settings = document.Settings;
-        state.ActivePreset = document.Preset;
         state.PendingOverrides.Clear();
+        state.PendingPlayerOverrides = [.. document.Players];
+
+        for (var i = 0; i < state.PendingPlayerOverrides.Length && i < state.Players.Length; i++)
+            state.Players[i] = state.PendingPlayerOverrides[i];
 
         foreach (var pair in document.Actions)
             state.PendingOverrides[pair.Key] = pair.Value;
@@ -286,9 +313,9 @@ public class InputActions
         NotifyChanged();
     }
 
-    /// <summary>Exports all currently registered actions, presets, pending mod overrides, and global settings.</summary>
+    /// <summary>Exports registered actions, metadata, multiplayer routing, pending mod overrides, and global settings.</summary>
     public InputBindingsDocument ExportDocument() =>
-        InputActionDocumentMapper.Export(state.ActivePreset, state.Settings, definitions, state.PendingOverrides);
+        InputActionDocumentMapper.Export(state.Settings, definitions, state.PendingOverrides, state.Players);
 
     internal InputActionDefinition GetDefinition(int index) => definitions[index];
     internal ref readonly DigitalActionState ReadDigital(int index) => ref state.Digitals[index];
@@ -345,6 +372,27 @@ public class InputActions
         Changed?.Invoke();
     }
 
+    private void EnsurePlayerCapacity(int playerIndex)
+    {
+        if (playerIndex < 0)
+            throw new ArgumentOutOfRangeException(nameof(playerIndex));
+
+        if (playerIndex < state.Players.Length)
+            return;
+
+        var oldLength = state.Players.Length;
+        Array.Resize(ref state.Players, playerIndex + 1);
+        Array.Resize(ref state.DefaultPlayers, playerIndex + 1);
+
+        for (var i = oldLength; i < state.Players.Length; i++)
+        {
+            state.DefaultPlayers[i] = InputPlayerRouting.AnyDevice;
+            state.Players[i] = i < state.PendingPlayerOverrides.Length
+                ? state.PendingPlayerOverrides[i]
+                : InputPlayerRouting.AnyDevice;
+        }
+    }
+
     private void EnsureCapacity(int required)
     {
         if (required <= state.ActionContexts.Length)
@@ -365,6 +413,8 @@ public class InputActions
         public Dictionary<InputActionId, InputActionOverride> PendingOverrides;
         public InputContext[] ActionContexts;
         public InputPlayerRouting[] Players;
+        public InputPlayerRouting[] DefaultPlayers;
+        public InputPlayerRouting[] PendingPlayerOverrides;
         public DigitalActionState[] Digitals;
         public AxisActionState[] Axes;
         public Vector2ActionState[] Vectors;

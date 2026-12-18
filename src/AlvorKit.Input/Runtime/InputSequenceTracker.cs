@@ -57,7 +57,7 @@ internal class InputSequenceTracker(Keyboard keyboard, Mouse mouse)
         }
 
         var nextStep = steps[depth];
-        var sample = stepEvaluator.Sample(nextStep, routing, modifierMatch, settings, consumed, false);
+        var sample = stepEvaluator.Sample(nextStep, routing, modifierMatch, settings, binding.Processors, consumed, false);
 
         if (!sample.Pressed)
             return false;

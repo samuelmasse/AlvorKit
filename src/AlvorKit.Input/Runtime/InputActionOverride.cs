@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Persisted binding list and optional per-action behavior overrides for one action in <c>controls.toml</c>.</summary>
+/// <summary>Persisted binding list and optional per-action behavior overrides for one action in <c>Controls.toml</c>.</summary>
 /// <param name="Bindings">Explicit binding list (empty array means intentionally unbound).</param>
 /// <param name="Behavior">Optional Hold/Toggle override.</param>
 /// <param name="Sensitivity">Optional sensitivity multiplier override.</param>

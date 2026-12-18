@@ -24,8 +24,14 @@ public class InputActionDefinition
     /// <summary>Gets the UI category grouping for this action.</summary>
     public string Category => category;
 
-    /// <summary>Gets the zero-based player slot owning this action.</summary>
+    /// <summary>Gets the zero-based player owner, or <see cref="InputPlayerRouting.AnyPlayer"/> for shared actions.</summary>
     public int PlayerIndex => playerIndex;
+
+    /// <summary>Gets the optional plain-English direction label for a 1D axis Negative end.</summary>
+    public string? NegativeLabel => state.NegativeLabel;
+
+    /// <summary>Gets the optional plain-English direction label for a 1D axis Positive end.</summary>
+    public string? PositiveLabel => state.PositiveLabel;
 
     /// <summary>Gets the factory default action options.</summary>
     public InputActionOptions DefaultOptions => defaultOptions;
@@ -74,6 +80,12 @@ public class InputActionDefinition
 
     internal void SetOptions(InputActionOptions options) => state.Options = options;
 
+    internal void SetAxisLabels(string negativeLabel, string positiveLabel)
+    {
+        state.NegativeLabel = negativeLabel;
+        state.PositiveLabel = positiveLabel;
+    }
+
     internal void ResetToDefaults()
     {
         state.Bindings = [.. defaultBindings];
@@ -86,5 +98,7 @@ public class InputActionDefinition
         public InputBinding[] Bindings;
         public InputActionOptions Options;
         public bool IsOverridden;
+        public string? NegativeLabel;
+        public string? PositiveLabel;
     }
 }

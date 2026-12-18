@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Maps between live <see cref="InputActionDefinition"/> tables, named presets, and <see cref="InputBindingsDocument"/> snapshots.</summary>
+/// <summary>Maps between live action definitions, presets, and <see cref="InputBindingsDocument"/> snapshots.</summary>
 internal static class InputActionDocumentMapper
 {
     /// <summary>Applies a loaded document override or preset fallback to <paramref name="def"/>.</summary>
@@ -36,7 +36,7 @@ internal static class InputActionDocumentMapper
     {
         def.ResetToDefaults();
 
-        if (!activePreset.Equals("default", StringComparison.OrdinalIgnoreCase)
+        if (!activePreset.Equals("Default", StringComparison.OrdinalIgnoreCase)
             && presets.TryGetValue(activePreset, out var preset)
             && preset.Bindings.TryGetValue(def.Id, out var presetBindings))
         {
@@ -44,29 +44,41 @@ internal static class InputActionDocumentMapper
         }
     }
 
-    /// <summary>Exports all registered actions, pending mod overrides, active preset, and global tuning settings.</summary>
+    /// <summary>Exports all registered actions, metadata, multiplayer routing, pending mod overrides, and global tuning settings.</summary>
     internal static InputBindingsDocument Export(
-        string activePreset,
         InputSettings settings,
         List<InputActionDefinition> definitions,
-        Dictionary<InputActionId, InputActionOverride> pendingOverrides)
+        Dictionary<InputActionId, InputActionOverride> pendingOverrides,
+        InputPlayerRouting[] players)
     {
         var entries = new Dictionary<InputActionId, InputActionOverride>(pendingOverrides);
+        var metadata = new Dictionary<InputActionId, InputActionMetadata>(definitions.Count);
 
         for (var i = 0; i < definitions.Count; i++)
         {
             var def = definitions[i];
             var opt = def.Options;
             var defOpt = def.DefaultOptions;
+            var customSens = MathF.Abs(opt.Sensitivity - 1f) > 0.0001f || MathF.Abs(opt.Sensitivity - defOpt.Sensitivity) > 0.0001f;
             entries[def.Id] = new(
                 [.. def.Bindings],
                 opt.Behavior != InputBehaviorMode.Hold || opt.Behavior != defOpt.Behavior ? opt.Behavior : null,
-                MathF.Abs(opt.Sensitivity - 1f) > 0.0001f || MathF.Abs(opt.Sensitivity - defOpt.Sensitivity) > 0.0001f ? opt.Sensitivity : null,
+                customSens ? opt.Sensitivity : null,
                 opt.InvertX || opt.InvertX != defOpt.InvertX ? opt.InvertX : null,
                 opt.InvertY || opt.InvertY != defOpt.InvertY ? opt.InvertY : null,
                 MathF.Abs(opt.HoldMinSeconds - defOpt.HoldMinSeconds) > 0.0001f ? opt.HoldMinSeconds : null);
+            metadata[def.Id] = new(
+                def.Kind,
+                def.DisplayName,
+                def.PlayerIndex,
+                opt.Behavior,
+                opt.ModifierMatch,
+                opt.Vector2Mode == InputVector2Mode.Delta,
+                def.NegativeLabel,
+                def.PositiveLabel);
         }
 
-        return new(InputBindingsDocument.CurrentSchemaVersion, activePreset, settings, entries);
+        InputPlayerRouting[] exportedPlayers = players.Length > 1 ? [.. players] : [];
+        return new(settings, entries, exportedPlayers, metadata);
     }
 }

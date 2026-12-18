@@ -11,6 +11,7 @@ internal class InputStepEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamep
         InputPlayerRouting routing,
         InputModifierMatch modifierMatch,
         InputSettings settings,
+        InputBindingProcessors processors,
         InputConsumedState consumed,
         bool wasPreviouslyDown)
     {
@@ -23,7 +24,7 @@ internal class InputStepEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamep
         if (step.IsMouse)
             return routing.AcceptKeyboardMouse ? SampleMouse(step, modifierMatch, consumed) : default;
 
-        return routing.AcceptGamepad ? gamepad.Sample(step, routing, settings, consumed, wasPreviouslyDown) : default;
+        return routing.AcceptGamepad ? gamepad.Sample(step, routing, settings, processors, consumed, wasPreviouslyDown) : default;
     }
 
     /// <summary>Marks the physical hardware input matched by <paramref name="step"/> as consumed for lower-priority contexts.</summary>

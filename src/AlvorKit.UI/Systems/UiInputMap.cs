@@ -50,7 +50,7 @@ public class UiInputMap
             "Navigate",
             "Navigate",
             ContextName,
-            0,
+            InputPlayerRouting.AnyPlayer,
             navOptions,
             InputBinding.Arrows(),
             InputBinding.DPad(),

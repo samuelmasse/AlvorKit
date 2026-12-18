@@ -4,7 +4,16 @@
     "AGENTS.md": { "maxBytes": 12000, "maxLines": 170 },
     "docs/GameRepositoryInstructions.md": { "maxBytes": 12000, "maxLines": 220 }
   },
-  "rootExposedRules": ["CORE-COMPAT-001", "CORE-FALLBACK-001", "CORE-NOISE-001", "CORE-INPUT-001", "SOLUTION-GENERATED-001", "FACADE-API-001", "HASH-EXTEND-001", "NATIVE-BUILD-001"],
+  "rootExposedRules": [
+    "CORE-COMPAT-001",
+    "CORE-FALLBACK-001",
+    "CORE-NOISE-001",
+    "CORE-INPUT-001",
+    "SOLUTION-GENERATED-001",
+    "FACADE-API-001",
+    "HASH-EXTEND-001",
+    "NATIVE-BUILD-001"
+  ],
   "rules": [
     { "id": "CORE-COMPAT-001", "strength": "invariant", "owner": "AGENTS.md" },
     { "id": "CORE-FALLBACK-001", "strength": "invariant", "owner": "AGENTS.md" },
@@ -58,7 +67,7 @@
       "id": "INPUT",
       "path": "docs/AgentRules/InputAndControls.md",
       "strength": "invariant",
-      "triggers": ["input", "controls", "keybinding", "gamepad", "controller", "controls.toml", "hotkey", "rebind", "prompts", "trackpad"]
+      "triggers": ["input", "controls", "keybinding", "gamepad", "controller", "Controls.toml", "hotkey", "rebind", "prompts", "trackpad"]
     },
     {
       "id": "PROJECTS",

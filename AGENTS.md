@@ -134,7 +134,7 @@ Read these policies when any listed trigger matches:
 - `docs/AgentRules/FastNoise2.md`: procedural noise, FastNoise2 graphs, terrain,
   cellular fields, fractals, domain warping, or noise sampling.
 - `docs/AgentRules/InputAndControls.md`: input actions, control bindings,
-  `controls.toml`, `GameUserPaths`, gamepads, hotkeys, or prompts.
+  `Controls.toml`, `GameUserPaths`, gamepads, hotkeys, or prompts.
 - `docs/AgentRules/ProjectsAndDependencies.md`: solution generation, new
   or reorganized projects, package references, launchable projects, DI scopes,
   ECS, GL ownership, maths, or menus.

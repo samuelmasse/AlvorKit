@@ -163,24 +163,29 @@ public static class InputBindingTokenParser
 
     private static bool TryParseGamepadSource(string name, out InputSourceKind source, out int code)
     {
-        code = 0;
+        (source, code) = name.ToUpperInvariant() switch
+        {
+            "LEFTSTICK" => (InputSourceKind.GamepadStick, 0),
+            "RIGHTSTICK" => (InputSourceKind.GamepadStick, 1),
+            "LEFTSTICKX" => (InputSourceKind.GamepadAxis, (int)GamepadAxis.LeftX),
+            "LEFTSTICKY" => (InputSourceKind.GamepadAxis, (int)GamepadAxis.LeftY),
+            "RIGHTSTICKX" => (InputSourceKind.GamepadAxis, (int)GamepadAxis.RightX),
+            "RIGHTSTICKY" => (InputSourceKind.GamepadAxis, (int)GamepadAxis.RightY),
+            "LT" or "LEFTTRIGGER" => (InputSourceKind.GamepadAxis, (int)GamepadAxis.LeftTrigger),
+            "RT" or "RIGHTTRIGGER" => (InputSourceKind.GamepadAxis, (int)GamepadAxis.RightTrigger),
+            "LEFTSTICKRIGHT" => (InputSourceKind.GamepadAxisPositive, (int)GamepadAxis.LeftX),
+            "LEFTSTICKLEFT" => (InputSourceKind.GamepadAxisNegative, (int)GamepadAxis.LeftX),
+            "LEFTSTICKDOWN" => (InputSourceKind.GamepadAxisPositive, (int)GamepadAxis.LeftY),
+            "LEFTSTICKUP" => (InputSourceKind.GamepadAxisNegative, (int)GamepadAxis.LeftY),
+            "RIGHTSTICKRIGHT" => (InputSourceKind.GamepadAxisPositive, (int)GamepadAxis.RightX),
+            "RIGHTSTICKLEFT" => (InputSourceKind.GamepadAxisNegative, (int)GamepadAxis.RightX),
+            "RIGHTSTICKDOWN" => (InputSourceKind.GamepadAxisPositive, (int)GamepadAxis.RightY),
+            "RIGHTSTICKUP" => (InputSourceKind.GamepadAxisNegative, (int)GamepadAxis.RightY),
+            _ => (InputSourceKind.None, 0),
+        };
 
-        if (name.Equals("LeftStick", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadStick; code = 0; return true; }
-        if (name.Equals("RightStick", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadStick; code = 1; return true; }
-        if (name.Equals("LeftStickX", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxis; code = (int)GamepadAxis.LeftX; return true; }
-        if (name.Equals("LeftStickY", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxis; code = (int)GamepadAxis.LeftY; return true; }
-        if (name.Equals("RightStickX", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxis; code = (int)GamepadAxis.RightX; return true; }
-        if (name.Equals("RightStickY", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxis; code = (int)GamepadAxis.RightY; return true; }
-        if (name.Equals("LT", StringComparison.OrdinalIgnoreCase) || name.Equals("LeftTrigger", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxis; code = (int)GamepadAxis.LeftTrigger; return true; }
-        if (name.Equals("RT", StringComparison.OrdinalIgnoreCase) || name.Equals("RightTrigger", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxis; code = (int)GamepadAxis.RightTrigger; return true; }
-        if (name.Equals("LeftStickRight", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisPositive; code = (int)GamepadAxis.LeftX; return true; }
-        if (name.Equals("LeftStickLeft", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisNegative; code = (int)GamepadAxis.LeftX; return true; }
-        if (name.Equals("LeftStickDown", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisPositive; code = (int)GamepadAxis.LeftY; return true; }
-        if (name.Equals("LeftStickUp", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisNegative; code = (int)GamepadAxis.LeftY; return true; }
-        if (name.Equals("RightStickRight", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisPositive; code = (int)GamepadAxis.RightX; return true; }
-        if (name.Equals("RightStickLeft", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisNegative; code = (int)GamepadAxis.RightX; return true; }
-        if (name.Equals("RightStickDown", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisPositive; code = (int)GamepadAxis.RightY; return true; }
-        if (name.Equals("RightStickUp", StringComparison.OrdinalIgnoreCase)) { source = InputSourceKind.GamepadAxisNegative; code = (int)GamepadAxis.RightY; return true; }
+        if (source != InputSourceKind.None)
+            return true;
 
         if (TryParseGamepadButton("Pad." + name, out var button))
         {
@@ -189,7 +194,6 @@ public static class InputBindingTokenParser
             return true;
         }
 
-        source = InputSourceKind.None;
         return false;
     }
 

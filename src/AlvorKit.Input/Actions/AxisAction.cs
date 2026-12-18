@@ -34,6 +34,13 @@ public readonly struct AxisAction
     /// <summary>Gets discrete stepped direction (-1, 0, or +1) with press and repeat cadence.</summary>
     public int DigitalStep => owner.ReadAxis(index).DigitalStep;
 
+    /// <summary>Attaches plain-English Negative/Positive direction labels (for example <c>up</c>/<c>down</c>) for config docs.</summary>
+    public AxisAction WithLabels(string negativeLabel, string positiveLabel)
+    {
+        owner.GetDefinition(index).SetAxisLabels(negativeLabel, positiveLabel);
+        return this;
+    }
+
     /// <summary>Clears this action's current-tick values so downstream callers do not re-handle it.</summary>
     public void Consume() => owner.ConsumeAction(index);
 }

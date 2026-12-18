@@ -1,31 +1,29 @@
 namespace AlvorKit;
 
-/// <summary>Loads, reconciles, reloads, and atomically persists <c>controls.toml</c> for <see cref="RootInputActions"/>.</summary>
+/// <summary>Loads, reconciles, reloads, and atomically persists <c>Controls.toml</c> for <see cref="RootInputActions"/>.</summary>
 [Root]
 public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard, Log log, string filePath) : Script
 {
     private readonly List<InputConfigDiagnostic> diagnostics = [];
-    private int lastKnownActionCount;
-    private bool dirty;
-    private bool hasSavedOnce;
-    private bool applying;
+    private readonly HashSet<InputActionId> persistedActionIds = [];
+    private TrackerState state;
 
-    /// <summary>Gets the target <c>controls.toml</c> path managed by this tracker.</summary>
+    /// <summary>Gets the target <c>Controls.toml</c> path managed by this tracker.</summary>
     public string FilePath => filePath;
 
-    /// <summary>Loads an existing <c>controls.toml</c> if present and applies its bindings and settings.</summary>
+    /// <summary>Loads an existing <c>Controls.toml</c> if present and applies its bindings and settings.</summary>
     public void LoadIfPresent()
     {
         if (!File.Exists(filePath))
         {
-            dirty = true;
+            state.Dirty = true;
             return;
         }
 
         Reload();
     }
 
-    /// <summary>Re-reads <c>controls.toml</c> from disk and applies parsed overrides live.</summary>
+    /// <summary>Re-reads <c>Controls.toml</c> from disk and applies parsed overrides live.</summary>
     public bool Reload()
     {
         if (!File.Exists(filePath))
@@ -40,7 +38,12 @@ public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard,
         }
 
         LogDiagnostics();
-        applying = true;
+        persistedActionIds.Clear();
+
+        foreach (var id in document.Actions.Keys)
+            persistedActionIds.Add(id);
+
+        state.Applying = true;
 
         try
         {
@@ -48,10 +51,12 @@ public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard,
         }
         finally
         {
-            applying = false;
+            state.Applying = false;
         }
 
-        lastKnownActionCount = actions.Definitions.Count;
+        state.CheckedActionCount = 0;
+        state.PersistedPlayerCount = document.Players.Count;
+        state.Dirty = false;
         return true;
     }
 
@@ -62,9 +67,13 @@ public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard,
             return;
 
         InputConfigStore.SaveAtomic(filePath, actions.ExportDocument(), keyboard);
-        lastKnownActionCount = actions.Definitions.Count;
-        dirty = false;
-        hasSavedOnce = true;
+
+        for (var i = 0; i < actions.Definitions.Count; i++)
+            persistedActionIds.Add(actions.Definitions[i].Id);
+
+        state.CheckedActionCount = actions.Definitions.Count;
+        state.PersistedPlayerCount = actions.PlayerCount > 1 ? actions.PlayerCount : 0;
+        state.Dirty = false;
     }
 
     /// <inheritdoc />
@@ -75,10 +84,21 @@ public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard,
     {
         var count = actions.Definitions.Count;
 
-        if (count != lastKnownActionCount && count > 0)
-            dirty = true;
+        if (count != state.CheckedActionCount)
+        {
+            for (var i = state.CheckedActionCount; i < count; i++)
+            {
+                if (!persistedActionIds.Contains(actions.Definitions[i].Id))
+                    state.Dirty = true;
+            }
 
-        if (dirty || (!hasSavedOnce && count > 0 && !File.Exists(filePath)))
+            state.CheckedActionCount = count;
+        }
+
+        if (actions.PlayerCount > 1 && state.PersistedPlayerCount < actions.PlayerCount)
+            state.Dirty = true;
+
+        if (state.Dirty && count > 0)
             Save();
     }
 
@@ -87,14 +107,14 @@ public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard,
     {
         actions.Changed -= OnActionsChanged;
 
-        if (dirty)
+        if (state.Dirty)
             Save();
     }
 
     private void OnActionsChanged()
     {
-        if (!applying)
-            dirty = true;
+        if (!state.Applying)
+            state.Dirty = true;
     }
 
     private void LogDiagnostics()
@@ -104,5 +124,13 @@ public class InputConfigTracker(RootInputActions actions, RootKeyboard keyboard,
             var d = diagnostics[i];
             log.Warn("Controls config warning [{0}.{1}]: {2}", d.Section, d.Key, d.Message);
         }
+    }
+
+    private struct TrackerState
+    {
+        public int CheckedActionCount;
+        public int PersistedPlayerCount;
+        public bool Dirty;
+        public bool Applying;
     }
 }

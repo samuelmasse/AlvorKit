@@ -125,7 +125,7 @@ Read all matching documents before design:
 - `../AlvorKit/docs/AgentRules/FastNoise2.md`: procedural noise, FastNoise2
   graphs, terrain, cellular fields, fractals, domain warping, or sampling.
 - `../AlvorKit/docs/AgentRules/InputAndControls.md`: input actions, bindings,
-  `controls.toml`, `GameUserPaths`, gamepads, hotkeys, prompts, or trackpads.
+  `Controls.toml`, `GameUserPaths`, gamepads, hotkeys, prompts, or trackpads.
 - `../AlvorKit/docs/AgentRules/ProjectsAndDependencies.md`: solution generation,
   project creation or reorganization, references, package roles,
   scopes, ECS, GL, maths, and menus.
@@ -165,7 +165,7 @@ Hard gates remain visible here:
   settings, `WindowConfigSetup`, `PerfOverlaySetup`, tooltips, and render-scale
   standards for every full desktop game.
 - `../AlvorKit/docs/InputAndControls.md`: centralized `AlvorKit.Input` actions,
-  `controls.toml`, `GameUserPaths`, `EngineShortcutsSetup`, prompts, and
+  `Controls.toml`, `GameUserPaths`, `EngineShortcutsSetup`, prompts, and
   `ControlsMenuState` / `BlendControlsMenu`.
 - `../AlvorKit/docs/Logging.md`: engine-loop and custom-host logging.
 - `../AlvorKit/docs/AlvorSense.md`: visual automation.

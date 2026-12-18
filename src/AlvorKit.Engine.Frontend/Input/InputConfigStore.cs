@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Parses, validates, serializes, and atomically persists <c>controls.toml</c> files.</summary>
+/// <summary>Parses, validates, serializes, and atomically persists <c>Controls.toml</c> files.</summary>
 public static class InputConfigStore
 {
     /// <summary>Formats <paramref name="document"/> into human-editable TOML.</summary>
@@ -34,23 +34,25 @@ public static class InputConfigStore
         if (!Toml.TryToModel<TomlTable>(text, out var root, out var tomlDiagnostics))
         {
             foreach (var diag in tomlDiagnostics)
-                diagnostics.Add(new("root", string.Empty, diag.Message));
+                diagnostics.Add(new("Root", string.Empty, diag.Message));
 
             return false;
         }
 
-        var schema = TryReadInt(root, "schema", out var parsedSchema) ? parsedSchema : InputBindingsDocument.CurrentSchemaVersion;
-        var preset = TryReadString(root, "preset", out var parsedPreset) ? parsedPreset : "default";
-        var settings = root.TryGetValue("settings", out var rawSettings) && rawSettings is TomlTable settingsTable
+        var settings = root.TryGetValue("Settings", out var rawSettings) && rawSettings is TomlTable settingsTable
             ? ParseSettings(settingsTable, diagnostics)
             : InputSettings.Default;
 
         var actions = new Dictionary<InputActionId, InputActionOverride>();
 
-        if (root.TryGetValue("actions", out var rawActions) && rawActions is TomlTable actionsTable)
+        if (root.TryGetValue("Actions", out var rawActions) && rawActions is TomlTable actionsTable)
             ParseActions(actionsTable, actions, diagnostics);
 
-        document = new(schema, preset, settings, actions);
+        var players = root.TryGetValue("Players", out var rawPlayers) && rawPlayers is TomlTable playersTable
+            ? ParsePlayers(playersTable, diagnostics)
+            : [];
+
+        document = new(settings, actions, players);
         return true;
     }
 
@@ -60,37 +62,76 @@ public static class InputConfigStore
         var pad = InputGamepadSettings.Default;
         var timing = InputTimingSettings.Default;
 
-        if (TryReadString(table, "glyph_style", out var glyphText))
+        if (TryReadString(table, "GlyphStyle", out var glyphText))
         {
             if (Enum.TryParse<InputGlyphPreference>(glyphText, true, out var pref))
                 pad = pad with { GlyphPreference = pref };
-            else diagnostics.Add(new("settings", "glyph_style", $"Unknown glyph_style '{glyphText}'."));
+            else diagnostics.Add(new("Settings", "GlyphStyle", $"Unknown GlyphStyle '{glyphText}'."));
         }
 
-        if (TryReadVec2(table, "mouse_sensitivity", out var mouseSens)) mouse = mouse with { Sensitivity = mouseSens };
-        if (TryReadBool(table, "mouse_invert_x", out var mInvX)) mouse = mouse with { InvertX = mInvX };
-        if (TryReadBool(table, "mouse_invert_y", out var mInvY)) mouse = mouse with { InvertY = mInvY };
-        if (TryReadVec2(table, "gamepad_sensitivity", out var padSens)) pad = pad with { Sensitivity = padSens };
-        if (TryReadBool(table, "gamepad_invert_x", out var pInvX)) pad = pad with { InvertX = pInvX };
-        if (TryReadBool(table, "gamepad_invert_y", out var pInvY)) pad = pad with { InvertY = pInvY };
-        if (TryReadVec2(table, "left_stick_deadzone", out var ldz)) pad = pad with { LeftStickDeadzone = ldz };
-        if (TryReadVec2(table, "right_stick_deadzone", out var rdz)) pad = pad with { RightStickDeadzone = rdz };
+        if (TryReadVec2(table, "MouseSensitivity", out var mouseSens)) mouse = mouse with { Sensitivity = mouseSens };
+        if (TryReadBool(table, "MouseInvertX", out var mInvX)) mouse = mouse with { InvertX = mInvX };
+        if (TryReadBool(table, "MouseInvertY", out var mInvY)) mouse = mouse with { InvertY = mInvY };
+        if (TryReadVec2(table, "GamepadSensitivity", out var padSens)) pad = pad with { Sensitivity = padSens };
+        if (TryReadBool(table, "GamepadInvertX", out var pInvX)) pad = pad with { InvertX = pInvX };
+        if (TryReadBool(table, "GamepadInvertY", out var pInvY)) pad = pad with { InvertY = pInvY };
+        if (TryReadVec2(table, "LeftStickDeadzone", out var ldz)) pad = pad with { LeftStickDeadzone = ldz };
+        if (TryReadVec2(table, "RightStickDeadzone", out var rdz)) pad = pad with { RightStickDeadzone = rdz };
 
-        if (TryReadString(table, "deadzone_mode", out var dzText))
+        if (TryReadString(table, "DeadzoneMode", out var dzText))
         {
             if (Enum.TryParse<InputDeadzoneMode>(dzText, true, out var mode))
                 pad = pad with { DeadzoneMode = mode };
-            else diagnostics.Add(new("settings", "deadzone_mode", $"Unknown deadzone_mode '{dzText}'."));
+            else diagnostics.Add(new("Settings", "DeadzoneMode", $"Unknown DeadzoneMode '{dzText}'."));
         }
 
-        if (TryReadVec2(table, "trigger_threshold", out var trig)) pad = pad with { TriggerThreshold = trig };
-        if (TryReadFloat(table, "repeat_delay", out var rDelay)) timing = timing with { RepeatDelay = Math.Clamp(rDelay, 0.05f, 3f) };
-        if (TryReadFloat(table, "repeat_interval", out var rInt)) timing = timing with { RepeatInterval = Math.Clamp(rInt, 0.02f, 2f) };
-        if (TryReadFloat(table, "sequence_timeout", out var seqT)) timing = timing with { SequenceTimeout = Math.Clamp(seqT, 0.25f, 10f) };
-        if (TryReadFloat(table, "gamepad_look_curve", out var curve)) timing = timing with { GamepadLookCurve = Math.Clamp(curve, 0.5f, 4f) };
-        if (TryReadFloat(table, "gamepad_look_speed", out var speed)) timing = timing with { GamepadLookSpeed = Math.Clamp(speed, 10f, 5000f) };
+        if (TryReadVec2(table, "TriggerThreshold", out var trig)) pad = pad with { TriggerThreshold = trig };
+        if (TryReadFloat(table, "RepeatDelay", out var rDelay)) timing = timing with { RepeatDelay = Math.Clamp(rDelay, 0.05f, 3f) };
+        if (TryReadFloat(table, "RepeatInterval", out var rInt)) timing = timing with { RepeatInterval = Math.Clamp(rInt, 0.02f, 2f) };
+        if (TryReadFloat(table, "SequenceTimeout", out var seqT)) timing = timing with { SequenceTimeout = Math.Clamp(seqT, 0.25f, 10f) };
+        if (TryReadFloat(table, "GamepadLookCurve", out var curve)) timing = timing with { GamepadLookCurve = Math.Clamp(curve, 0.5f, 4f) };
+        if (TryReadFloat(table, "GamepadLookSpeed", out var speed)) timing = timing with { GamepadLookSpeed = Math.Clamp(speed, 10f, 5000f) };
 
         return new(mouse, pad, timing);
+    }
+
+    private static InputPlayerRouting[] ParsePlayers(TomlTable table, List<InputConfigDiagnostic> diagnostics)
+    {
+        var maxIndex = -1;
+        Dictionary<int, InputPlayerRouting> parsed = [];
+
+        foreach (var pair in table)
+        {
+            if (!pair.Key.StartsWith("Player", StringComparison.OrdinalIgnoreCase)
+                || !int.TryParse(pair.Key[6..], NumberStyles.None, CultureInfo.InvariantCulture, out var oneBased)
+                || oneBased < 1 || oneBased > Gamepads.MaxSlots)
+            {
+                diagnostics.Add(new("Players", pair.Key, $"Expected Player1..Player{Gamepads.MaxSlots}."));
+                continue;
+            }
+
+            if (pair.Value is not string token || !InputPlayerRouting.TryParseToken(token, out var routing))
+            {
+                diagnostics.Add(new("Players", pair.Key, $"Invalid player routing '{pair.Value}'."));
+                continue;
+            }
+
+            var zeroBased = oneBased - 1;
+            parsed[zeroBased] = routing;
+
+            if (zeroBased > maxIndex)
+                maxIndex = zeroBased;
+        }
+
+        if (maxIndex < 0)
+            return [];
+
+        var result = new InputPlayerRouting[maxIndex + 1];
+
+        for (var i = 0; i < result.Length; i++)
+            result[i] = parsed.TryGetValue(i, out var routing) ? routing : InputPlayerRouting.AnyDevice;
+
+        return result;
     }
 
     private static void ParseActions(
@@ -103,7 +144,7 @@ public static class InputConfigStore
             if (ctxPair.Value is not TomlTable ctxTable)
                 continue;
 
-            var section = $"actions.{ctxPair.Key}";
+            var section = $"Actions.{ctxPair.Key}";
 
             foreach (var actionPair in ctxTable)
             {
@@ -145,7 +186,7 @@ public static class InputConfigStore
         {
             InputBinding[] bindings = [];
 
-            if (table.TryGetValue("bindings", out var rawBindings) && rawBindings is TomlArray bindingArray)
+            if (table.TryGetValue("Bindings", out var rawBindings) && rawBindings is TomlArray bindingArray)
                 bindings = ParseBindingArray(section, key, bindingArray, diagnostics);
             else if (TryParseBindingObject(section, key, table, diagnostics, out var inlineBinding))
             {
@@ -155,17 +196,17 @@ public static class InputConfigStore
 
             InputBehaviorMode? behavior = null;
 
-            if (TryReadString(table, "mode", out var modeText))
+            if (TryReadString(table, "Mode", out var modeText))
             {
                 if (Enum.TryParse<InputBehaviorMode>(modeText, true, out var parsedMode))
                     behavior = parsedMode;
-                else diagnostics.Add(new(section, key, $"Unknown action mode '{modeText}'."));
+                else diagnostics.Add(new(section, key, $"Unknown action Mode '{modeText}'."));
             }
 
-            float? sens = TryReadFloat(table, "sensitivity", out var s) ? s : null;
-            bool? invX = TryReadBool(table, "invert_x", out var ix) ? ix : null;
-            bool? invY = TryReadBool(table, "invert_y", out var iy) ? iy : null;
-            float? hold = TryReadFloat(table, "hold_seconds", out var h) ? h : null;
+            float? sens = TryReadFloat(table, "Sensitivity", out var s) ? s : null;
+            bool? invX = TryReadBool(table, "InvertX", out var ix) ? ix : null;
+            bool? invY = TryReadBool(table, "InvertY", out var iy) ? iy : null;
+            float? hold = TryReadFloat(table, "HoldSeconds", out var h) ? h : null;
             result = new(bindings, behavior, sens, invX, invY, hold);
             return true;
         }
@@ -212,8 +253,8 @@ public static class InputConfigStore
         binding = null;
         var procs = ParseProcessors(table);
 
-        if (TryReadString(table, "up", out var up) && TryReadString(table, "down", out var down)
-            && TryReadString(table, "left", out var left) && TryReadString(table, "right", out var right))
+        if (TryReadString(table, "Up", out var up) && TryReadString(table, "Down", out var down)
+            && TryReadString(table, "Left", out var left) && TryReadString(table, "Right", out var right))
         {
             if (InputBindingTokenParser.TryParseStep(up, out var su)
                 && InputBindingTokenParser.TryParseStep(down, out var sd)
@@ -228,7 +269,7 @@ public static class InputConfigStore
             return false;
         }
 
-        if (TryReadString(table, "negative", out var neg) && TryReadString(table, "positive", out var pos))
+        if (TryReadString(table, "Negative", out var neg) && TryReadString(table, "Positive", out var pos))
         {
             if (InputBindingTokenParser.TryParseStep(neg, out var sn) && InputBindingTokenParser.TryParseStep(pos, out var sp))
             {
@@ -240,7 +281,7 @@ public static class InputConfigStore
             return false;
         }
 
-        if (TryReadString(table, "input", out var inputToken))
+        if (TryReadString(table, "Input", out var inputToken))
         {
             if (InputBindingTokenParser.TryParse(inputToken, out var inner))
             {
@@ -256,12 +297,12 @@ public static class InputConfigStore
 
     private static InputBindingProcessors ParseProcessors(TomlTable table)
     {
-        var scale = TryReadFloat(table, "scale", out var s) ? s : 1f;
-        var invert = TryReadBool(table, "invert", out var inv) && inv;
-        float? dzIn = TryReadFloat(table, "deadzone_inner", out var di) ? di : null;
-        float? dzOut = TryReadFloat(table, "deadzone_outer", out var doVal) ? doVal : null;
-        float? curve = TryReadFloat(table, "curve", out var cv) ? cv : null;
-        InputModifierMatch? mods = TryReadString(table, "modifiers", out var mt)
+        var scale = TryReadFloat(table, "Scale", out var s) ? s : 1f;
+        var invert = TryReadBool(table, "Invert", out var inv) && inv;
+        float? dzIn = TryReadFloat(table, "DeadzoneInner", out var di) ? di : null;
+        float? dzOut = TryReadFloat(table, "DeadzoneOuter", out var doVal) ? doVal : null;
+        float? curve = TryReadFloat(table, "Curve", out var cv) ? cv : null;
+        InputModifierMatch? mods = TryReadString(table, "Modifiers", out var mt)
             && Enum.TryParse<InputModifierMatch>(mt, true, out var parsedMods) ? parsedMods : null;
         return new(scale, invert, dzIn, dzOut, curve, mods);
     }
@@ -277,13 +318,6 @@ public static class InputConfigStore
     {
         if (table.TryGetValue(key, out var raw) && raw is bool b) { value = b; return true; }
         value = false;
-        return false;
-    }
-
-    private static bool TryReadInt(TomlTable table, string key, out int value)
-    {
-        if (table.TryGetValue(key, out var raw) && raw is long l && l >= int.MinValue && l <= int.MaxValue) { value = (int)l; return true; }
-        value = 0;
         return false;
     }
 

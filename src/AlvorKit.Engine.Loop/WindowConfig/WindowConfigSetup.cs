@@ -21,6 +21,7 @@ public class WindowConfigSetup(string filePath) : IRootSetup
             path);
         tracker.Restore();
         tracker.Attach();
+        tracker.MaterializeIfMissing();
         root.Get<RootUnload>().Add(tracker.Save);
     }
 

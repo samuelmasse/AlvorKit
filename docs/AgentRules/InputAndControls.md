@@ -29,12 +29,14 @@ actions through `AlvorKit.Input` (`RootInputActions` / `InputActions`).
      - interactive press-to-bind capture (`InputRebindCapture`),
      - low-level `AlvorKit.Windowing` / raw-API demos explicitly testing the
        windowing layer.
-2. **Standing `Documents/My Games/<Game>/` user-data standard:**
+2. **Standing `Documents/My Games/<Game>/` user-data standard (PascalCase):**
    - Every full desktop AlvorKit game persists its user configuration and saves
-     under `Documents/My Games/<Game>/` via `GameUserPaths`:
-     - `window.toml` via `WindowConfigSetup(paths.WindowConfigPath)`
-     - `controls.toml` via `InputConfigSetup(paths.ControlsConfigPath)`
-     - `settings.toml` (game-owned video, audio, accessibility settings)
+     under `Documents/My Games/<Game>/` via `GameUserPaths`, using **PascalCase**
+     for all player-facing filenames, folders, and TOML/JSON/INI keys and
+     sections:
+     - `Window.toml` via `WindowConfigSetup(paths.WindowConfigPath)`
+     - `Controls.toml` via `InputConfigSetup(paths.ControlsConfigPath)`
+     - `Settings.toml` (game-owned video, audio, accessibility settings)
      - `Saves/` (save slots and profiles)
    - Release executables (`src/<Game>`) wire both `WindowConfigSetup` and
      `InputConfigSetup` using `GameUserPaths`.
@@ -46,7 +48,7 @@ actions through `AlvorKit.Input` (`RootInputActions` / `InputActions`).
    - `EngineShortcutsSetup()` is opt-in per game; it defaults to
      `Engine.ToggleFullscreen = ["Key.F11"]` and
      `Engine.ToggleVSync = ["Key.F12"]`, both overridable in code and
-     rebindable or explicitly unbindable (`[]`) in `controls.toml`.
+     rebindable or explicitly unbindable (`[]`) in `Controls.toml`.
    - `PerfOverlaySetup` registers `Engine.PerfOverlay` (default `["Key.F3"]`)
      and formats its badge dynamically via `RootInputPrompts`.
 4. **Device design rules (KBM + Trackpad required; Gamepad opt-in):**

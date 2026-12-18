@@ -12,24 +12,70 @@ internal class InputStepGamepadEvaluator(Gamepads gamepads, InputDeviceTracker d
         InputStep step,
         InputPlayerRouting routing,
         InputSettings settings,
+        InputBindingProcessors processors,
         InputConsumedState consumed,
         bool wasPreviouslyDown)
     {
         if (consumed.IsGamepadBlocked)
             return default;
 
-        var slot = routing.GamepadSlot >= 0 ? routing.GamepadSlot : devices.ResolveConnectedSlot();
-
-        if (slot < 0)
-            return default;
-
         if (step.Source is InputSourceKind.RawJoystickButton or InputSourceKind.RawJoystickAxisPositive
             or InputSourceKind.RawJoystickAxisNegative or InputSourceKind.RawJoystickHat)
-            return SampleRawJoystick(step, slot);
+        {
+            var rawSlot = routing.GamepadSlot >= 0 ? routing.GamepadSlot : devices.ResolveConnectedSlot();
+            return rawSlot >= 0 ? SampleRawJoystick(step, rawSlot) : default;
+        }
 
-        if (!gamepads.IsConnected(slot))
-            return default;
+        if (routing.GamepadSlot >= 0)
+        {
+            var slot = devices.ResolveConnectedSlotByOrdinal(routing.GamepadSlot);
+            return slot >= 0 && gamepads.IsConnected(slot)
+                ? SampleMappedSlot(step, slot, settings, processors, consumed, wasPreviouslyDown)
+                : default;
+        }
 
+        return SampleAnyConnectedSlot(step, settings, processors, consumed, wasPreviouslyDown);
+    }
+
+    private InputStepSample SampleAnyConnectedSlot(
+        InputStep step,
+        InputSettings settings,
+        InputBindingProcessors processors,
+        InputConsumedState consumed,
+        bool wasPreviouslyDown)
+    {
+        InputStepSample best = default;
+
+        for (var slot = 0; slot < Gamepads.MaxSlots; slot++)
+        {
+            if (!gamepads.IsConnected(slot))
+                continue;
+
+            var sample = SampleMappedSlot(step, slot, settings, processors, consumed, wasPreviouslyDown);
+            var strongerScalar = MathF.Abs(sample.Scalar) > MathF.Abs(best.Scalar);
+            var strongerVector = sample.Vector.LengthSquared > best.Vector.LengthSquared;
+            var isStronger = strongerScalar || strongerVector;
+
+            if (sample.Pressed || sample.Down)
+            {
+                if ((!best.Pressed && !best.Down) || (sample.Pressed && !best.Pressed) || isStronger)
+                    best = sample;
+            }
+            else if (!best.Down && !best.Pressed && (sample.Released || isStronger))
+                best = sample;
+        }
+
+        return best;
+    }
+
+    private InputStepSample SampleMappedSlot(
+        InputStep step,
+        int slot,
+        InputSettings settings,
+        InputBindingProcessors processors,
+        InputConsumedState consumed,
+        bool wasPreviouslyDown)
+    {
         if (step.ChordButton != GamepadButtons.None && !gamepads.IsButtonDown(slot, step.ChordButton))
             return default;
 
@@ -37,8 +83,8 @@ internal class InputStepGamepadEvaluator(Gamepads gamepads, InputDeviceTracker d
         {
             InputSourceKind.GamepadButton => SampleButton(step, slot, consumed),
             InputSourceKind.GamepadAxis or InputSourceKind.GamepadAxisPositive or InputSourceKind.GamepadAxisNegative =>
-                SampleAxis(step, slot, settings, consumed, wasPreviouslyDown),
-            InputSourceKind.GamepadStick => SampleStick(step, slot, settings, consumed),
+                SampleAxis(step, slot, settings, processors, consumed, wasPreviouslyDown),
+            InputSourceKind.GamepadStick => SampleStick(step, slot, settings, processors, consumed),
             _ => default
         };
     }
@@ -57,7 +103,12 @@ internal class InputStepGamepadEvaluator(Gamepads gamepads, InputDeviceTracker d
     }
 
     private InputStepSample SampleAxis(
-        InputStep step, int slot, InputSettings settings, InputConsumedState consumed, bool wasPreviouslyDown)
+        InputStep step,
+        int slot,
+        InputSettings settings,
+        InputBindingProcessors processors,
+        InputConsumedState consumed,
+        bool wasPreviouslyDown)
     {
         var axis = (GamepadAxis)step.Code;
 
@@ -68,15 +119,18 @@ internal class InputStepGamepadEvaluator(Gamepads gamepads, InputDeviceTracker d
 
         if (axis is GamepadAxis.LeftTrigger or GamepadAxis.RightTrigger)
         {
+            var trig = processors.DeadzoneInner.HasValue || processors.DeadzoneOuter.HasValue
+                ? InputMath.RescaleAxis(raw, processors.DeadzoneInner ?? 0f, processors.DeadzoneOuter ?? 1f)
+                : raw;
             var active = InputMath.EvaluateTriggerHysteresis(
-                raw, wasPreviouslyDown, settings.Gamepad.TriggerThreshold.X, settings.Gamepad.TriggerThreshold.Y);
-            return new(active, active && !wasPreviouslyDown, !active && wasPreviouslyDown, false, raw, Vec2.Zero, slot, false);
+                trig, wasPreviouslyDown, settings.Gamepad.TriggerThreshold.X, settings.Gamepad.TriggerThreshold.Y);
+            return new(active, active && !wasPreviouslyDown, !active && wasPreviouslyDown, false, trig, Vec2.Zero, slot, false);
         }
 
         var dz = axis is GamepadAxis.LeftX or GamepadAxis.LeftY
             ? settings.Gamepad.LeftStickDeadzone
             : settings.Gamepad.RightStickDeadzone;
-        var scaled = InputMath.RescaleAxis(raw, dz.X, dz.Y);
+        var scaled = InputMath.RescaleAxis(raw, processors.DeadzoneInner ?? dz.X, processors.DeadzoneOuter ?? dz.Y);
 
         if (step.Source == InputSourceKind.GamepadAxisPositive)
         {
@@ -95,7 +149,8 @@ internal class InputStepGamepadEvaluator(Gamepads gamepads, InputDeviceTracker d
         return new(scaled != 0f, false, false, false, scaled, Vec2.Zero, slot, false);
     }
 
-    private InputStepSample SampleStick(InputStep step, int slot, InputSettings settings, InputConsumedState consumed)
+    private InputStepSample SampleStick(
+        InputStep step, int slot, InputSettings settings, InputBindingProcessors processors, InputConsumedState consumed)
     {
         var isLeft = step.Code == 0;
         var axisX = isLeft ? GamepadAxis.LeftX : GamepadAxis.RightX;
@@ -106,7 +161,9 @@ internal class InputStepGamepadEvaluator(Gamepads gamepads, InputDeviceTracker d
 
         var raw = new Vec2(gamepads.Axis(slot, axisX), gamepads.Axis(slot, axisY));
         var dz = isLeft ? settings.Gamepad.LeftStickDeadzone : settings.Gamepad.RightStickDeadzone;
-        var processed = InputMath.ApplyDeadzone(raw, dz.X, dz.Y, settings.Gamepad.DeadzoneMode);
+        var inner = processors.DeadzoneInner ?? dz.X;
+        var outer = processors.DeadzoneOuter ?? dz.Y;
+        var processed = InputMath.ApplyDeadzone(raw, inner, outer, settings.Gamepad.DeadzoneMode);
         return new(processed != Vec2.Zero, false, false, false, processed.Length, processed, slot, false);
     }
 

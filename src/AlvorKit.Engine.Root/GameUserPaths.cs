@@ -8,14 +8,14 @@ public class GameUserPaths
     /// <summary>Gets the root user-data directory for the game.</summary>
     public string RootDirectory => rootDirectory;
 
-    /// <summary>Gets the path to the persisted window configuration file (<c>window.toml</c>).</summary>
-    public string WindowConfigPath => Path.Combine(rootDirectory, "window.toml");
+    /// <summary>Gets the path to the persisted window configuration file (<c>Window.toml</c>).</summary>
+    public string WindowConfigPath => Path.Combine(rootDirectory, "Window.toml");
 
-    /// <summary>Gets the path to the persisted control bindings file (<c>controls.toml</c>).</summary>
-    public string ControlsConfigPath => Path.Combine(rootDirectory, "controls.toml");
+    /// <summary>Gets the path to the persisted control bindings file (<c>Controls.toml</c>).</summary>
+    public string ControlsConfigPath => Path.Combine(rootDirectory, "Controls.toml");
 
-    /// <summary>Gets the path to the game settings file (<c>settings.toml</c>).</summary>
-    public string SettingsPath => Path.Combine(rootDirectory, "settings.toml");
+    /// <summary>Gets the path to the game settings file (<c>Settings.toml</c>).</summary>
+    public string SettingsPath => Path.Combine(rootDirectory, "Settings.toml");
 
     /// <summary>Gets the default savegames directory (<c>Saves</c>).</summary>
     public string SavesDirectory => Path.Combine(rootDirectory, "Saves");

@@ -570,7 +570,7 @@ public class PlayerMovement(GameControls controls)
 
 Attach `new InputConfigSetup(paths.ControlsConfigPath)` in the release
 launcher (`src/<Game>/Program.cs`) using `GameUserPaths` so user overrides
-persist in `Documents/My Games/<Game>/controls.toml`, while keeping `.Dev`
+persist in `Documents/My Games/<Game>/Controls.toml`, while keeping `.Dev`
 launchers defaults-only. See [`InputAndControls.md`](InputAndControls.md).
 
 ## Unloading

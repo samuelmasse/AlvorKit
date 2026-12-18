@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Opt-in root setup that loads, materializes, reconciles, and persists <c>controls.toml</c>.</summary>
+/// <summary>Opt-in root setup that loads, materializes, reconciles, and persists <c>Controls.toml</c>.</summary>
 /// <param name="filePath">Path to the persisted controls TOML file (typically <c>GameUserPaths.ControlsConfigPath</c>).</param>
 public class InputConfigSetup(string filePath) : IRootSetup
 {

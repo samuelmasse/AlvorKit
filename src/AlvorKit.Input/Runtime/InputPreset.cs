@@ -7,7 +7,7 @@ public class InputPreset
     private readonly string displayName;
     private readonly Dictionary<InputActionId, InputBinding[]> bindings;
 
-    /// <summary>Gets the canonical preset identifier stored in <c>controls.toml</c>.</summary>
+    /// <summary>Gets the canonical preset identifier.</summary>
     public string Name => name;
 
     /// <summary>Gets the human-readable preset name shown in settings menus.</summary>

@@ -251,6 +251,126 @@ public class InputActionsEvaluationTest
         Assert.AreEqual(new Vec2(1f, 0f), p2Val);
     }
 
+    /// <summary>Paired analog triggers preserve smooth float pressure and per-binding deadzone/curve/invert overrides apply.</summary>
+    [TestMethod]
+    public void AnalogTriggerCompositesAndBindingProcessors_Work()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var throttle = actions.DefineAxis(
+            "Gameplay", "Throttle", "Throttle",
+            InputBinding.Axis(InputStep.GamepadAxis(GamepadAxis.LeftTrigger), InputStep.GamepadAxis(GamepadAxis.RightTrigger)));
+        var tunedStick = actions.DefineVector2(
+            "Gameplay", "TunedStick", "Tuned Stick",
+            InputBinding.Stick(GamepadStick.Left).WithProcessors(new(1f, true, 0.05f, 1f, 2f, null)));
+
+        host.GamepadInfos[0] = new(0, true, true, "Xbox Controller", "000000005e0400000000000000000000", GamepadGlyphStyle.Xbox);
+
+        var throttleVal = 0f;
+        var stickVal = Vec2.Zero;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            throttleVal = throttle.Value;
+            stickVal = tunedStick.Value;
+        };
+
+        // 50% right trigger gives +0.5 (not snapped to 1.0), and 0.2/0.8 blends smoothly to +0.6.
+        host.Gamepads[0] = new(GamepadButtons.None, (0.525f, 0f), default, 0f, 0.5f);
+        host.RaiseUpdate();
+        Assert.AreEqual(0.5f, throttleVal, 0.001f);
+
+        // Stick at 0.525 with DeadzoneInner=0.05 -> rescaled 0.5 -> Curve=2 -> 0.25 -> Invert -> -0.25.
+        Assert.AreEqual(-0.25f, stickVal.X, 0.01f);
+
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0.2f, 0.8f);
+        host.RaiseUpdate();
+        Assert.AreEqual(0.6f, throttleVal, 0.001f);
+    }
+
+    /// <summary>Shift+WASD boosts camera movement while Ctrl+S triggers a chord action without moving the camera.</summary>
+    [TestMethod]
+    public void WasdCameraWithShiftBoostAndCtrlSChord_DoesNotConflict()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var move = actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd());
+        var fast = actions.DefineDigital(
+            "Gameplay", "CameraFast", "Fast Camera", "Gameplay", 0,
+            InputActionOptions.DefaultHold, InputBinding.Modifier(InputModifierMask.Shift));
+        var quickSave = actions.DefineDigital("Gameplay", "QuickSave", "Quick Save", InputBinding.Key(Keys.S, InputModifierMask.Control));
+
+        var observedMove = Vec2.Zero;
+        var observedFast = false;
+        var observedSave = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            observedMove = move.Value;
+            observedFast = fast.IsDown;
+            observedSave = quickSave.WasPressed;
+        };
+
+        // Shift + W -> both CameraFast and Move fire cleanly.
+        host.RaiseKeyDown(Keys.LeftShift);
+        host.RaiseKeyDown(Keys.W);
+        host.RaiseUpdate();
+        Assert.IsTrue(observedFast);
+        Assert.AreEqual(new Vec2(0f, -1f), observedMove);
+        Assert.IsFalse(observedSave);
+
+        host.RaiseKeyUp(Keys.W);
+        host.RaiseKeyUp(Keys.LeftShift);
+        host.RaiseUpdate();
+
+        // Ctrl + S -> QuickSave fires and consumes S so Move stays zero.
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseKeyDown(Keys.S);
+        host.RaiseUpdate();
+        Assert.IsTrue(observedSave);
+        Assert.AreEqual(Vec2.Zero, observedMove);
+        Assert.IsFalse(observedFast);
+    }
+
+    /// <summary>Multiplayer routing maps connected controllers in order across OS slot gaps and lets any player pause.</summary>
+    [TestMethod]
+    public void MultiplayerRouting_ConnectedOrderAndSharedAnyPlayerActions_Work()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        actions.SetPlayerRouting(0, InputPlayerRouting.KeyboardAndGamepad(0));
+        actions.SetPlayerRouting(1, InputPlayerRouting.KeyboardAndGamepad(1));
+
+        var left = actions.DefineAxis("Match", "Left", "Left Paddle", "Match", 0, InputActionOptions.DefaultAxis,
+            InputBinding.GamepadAxis(GamepadAxis.LeftY)).WithLabels("up", "down");
+        var right = actions.DefineAxis("Match", "Right", "Right Paddle", "Match", 1, InputActionOptions.DefaultAxis,
+            InputBinding.GamepadAxis(GamepadAxis.LeftY)).WithLabels("up", "down");
+        var pause = actions.DefineDigital("Match", "Pause", "Pause", InputBinding.Gamepad(GamepadButtons.Start));
+
+        // Simulate OS gap: controllers connected at slot 0 and slot 2 (slot 1 empty).
+        host.Gamepads[0] = new(GamepadButtons.None, (0f, -1f), default, 0f, 0f);
+        host.Gamepads[2] = new(GamepadButtons.Start, (0f, 1f), default, 0f, 0f);
+
+        var leftVal = 0f;
+        var rightVal = 0f;
+        var paused = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            leftVal = left.Value;
+            rightVal = right.Value;
+            paused |= pause.WasPressed;
+        };
+        host.RaiseUpdate();
+
+        Assert.AreEqual(-1f, leftVal, 0.001f);
+        Assert.AreEqual(1f, rightVal, 0.001f);
+        Assert.IsTrue(paused);
+    }
+
     /// <summary>Per-frame InputActions.Update executes with zero managed heap allocations after warm-up.</summary>
     [TestMethod]
     public void UpdateHotPath_DoesNotAllocate()

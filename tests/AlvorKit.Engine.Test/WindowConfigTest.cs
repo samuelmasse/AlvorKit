@@ -68,9 +68,12 @@ public class WindowConfigTest
         var fullscreen = new WindowConfig(WindowState.Fullscreen, "DELL U2723QE", 1, null, null, VSyncMode.On, 144, 15);
         var toml = WindowConfigStore.Serialize(fullscreen);
 
-        Assert.IsFalse(toml.Contains("Width", StringComparison.Ordinal));
-        Assert.IsFalse(toml.Contains("Height", StringComparison.Ordinal));
-        Assert.IsFalse(toml.Contains("X =", StringComparison.Ordinal));
+        Assert.IsFalse(toml.Contains("AlvorKit", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(toml.Contains('\u2014'));
+        StringAssert.Contains(toml, "# Reference: valid Window.toml values");
+        Assert.IsFalse(toml.Contains("\nWidth =", StringComparison.Ordinal));
+        Assert.IsFalse(toml.Contains("\nHeight =", StringComparison.Ordinal));
+        Assert.IsFalse(toml.Contains("\nX =", StringComparison.Ordinal));
         Assert.IsTrue(WindowConfigStore.TryParse(toml, out var parsed));
         Assert.AreEqual(WindowState.Fullscreen, parsed.Mode);
         Assert.AreEqual("DELL U2723QE", parsed.Monitor);
@@ -113,7 +116,7 @@ public class WindowConfigTest
     {
         using var workspace = TempWorkspace.Create("WindowConfig");
         using var logs = new LogRuntime(TextWriter.Null);
-        var file = workspace.PathFor("window.toml");
+        var file = workspace.PathFor("Window.toml");
         WindowMonitorArea[] monitors = [new("Primary", 0, (0, 0), (1920, 1040))];
         var frame = new WindowFrameInsets(8, 31, 8, 8);
         var glfw1 = new WindowConfigTestGlfw(monitors, frame, (200, 120), (1200, 700));
@@ -165,7 +168,7 @@ public class WindowConfigTest
     {
         using var workspace = TempWorkspace.Create("WindowConfig");
         using var logs = new LogRuntime(TextWriter.Null);
-        var file = workspace.PathFor("window.toml");
+        var file = workspace.PathFor("Window.toml");
         WindowMonitorArea[] monitors =
         [
             new("Primary", 0, (0, 0), (1920, 1040)),
@@ -186,7 +189,7 @@ public class WindowConfigTest
 
             var toml = File.ReadAllText(file);
             Assert.IsTrue(toml.Contains("Mode = \"Fullscreen\"", StringComparison.Ordinal));
-            Assert.IsFalse(toml.Contains("Width", StringComparison.Ordinal));
+            Assert.IsFalse(toml.Contains("\nWidth =", StringComparison.Ordinal));
         }
         finally
         {
@@ -226,7 +229,7 @@ public class WindowConfigTest
     {
         using var workspace = TempWorkspace.Create("WindowConfig");
         using var logs = new LogRuntime(TextWriter.Null);
-        var file = workspace.PathFor("window.toml");
+        var file = workspace.PathFor("Window.toml");
         WindowMonitorArea[] monitors = [new("Primary", 0, (0, 0), (1920, 1040))];
         var frame = new WindowFrameInsets(8, 31, 8, 8);
         var glfw = new WindowConfigTestGlfw(monitors, frame, (200, 120), (1200, 700));
@@ -259,7 +262,7 @@ public class WindowConfigTest
     {
         using var workspace = TempWorkspace.Create("WindowConfig");
         using var logs = new LogRuntime(TextWriter.Null);
-        var file = workspace.WriteFile("window.toml", "Mode = \"Broken\"\n");
+        var file = workspace.WriteFile("Window.toml", "Mode = \"Broken\"\n");
         WindowMonitorArea[] monitors = [new("Primary", 0, (0, 0), (1920, 1040))];
         var glfw = new WindowConfigTestGlfw(monitors, new(8, 31, 8, 8), (240, 130), (1440, 780));
 
@@ -287,7 +290,7 @@ public class WindowConfigTest
 
         using var workspace = TempWorkspace.Create("WindowConfig");
         using var logs = new LogRuntime(TextWriter.Null);
-        var file = workspace.PathFor("sub", "window.toml");
+        var file = workspace.PathFor("sub", "Window.toml");
         WindowMonitorArea[] monitors = [new("Primary", 0, (0, 0), (1920, 1040))];
         var glfw = new WindowConfigTestGlfw(monitors, new(0, 0, 0, 0), (160, 100), (1280, 720));
 
@@ -303,10 +306,15 @@ public class WindowConfigTest
             root.Add(new RootScreen(loop));
 
             new WindowConfigSetup(file).Apply(root);
+            Assert.IsTrue(File.Exists(file));
+            StringAssert.Contains(File.ReadAllText(file), "# Reference: valid Window.toml values");
+
             root.Get<RootUnload>().Run();
 
             Assert.IsTrue(File.Exists(file));
-            Assert.IsTrue(WindowConfigStore.TryParse(File.ReadAllText(file), out var saved));
+            var savedToml = File.ReadAllText(file);
+            StringAssert.Contains(savedToml, "# Reference: valid Window.toml values");
+            Assert.IsTrue(WindowConfigStore.TryParse(savedToml, out var saved));
             Assert.AreEqual(WindowState.Normal, saved.Mode);
         }
         finally

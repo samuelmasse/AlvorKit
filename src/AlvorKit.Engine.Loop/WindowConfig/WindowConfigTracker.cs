@@ -61,6 +61,21 @@ internal class WindowConfigTracker(
         host.Resize += OnWindowResized;
     }
 
+    /// <summary>Creates <c>Window.toml</c> on first launch if it does not yet exist.</summary>
+    internal void MaterializeIfMissing()
+    {
+        if (File.Exists(filePath))
+            return;
+
+        if (TrySnapshotMonitors(out var primaryIndex))
+            CaptureLiveState(primaryIndex);
+
+        var config = BuildConfigToSave();
+
+        if (config != null)
+            WriteAtomic(config);
+    }
+
     /// <summary>Detaches event handlers and persists the final non-minimized window configuration to disk.</summary>
     internal void Save()
     {
@@ -71,9 +86,12 @@ internal class WindowConfigTracker(
 
         var config = BuildConfigToSave();
 
-        if (config == null)
-            return;
+        if (config != null)
+            WriteAtomic(config);
+    }
 
+    private void WriteAtomic(WindowConfig config)
+    {
         try
         {
             var directory = Path.GetDirectoryName(filePath);
@@ -81,7 +99,9 @@ internal class WindowConfigTracker(
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
 
-            File.WriteAllText(filePath, WindowConfigStore.Serialize(config));
+            var temp = filePath + ".tmp";
+            File.WriteAllText(temp, WindowConfigStore.Serialize(config), Encoding.UTF8);
+            File.Move(temp, filePath, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

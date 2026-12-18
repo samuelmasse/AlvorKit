@@ -9,9 +9,9 @@ public class InputConfigAndEngineShortcutsTest
     {
         var standard = new GameUserPaths("TestGame");
         StringAssert.EndsWith(standard.RootDirectory, Path.Combine("My Games", "TestGame"));
-        Assert.AreEqual(Path.Combine(standard.RootDirectory, "window.toml"), standard.WindowConfigPath);
-        Assert.AreEqual(Path.Combine(standard.RootDirectory, "controls.toml"), standard.ControlsConfigPath);
-        Assert.AreEqual(Path.Combine(standard.RootDirectory, "settings.toml"), standard.SettingsPath);
+        Assert.AreEqual(Path.Combine(standard.RootDirectory, "Window.toml"), standard.WindowConfigPath);
+        Assert.AreEqual(Path.Combine(standard.RootDirectory, "Controls.toml"), standard.ControlsConfigPath);
+        Assert.AreEqual(Path.Combine(standard.RootDirectory, "Settings.toml"), standard.SettingsPath);
         Assert.AreEqual(Path.Combine(standard.RootDirectory, "Saves"), standard.SavesDirectory);
 
         var explicitRoot = GameUserPaths.FromRoot(Path.Combine(Path.GetTempPath(), "alvor-test-paths"));
@@ -26,7 +26,8 @@ public class InputConfigAndEngineShortcutsTest
         var loop = new WindowLoop(host);
         var actions = new RootInputActions(loop);
         actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left));
-        actions.DefineAxis("Gameplay", "Zoom", "Zoom", InputBinding.Axis(Keys.Minus, Keys.Equal), InputBinding.WheelY(InputModifierMask.Control));
+        actions.DefineAxis("Gameplay", "Zoom", "Zoom", InputBinding.Axis(Keys.Minus, Keys.Equal), InputBinding.WheelY(InputModifierMask.Control))
+            .WithLabels("out", "in");
         actions.DefineDigital(
             "Gameplay", "Crouch", "Crouch", "Gameplay", 0,
             InputActionOptions.DefaultHold with { Behavior = InputBehaviorMode.Toggle },
@@ -44,9 +45,26 @@ public class InputConfigAndEngineShortcutsTest
 
         var exported = actions.ExportDocument();
         var toml = InputConfigStore.Serialize(exported);
+        Assert.IsFalse(toml.Contains("AlvorKit", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(toml.Contains('\u2014'));
+        Assert.IsFalse(toml.Contains("Schema =", StringComparison.Ordinal));
+        Assert.IsFalse(toml.Contains("Preset =", StringComparison.Ordinal));
+        StringAssert.Contains(toml, "[Actions.Gameplay]");
+        StringAssert.Contains(toml, "[Actions.Engine]");
+        StringAssert.Contains(toml, "[Settings]");
+        StringAssert.Contains(toml, "# Reference: complete Controls.toml guide and valid input names");
+        StringAssert.Contains(toml, "# Zoom | 1D Axis (Negative = out, Positive = in) | Permissive modifiers");
+        StringAssert.Contains(toml, "# Crouch | Button (Toggle) | Permissive modifiers");
+        Assert.IsFalse(toml.Contains("[Players]", StringComparison.Ordinal));
+        Assert.IsFalse(toml.Contains("| Player", StringComparison.Ordinal));
+        Assert.IsFalse(toml.Contains("| Any player", StringComparison.Ordinal));
+        Assert.IsTrue(toml.IndexOf("[Actions.Gameplay]", StringComparison.Ordinal) < toml.IndexOf("[Actions.Engine]", StringComparison.Ordinal));
+        Assert.IsTrue(toml.IndexOf("[Actions.Engine]", StringComparison.Ordinal) < toml.IndexOf("[Settings]", StringComparison.Ordinal));
         StringAssert.Contains(toml, "ToggleVSync = []");
         StringAssert.Contains(toml, "Ctrl+Key.K, Key.A");
-        StringAssert.Contains(toml, "glyph_style = \"PlayStation\"");
+        StringAssert.Contains(toml, "GlyphStyle = \"PlayStation\"");
+        StringAssert.Contains(toml, "Up = \"Key.W\"");
+        StringAssert.Contains(toml, "Negative = \"Key.Minus\"");
 
         var diagnostics = new List<InputConfigDiagnostic>();
         Assert.IsTrue(InputConfigStore.TryParse(toml, diagnostics, out var parsed));
@@ -56,16 +74,59 @@ public class InputConfigAndEngineShortcutsTest
         Assert.AreEqual(0, parsed.Actions[new("Engine", "ToggleVSync")].Bindings.Length);
         Assert.AreEqual(InputBehaviorMode.Toggle, parsed.Actions[new("Gameplay", "Crouch")].Behavior);
         Assert.AreEqual(2, parsed.Actions[new("Gameplay", "Move")].Bindings.Length);
+        Assert.AreEqual(2, parsed.Actions[new("Gameplay", "Zoom")].Bindings.Length);
 
         // Invalid token produces diagnostic without crashing parse.
         var badToml = """
-            [actions.Gameplay]
+            [Actions.Gameplay]
             Jump = ["Key.NotARealKey", "Key.Space"]
             """;
         Assert.IsTrue(InputConfigStore.TryParse(badToml, diagnostics, out var partial));
         Assert.AreEqual(1, diagnostics.Count);
         Assert.AreEqual(1, partial.Actions[new("Gameplay", "Jump")].Bindings.Length);
         Assert.AreEqual(InputBinding.Key(Keys.Space), partial.Actions[new("Gameplay", "Jump")].Bindings[0]);
+    }
+
+    /// <summary>Multiplayer games emit [Players] and player ownership comments, and honor loaded [Players] overrides.</summary>
+    [TestMethod]
+    public void InputConfigStore_MultiplayerPlayersSection_RoundTripsAndOverridesDefaults()
+    {
+        var host = new FakeWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new RootInputActions(loop);
+        actions.SetPlayerRouting(0, InputPlayerRouting.KeyboardAndGamepad(0));
+        actions.SetPlayerRouting(1, InputPlayerRouting.KeyboardAndGamepad(1));
+        actions.DefineAxis("Match", "LeftPaddle", "Left Paddle", "Match", 0, InputActionOptions.DefaultAxis,
+            InputBinding.Axis(Keys.W, Keys.S)).WithLabels("up", "down");
+        actions.DefineAxis("Match", "RightPaddle", "Right Paddle", "Match", 1, InputActionOptions.DefaultAxis,
+            InputBinding.Axis(Keys.Up, Keys.Down)).WithLabels("up", "down");
+        actions.DefineDigital("Match", "Pause", "Pause", InputBinding.Key(Keys.Escape));
+
+        var toml = InputConfigStore.Serialize(actions.ExportDocument());
+        StringAssert.Contains(toml, "[Players]");
+        StringAssert.Contains(toml, "Player1 = \"KeyboardAndGamepad1\"");
+        StringAssert.Contains(toml, "Player2 = \"KeyboardAndGamepad2\"");
+        StringAssert.Contains(toml, "# Left Paddle | 1D Axis (Negative = up, Positive = down) | Player 1 | Permissive modifiers");
+        StringAssert.Contains(toml, "# Right Paddle | 1D Axis (Negative = up, Positive = down) | Player 2 | Permissive modifiers");
+        StringAssert.Contains(toml, "# Pause | Button | Any player | Exact modifiers");
+
+        // User reassigns Player 1 to KeyboardMouse and Player 2 to Gamepad1 before game sets defaults.
+        var customToml = """
+            [Players]
+            Player1 = "KeyboardMouse"
+            Player2 = "Gamepad1"
+            """;
+        var diagnostics = new List<InputConfigDiagnostic>();
+        Assert.IsTrue(InputConfigStore.TryParse(customToml, diagnostics, out var loaded));
+        Assert.AreEqual(0, diagnostics.Count);
+
+        var fresh = new RootInputActions(loop);
+        fresh.ApplyDocument(loaded);
+        fresh.SetPlayerRouting(0, InputPlayerRouting.KeyboardAndGamepad(0));
+        fresh.SetPlayerRouting(1, InputPlayerRouting.KeyboardAndGamepad(1));
+
+        Assert.AreEqual(InputPlayerRouting.KeyboardMouseOnly, fresh.PlayerRoutings[0]);
+        Assert.AreEqual(InputPlayerRouting.GamepadOnly(0), fresh.PlayerRoutings[1]);
     }
 
     /// <summary>EngineShortcutsSetup toggles fullscreen and VSync, supports FullscreenOnly, and yields to TextEntry context.</summary>
@@ -110,12 +171,12 @@ public class InputConfigAndEngineShortcutsTest
         Assert.AreEqual(VSyncMode.On, screen.VSyncMode);
     }
 
-    /// <summary>InputConfigTracker materializes controls.toml on first run and reloads manual user edits.</summary>
+    /// <summary>InputConfigTracker materializes Controls.toml on first run and reloads manual user edits.</summary>
     [TestMethod]
     public void InputConfigTracker_MaterializesAndReloadsControlsToml()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), $"alvor-controls-{Guid.NewGuid():N}");
-        var path = Path.Combine(tempDir, "controls.toml");
+        var path = Path.Combine(tempDir, "Controls.toml");
 
         try
         {
@@ -133,19 +194,26 @@ public class InputConfigAndEngineShortcutsTest
             Assert.IsTrue(File.Exists(path));
             StringAssert.Contains(File.ReadAllText(path), "Key.Space");
 
-            // User edits controls.toml outside compiled code!
+            // User edits Controls.toml outside compiled code (including a custom comment).
             File.WriteAllText(path, """
-                schema = 1
-                preset = "default"
-
-                [actions.Gameplay]
+                # My custom note
+                [Actions.Gameplay]
                 Jump = ["Key.E", "Pad.A"]
                 """);
 
             Assert.IsTrue(tracker.Reload());
+            tracker.Update(0.016);
+            StringAssert.Contains(File.ReadAllText(path), "# My custom note");
             Assert.AreEqual(2, jump.Definition.Bindings.Length);
             Assert.AreEqual(InputBinding.Key(Keys.E), jump.Definition.Bindings[0]);
             Assert.AreEqual(InputBinding.Gamepad(GamepadButtons.A), jump.Definition.Bindings[1]);
+
+            // Rebinding in-game saves updated binding with full built-in docs and reference intact.
+            actions.SetBindings(jump.Id, InputBinding.Key(Keys.F));
+            tracker.Update(0.016);
+            var savedText = File.ReadAllText(path);
+            StringAssert.Contains(savedText, "Jump = [\"Key.F\"]");
+            StringAssert.Contains(savedText, "# Reference: complete Controls.toml guide and valid input names");
         }
         finally
         {
