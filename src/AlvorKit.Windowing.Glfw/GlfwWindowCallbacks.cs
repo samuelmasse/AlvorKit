@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Registers GLFW callbacks and translates their payloads into AlvorKit window events.</summary>
 [ExcludeFromCodeCoverage]
-internal sealed class GlfwWindowCallbacks(
+internal class GlfwWindowCallbacks(
     Glfw glfw,
     GlfwWindow window,
     Action closing,
@@ -17,41 +17,44 @@ internal sealed class GlfwWindowCallbacks(
     Action<bool> focus,
     Action<bool> iconify,
     Action<bool> maximize,
-    Action<WindowTextInputEvent> textInput)
+    Action<WindowTextInputEvent> textInput,
+    Action<int, bool> gamepadConnection)
 {
     /// <summary>Installs the callbacks used by <see cref="GlfwWindowHost"/>.</summary>
     internal void Register()
     {
         glfw.SetWindowCloseCallback(window, (_) => closing());
         glfw.SetWindowPosCallback(window, (_, x, y) => move(new((x, y))));
-        glfw.SetFramebufferSizeCallback(window, (_, width, height) => resize(new((((uint)width), ((uint)height)))));
+        glfw.SetFramebufferSizeCallback(window, (_, width, height) => resize(new(((uint)width, (uint)height))));
         glfw.SetWindowFocusCallback(window, (_, focused) => focus(focused != 0));
         glfw.SetWindowIconifyCallback(window, (_, iconified) => iconify(iconified != 0));
         glfw.SetWindowMaximizeCallback(window, (_, maximized) => maximize(maximized != 0));
         glfw.SetCursorPosCallback(window, (_, x, y) => mouseMove(new(((float)x, (float)y))));
         glfw.SetScrollCallback(window, (_, x, y) => mouseWheel(new(((float)x, (float)y))));
         glfw.SetMouseButtonCallback(window, (_, button, action, _) => AcceptMouseButton(button, action));
-        glfw.SetKeyCallback(window, (_, key, _, action, _) => AcceptKey(key, action));
+        glfw.SetKeyCallback(window, (_, key, scancode, action, mods) => AcceptKey(key, scancode, action, mods));
         glfw.SetCharCallback(window, (_, codepoint) => textInput(new(new((int)codepoint))));
+        glfw.SetJoystickCallback((jid, connection) => gamepadConnection((int)jid, connection == GlfwConnectionEvent.Connected));
     }
 
-    /// <summary>Raises an AlvorKit mouse-button event for GLFW press and release actions.</summary>
     private void AcceptMouseButton(GlfwMouseButton button, GlfwInputAction action)
     {
         var mapped = (MouseButton)(int)button;
+
         if (action == GlfwInputAction.Press)
             mouseDown(new(mapped));
         else if (action == GlfwInputAction.Release)
             mouseUp(new(mapped));
     }
 
-    /// <summary>Raises an AlvorKit key event for GLFW press, repeat, and release actions.</summary>
-    private void AcceptKey(GlfwKey key, GlfwInputAction action)
+    private void AcceptKey(GlfwKey key, int scancode, GlfwInputAction action, GlfwKeyModifier mods)
     {
         var mapped = (Keys)(int)key;
+        var mappedMods = (KeyModifiers)(int)mods;
+
         if (action == GlfwInputAction.Press || action == GlfwInputAction.Repeat)
-            keyDown(new(mapped, action == GlfwInputAction.Repeat));
+            keyDown(new(mapped, scancode, mappedMods, action == GlfwInputAction.Repeat));
         else if (action == GlfwInputAction.Release)
-            keyUp(new(mapped, false));
+            keyUp(new(mapped, scancode, mappedMods, false));
     }
 }

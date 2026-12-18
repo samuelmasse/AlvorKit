@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Windowing\AlvorKit.Windowing.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Globalization" />
+        <InternalsVisibleTo Include="AlvorKit.Input.Test" />
+        <InternalsVisibleTo Include="AlvorKit.Engine.Frontend" />
+        <InternalsVisibleTo Include="AlvorKit.Engine.UI" />
+    </ItemGroup>
+
+</Project>

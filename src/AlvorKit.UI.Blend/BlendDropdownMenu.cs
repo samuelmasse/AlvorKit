@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Builds independent popup layers; mount each above its fields.</summary>
-public class BlendDropdownMenu(Keyboard keyboard, BlendStyle s)
+public class BlendDropdownMenu(UiFocus focus, UiInputMap uiInput, BlendStyle s)
 {
     /// <summary>Mounts a popup and returns the handle that its dropdown fields share.</summary>
     public BlendDropdownHandle Create(EntMut root)
@@ -11,7 +11,7 @@ public class BlendDropdownMenu(Keyboard keyboard, BlendStyle s)
         Node(panel, out var options)
             .SizeRelativeV((1, 1))
             .InnerLayoutV(InnerLayout.VerticalList);
-        var popup = new BlendDropdownHandle(panel);
+        var popup = new BlendDropdownHandle(panel, focus, uiInput.Context);
 
         layer.Mutate()
             .SizeRelativeV((1, 1))
@@ -24,20 +24,26 @@ public class BlendDropdownMenu(Keyboard keyboard, BlendStyle s)
                 if (!popup.IsOpen || popup.SkipOpeningUpdate())
                     return;
 
-                if (keyboard.IsKeyPressed(Keys.Escape))
+                if (uiInput.Cancel.WasPressed)
                 {
+                    uiInput.Cancel.Consume();
                     popup.Close();
                     return;
                 }
 
-                if (keyboard.IsKeyPressedRepeated(Keys.Up))
-                    popup.MoveHighlight(-1);
+                var stepY = uiInput.Navigate.DigitalStep.Y;
 
-                if (keyboard.IsKeyPressedRepeated(Keys.Down))
-                    popup.MoveHighlight(1);
+                if (stepY != 0)
+                {
+                    popup.MoveHighlight(stepY);
+                    uiInput.Navigate.Consume();
+                }
 
-                if (keyboard.IsKeyPressed(Keys.Enter))
+                if (uiInput.Confirm.WasPressed)
+                {
+                    uiInput.Confirm.Consume();
                     popup.Pick(popup.HighlightIndex);
+                }
             });
         {
             panel.Mutate()

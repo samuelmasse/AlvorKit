@@ -8,7 +8,7 @@ internal unsafe class VulkanCubeState(
     VulkanFrameContext frameContext,
     VulkanGraphicsSession session,
     IGraphics2DBackend graphics2D,
-    RootKeyboard keyboard,
+    RootInputActions actions,
     RootScreen screen,
     RootBackbuffer backbuffer,
     RootCanvas canvas,
@@ -26,10 +26,16 @@ internal unsafe class VulkanCubeState(
     private Texture2D texture = null!;
     private float angle = 0.55f;
     private bool paused;
+    private DemoInput controls;
 
     /// <summary>Creates the cube mesh, procedural checker texture, Slang SPIR-V pipeline, and descriptor set.</summary>
     public override void Load()
     {
+        actions.DefineContext("Demo", InputPriority.Gameplay);
+        controls = new(
+            actions.DefineDigital("Demo", "Exit", "Exit", InputBinding.Key(Keys.Escape)),
+            actions.DefineDigital("Demo", "TogglePause", "Pause", InputBinding.Key(Keys.Space)));
+
         var layer = new VkLayer(vkLayer);
         texture = CreateCheckerTexture(graphics2D);
         var vertices = BuildCubeVertices(cube);
@@ -58,16 +64,16 @@ internal unsafe class VulkanCubeState(
         log.Info($"VulkanCube exiting (validation errors: {session.ValidationErrorCount}).");
     }
 
-    /// <summary>Advances cube rotation and processes keyboard controls.</summary>
+    /// <summary>Advances cube rotation and processes demo actions.</summary>
     public override void Update(double delta)
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.Exit.WasPressed)
         {
             screen.Close();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.Space))
+        if (controls.TogglePause.WasPressed)
             paused = !paused;
 
         if (!paused)
@@ -371,6 +377,8 @@ internal unsafe class VulkanCubeState(
             return (setLayout, pool, set, pipelineLayout, pipeline);
         }
     }
+
+    private readonly record struct DemoInput(DigitalAction Exit, DigitalAction TogglePause);
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct CubeVertex(Vec3 Position, Vec3 Color, Vec2 TexCoord);

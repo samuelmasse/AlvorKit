@@ -4,7 +4,7 @@ namespace AlvorKit;
 [Root]
 internal class FastNoise2DemoState(
     FastNoise2GalleryGraphs graphs,
-    RootKeyboard keyboard,
+    RootInputActions actions,
     IGraphics2DBackend graphics,
     RootScreen screen,
     RootBackbuffer backbuffer,
@@ -14,11 +14,19 @@ internal class FastNoise2DemoState(
     private static readonly Vec2u InitialSize = (1100u, 720u);
 
     private FastNoise2Gallery? gallery;
+    private DemoInput controls;
 
-    /// <summary>Creates the first typed gallery graph and shows the demo window.</summary>
+    /// <summary>Creates the first typed gallery graph, defines demo actions, and shows the demo window.</summary>
     public override void Load()
     {
         screen.Size = InitialSize;
+        actions.DefineContext("Demo", InputPriority.Gameplay);
+        controls = new(
+            actions.DefineDigital("Demo", "Exit", "Exit", InputBinding.Key(Keys.Escape)),
+            actions.DefineDigital("Demo", "Next", "Next Node", InputBinding.Key(Keys.Right)),
+            actions.DefineDigital("Demo", "Previous", "Previous Node", InputBinding.Key(Keys.Left)),
+            actions.DefineDigital("Demo", "NextMode", "Next Mode", InputBinding.Key(Keys.Space)),
+            actions.DefineDigital("Demo", "Reseed", "Reseed", InputBinding.Key(Keys.R)));
 
         var database = FastNoise2FeatureCatalog.Load();
         gallery = new(graphs, graphics, InitialSize, database);
@@ -26,47 +34,44 @@ internal class FastNoise2DemoState(
 
         Console.WriteLine(
             "Controls: Left/Right changes node, Space changes generation mode, R reseeds, " +
-            "F11 toggles fullscreen, Esc exits.");
+            "F11 toggles fullscreen, F12 toggles VSync, Esc exits.");
         screen.IsVisible = true;
     }
 
     /// <summary>Drops the preview; cached node values retain noise, and the root GL layer owns graphics resources.</summary>
     public override void Unload() => gallery = null;
 
-    /// <summary>Handles feature, generation-shape, seed, fullscreen, and exit controls.</summary>
+    /// <summary>Handles feature, generation-shape, seed, and exit controls.</summary>
     public override void Update(double delta)
     {
         if (gallery is not { } featureGallery)
             return;
 
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.Exit.WasPressed)
         {
             screen.Close();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.F11))
-            screen.ToggleFullscreen();
-
-        if (keyboard.IsKeyPressed(Keys.Right))
+        if (controls.Next.WasPressed)
         {
             featureGallery.Next();
             LogSelection();
         }
 
-        if (keyboard.IsKeyPressed(Keys.Left))
+        if (controls.Previous.WasPressed)
         {
             featureGallery.Previous();
             LogSelection();
         }
 
-        if (keyboard.IsKeyPressed(Keys.Space))
+        if (controls.NextMode.WasPressed)
         {
             featureGallery.NextMode();
             LogSelection();
         }
 
-        if (keyboard.IsKeyPressed(Keys.R))
+        if (controls.Reseed.WasPressed)
         {
             featureGallery.Reseed();
             LogSelection();
@@ -90,4 +95,11 @@ internal class FastNoise2DemoState(
         if (gallery is { } featureGallery)
             Console.WriteLine(featureGallery.Title);
     }
+
+    private readonly record struct DemoInput(
+        DigitalAction Exit,
+        DigitalAction Next,
+        DigitalAction Previous,
+        DigitalAction NextMode,
+        DigitalAction Reseed);
 }

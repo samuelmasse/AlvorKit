@@ -1,38 +1,46 @@
 namespace AlvorKit;
 
-/// <summary>Controls one mounted popup; fields sharing this handle share its current options and selection.</summary>
+/// <summary>Controls one mounted popup, suppressing background focus traversal and leasing UI input while open.</summary>
 public class BlendDropdownHandle
 {
     private readonly EntMut panel;
-    private EntMut anchor;
-    private IReadOnlyList<BlendDropdownItem>? items;
-    private Action<int>? onPick;
-    private int selectedIndex;
-    private int highlightIndex;
-    private bool openedThisUpdate;
+    private readonly UiFocus focus;
+    private readonly InputContext uiContext;
+    private PopupState state;
 
-    internal EntMut Anchor => anchor;
-    internal IReadOnlyList<BlendDropdownItem> Items => items!;
-    internal int SelectedIndex => selectedIndex;
-    internal int HighlightIndex => highlightIndex;
+    internal EntMut Anchor => state.Anchor;
+    internal IReadOnlyList<BlendDropdownItem> Items => state.Items!;
+    internal int SelectedIndex => state.SelectedIndex;
+    internal int HighlightIndex => state.HighlightIndex;
 
     /// <summary>Gets whether this popup is open.</summary>
-    public bool IsOpen => items != null;
+    public bool IsOpen => state.Items != null;
 
-    internal BlendDropdownHandle(EntMut panel) => this.panel = panel;
+    internal BlendDropdownHandle(EntMut panel, UiFocus focus, InputContext uiContext)
+    {
+        this.panel = panel;
+        this.focus = focus;
+        this.uiContext = uiContext;
+    }
 
     /// <summary>Returns whether this popup is open for the supplied field.</summary>
-    public bool IsOpenFor(EntMut field) => IsOpen && anchor == field;
+    public bool IsOpenFor(EntMut field) => IsOpen && state.Anchor == field;
 
     /// <summary>Opens or replaces this popup's options and requests their preparation before the next layout.</summary>
     public void Open(EntMut anchor, IReadOnlyList<BlendDropdownItem> items, int selectedIndex, Action<int> onPick)
     {
-        this.anchor = anchor;
-        this.items = items;
-        this.onPick = onPick;
-        this.selectedIndex = selectedIndex;
-        highlightIndex = selectedIndex;
-        openedThisUpdate = true;
+        if (!IsOpen)
+        {
+            state.ContextLease = uiContext.Acquire();
+            focus.PushNavigationSuppression();
+        }
+
+        state.Anchor = anchor;
+        state.Items = items;
+        state.OnPick = onPick;
+        state.SelectedIndex = selectedIndex;
+        state.HighlightIndex = selectedIndex;
+        state.OpenedThisUpdate = true;
         panel.Mutate()
             .RefreshCountV(1);
     }
@@ -40,26 +48,44 @@ public class BlendDropdownHandle
     /// <summary>Closes this popup without choosing an option.</summary>
     public void Close()
     {
-        anchor = default;
-        items = null;
-        onPick = null;
+        if (IsOpen)
+        {
+            state.ContextLease.Dispose();
+            focus.PopNavigationSuppression();
+        }
+
+        state.Anchor = default;
+        state.Items = null;
+        state.OnPick = null;
     }
 
     internal bool SkipOpeningUpdate()
     {
-        var skip = openedThisUpdate;
-        openedThisUpdate = false;
+        var skip = state.OpenedThisUpdate;
+        state.OpenedThisUpdate = false;
         return skip;
     }
 
-    internal void Highlight(int index) => highlightIndex = index;
+    internal void Highlight(int index) => state.HighlightIndex = index;
 
-    internal void MoveHighlight(int direction) => highlightIndex = (highlightIndex + direction + items!.Count) % items.Count;
+    internal void MoveHighlight(int direction) =>
+        state.HighlightIndex = (state.HighlightIndex + direction + state.Items!.Count) % state.Items.Count;
 
     internal void Pick(int index)
     {
-        var pick = onPick;
+        var pick = state.OnPick;
         Close();
         pick?.Invoke(index);
+    }
+
+    private struct PopupState
+    {
+        public EntMut Anchor;
+        public IReadOnlyList<BlendDropdownItem>? Items;
+        public Action<int>? OnPick;
+        public InputContextLease ContextLease;
+        public int SelectedIndex;
+        public int HighlightIndex;
+        public bool OpenedThisUpdate;
     }
 }

@@ -1,23 +1,30 @@
 namespace AlvorStarter;
 
-/// <summary>Runs the starter scene, including raw GL, sprite batch drawing, and UI.</summary>
+/// <summary>Runs the starter scene, including raw GL, sprite batch drawing, input actions, and UI.</summary>
 [App]
 public class AppStarterState(
     RootBackbuffer backbuffer,
-    RootKeyboard keyboard,
+    RootInputActions actions,
     RootScreen screen,
     RootUi ui,
     RootBlendUi bl,
+    AppCounter counter,
     AppGlTriangle triangle,
     AppSpriteScene spriteScene,
     AppMainMenu menu) : State
 {
     private EntMut menuNode;
+    private DigitalAction exitAction;
+    private DigitalAction incrementAction;
 
-    /// <summary>Initializes graphics resources and mounts the starter menu.</summary>
+    /// <summary>Initializes starter actions, graphics resources, and the starter menu.</summary>
     public override void Load()
     {
-        screen.IsVSyncEnabled = true;
+        actions.DefineContext("Starter", InputPriority.Gameplay);
+        exitAction = actions.DefineDigital("Starter", "Exit", "Exit", InputBinding.Key(Keys.Escape));
+        incrementAction = actions.DefineDigital(
+            "Starter", "Increment", "Count +1", InputBinding.Key(Keys.Space), InputBinding.Gamepad(GamepadButtons.A));
+
         triangle.Load();
         menuNode = Node(ui.Default.Root)
             .SizeRelativeV((1, 1));
@@ -36,11 +43,14 @@ public class AppStarterState(
         ui.Mouse.Release();
     }
 
-    /// <summary>Updates input and sprite-batch animation state.</summary>
+    /// <summary>Updates action input and sprite-batch animation state.</summary>
     public override void Update(double delta)
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (exitAction.WasPressed)
             screen.Close();
+
+        if (incrementAction.WasPressed)
+            counter.Increment();
 
         spriteScene.Update(delta);
     }

@@ -1,11 +1,11 @@
 namespace AlvorKit;
 
-/// <summary>Owns the dedicated top-most performance overlay UI surface and handles density-cycle hotkey input.</summary>
+/// <summary>Owns the dedicated top-most performance overlay UI surface and handles the rebindable <c>Engine.PerfOverlay</c> action.</summary>
 [Root]
 public class PerfOverlayScript(
     RootCanvas canvas,
     RootUi ui,
-    RootKeyboard keyboard,
+    RootInputActions actions,
     RootPerf perf,
     PerfOverlayOptions options,
     PerfOverlayMenu menu,
@@ -15,10 +15,17 @@ public class PerfOverlayScript(
     public const float SurfaceOrder = 10_000f;
 
     private UiSurface? surface;
+    private DigitalAction cycleAction;
 
     /// <inheritdoc />
     public override void Load()
     {
+        actions.DefineContext(PerfOverlayOptions.ActionContext, InputPriority.Engine);
+        cycleAction = actions.DefineDigital(
+            PerfOverlayOptions.ActionContext,
+            PerfOverlayOptions.ActionName,
+            "Performance Overlay",
+            options.CycleBindings);
         perf.AutoScaleGraph = options.AutoScaleGraph;
         perf.Mode = options.InitialMode;
         surface = ui.Surfaces.Create(ResolveScale, SurfaceOrder);
@@ -32,31 +39,15 @@ public class PerfOverlayScript(
     {
         windowControls.Update();
 
-        if (windowControls.IsEditing || ui.Focus.IsEditingText || perf.IsCapturingInput || perf.SuppressHotkey
-            || options.CycleKey == Keys.Unknown)
-            return;
-
-        if (!keyboard.IsKeyPressed(options.CycleKey))
-            return;
-
-        if (!ModifiersMatch())
-            return;
-
-        perf.CycleMode();
+        if (cycleAction.IsValid && cycleAction.WasPressed)
+            perf.CycleMode();
     }
 
     /// <inheritdoc />
     public override void Unload()
     {
+        windowControls.CancelEdit();
         surface?.Dispose();
         surface = null;
-    }
-
-    private bool ModifiersMatch()
-    {
-        var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-        var ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
-        var alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
-        return shift == options.RequireShift && ctrl == options.RequireControl && alt == options.RequireAlt;
     }
 }

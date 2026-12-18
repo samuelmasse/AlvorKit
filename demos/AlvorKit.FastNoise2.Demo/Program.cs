@@ -9,4 +9,4 @@ if (args is ["--verify"])
 if (args.Length != 0)
     throw new ArgumentException("Usage: AlvorKit.FastNoise2.Demo [--verify]");
 
-RootLoop.Run<FastNoise2DemoState>(new GlfwOpenGLHost());
+RootLoop.Run<FastNoise2DemoState>(new GlfwOpenGLHost(), new EngineShortcutsSetup());

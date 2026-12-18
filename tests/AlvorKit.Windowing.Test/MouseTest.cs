@@ -144,6 +144,30 @@ public class MouseTest
         Assert.AreEqual(new Vec2(0, 0.25f), mouse.Wheel);
     }
 
+    /// <summary>A fast press and release within one frame preserves both pressed and released edges.</summary>
+    [TestMethod]
+    public void Mouse_FastClickBetweenUpdates_PreservesPressAndRelease()
+    {
+        var (host, loop) = WindowingTestFactory.Create();
+        var mouse = new Mouse(loop);
+
+        host.RaiseMouseDown(MouseButton.Left);
+        host.RaiseMouseUp(MouseButton.Left);
+
+        Assert.IsTrue(mouse.IsMainPressed());
+        Assert.IsTrue(mouse.IsMainReleased());
+        Assert.IsTrue(mouse.IsMainUp());
+        Assert.AreEqual(1, mouse.PressedButtons.Length);
+        Assert.AreEqual(1, mouse.ReleasedButtons.Length);
+
+        host.RaiseUpdate();
+
+        Assert.IsFalse(mouse.IsMainPressed());
+        Assert.IsFalse(mouse.IsMainReleased());
+        Assert.AreEqual(0, mouse.PressedButtons.Length);
+        Assert.AreEqual(0, mouse.ReleasedButtons.Length);
+    }
+
     /// <summary>Accumulating and consuming wheel bursts allocates no managed memory after initialization.</summary>
     [TestMethod]
     public void Mouse_Wheel_BurstsDoNotAllocate()

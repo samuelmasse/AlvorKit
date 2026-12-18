@@ -123,5 +123,51 @@ public class BlendUiTest
         Assert.AreEqual(42, number);
         Assert.IsFalse(intField.IsFocusedR);
         Assert.IsFalse(uiFocus.IsEditingText);
+        Assert.IsFalse(h.Actions.TextEntryContext.IsActive);
+    }
+
+    /// <summary>Blend buttons inside a focus scope activate once on Enter/Pad.A and TextField leases TextEntryContext.</summary>
+    [TestMethod]
+    public void BlendButtonInFocusScope_ActivatesOnceAndTextFieldBlocksShortcuts()
+    {
+        using var h = new BlendTestHarness();
+        var uiFocus = h.Root.Get<RootUi>().Focus;
+        var clicks = 0;
+        var text = "abc";
+
+        UiSyntax.Node(h.Ui, out var scope)
+            .SizeRelativeV((1, 1))
+            .IsFocusScopeV(true);
+        UiSyntax.Node(scope, out var button)
+            .Mutate(h.Blend.S.Button)
+            .TextV("Confirm")
+            .OffsetV((20, 20))
+            .OnClickF(() => clicks++);
+        var field = h.Blend.Fields.TextField(scope, new() { Get = () => text, Set = v => text = v });
+        field.Mutate().OffsetV((20, 60));
+
+        var shortcut = h.Actions.DefineDigital("Engine", "ToggleFs", "Fullscreen", InputBinding.Key(Keys.F11));
+        var shortcutHits = 0;
+        h.Tick();
+
+        // Focus button in keyboard mode and press Enter -> must fire ONCE (no double-fire between UiFocus and ActivateOnEnter).
+        uiFocus.Focus(button, true);
+        h.Tick();
+        h.Press(Keys.Enter);
+        Assert.AreEqual(1, clicks);
+
+        // Focusing TextField automatically leases TextEntryContext and blocks Engine shortcuts.
+        uiFocus.Focus(field, true);
+        h.Tick();
+        Assert.IsTrue(h.Actions.TextEntryContext.IsActive);
+        h.Host.RaiseKeyDown(Keys.F11);
+        h.Tick();
+        if (shortcut.WasPressed) shortcutHits++;
+        h.Host.RaiseKeyUp(Keys.F11);
+        h.Tick();
+        Assert.AreEqual(0, shortcutHits);
+
+        h.Press(Keys.Escape);
+        Assert.IsFalse(h.Actions.TextEntryContext.IsActive);
     }
 }

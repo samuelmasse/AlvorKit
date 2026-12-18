@@ -64,6 +64,16 @@ identify the concrete wrapper gap and ask for direction. Before choosing or
 configuring noise nodes, read `docs/AgentRules/FastNoise2.md` and its linked
 structured feature catalog.
 
+### CORE-INPUT-001: Centralized rebindable input and user paths
+
+Route all player-facing gameplay, menu, camera, tool, debug, and opt-in engine
+actions through `AlvorKit.Input` (`RootInputActions`), not hardcoded raw
+`RootKeyboard`/`RootMouse` checks. Persist release game configs and saves under
+`Documents/My Games/<Game>/` via `GameUserPaths` (`WindowConfigSetup`,
+`InputConfigSetup`); keep `.Dev` launchers and demos defaults-only. Always
+support KBM and laptop trackpads; controllers are opt-in per genre. Read
+`docs/AgentRules/InputAndControls.md` before changing input or bindings.
+
 ### CORE-LANGUAGE-001: American English
 
 Whenever repository-owned prose, identifiers, labels, or diagnostics use
@@ -123,6 +133,8 @@ Read these policies when any listed trigger matches:
   sampling, table mapping, or cryptographic hashing.
 - `docs/AgentRules/FastNoise2.md`: procedural noise, FastNoise2 graphs, terrain,
   cellular fields, fractals, domain warping, or noise sampling.
+- `docs/AgentRules/InputAndControls.md`: input actions, control bindings,
+  `controls.toml`, `GameUserPaths`, gamepads, hotkeys, or prompts.
 - `docs/AgentRules/ProjectsAndDependencies.md`: solution generation, new
   or reorganized projects, package references, launchable projects, DI scopes,
   ECS, GL ownership, maths, or menus.

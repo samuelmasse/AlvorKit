@@ -3,29 +3,25 @@ namespace AlvorKit;
 /// <summary>Configuration options for the prebuilt engine performance overlay.</summary>
 public class PerfOverlayOptions
 {
-    private Keys cycleKey = Keys.F3;
-    private bool requireShift;
-    private bool requireControl;
-    private bool requireAlt;
+    /// <summary>Context name under which the overlay cycle action is registered.</summary>
+    public const string ActionContext = "Engine";
+
+    /// <summary>Action name for cycling performance overlay density modes.</summary>
+    public const string ActionName = "PerfOverlay";
+
+    /// <summary>Canonical action identifier for cycling the performance overlay.</summary>
+    public static readonly InputActionId ActionId = new(ActionContext, ActionName);
+
+    private InputBinding[] cycleBindings = [InputBinding.Key(Keys.F3)];
     private PerfOverlayMode initialMode = PerfOverlayMode.Off;
     private PerfOverlayCorner corner = PerfOverlayCorner.TopRight;
     private Vec2 margin = new(10f, 10f);
     private PerfOverlayTheme theme = PerfOverlayTheme.Slate;
     private bool autoScaleGraph = true;
     private bool showWindowControls = true;
-    private string hotkeyLabel = "F3";
 
-    /// <summary>Gets or sets the key that cycles overlay density (<see cref="PerfOverlayMode"/>).</summary>
-    public Keys CycleKey { get => cycleKey; set => cycleKey = value; }
-
-    /// <summary>Gets or sets whether Shift must be held when pressing <see cref="CycleKey"/>.</summary>
-    public bool RequireShift { get => requireShift; set => requireShift = value; }
-
-    /// <summary>Gets or sets whether Control must be held when pressing <see cref="CycleKey"/>.</summary>
-    public bool RequireControl { get => requireControl; set => requireControl = value; }
-
-    /// <summary>Gets or sets whether Alt must be held when pressing <see cref="CycleKey"/>.</summary>
-    public bool RequireAlt { get => requireAlt; set => requireAlt = value; }
+    /// <summary>Gets or sets the default bindings registered for <c>Engine.PerfOverlay</c> (empty leaves it unbound by default).</summary>
+    public InputBinding[] CycleBindings { get => cycleBindings; set => cycleBindings = value ?? []; }
 
     /// <summary>Gets or sets the initial overlay visibility mode at startup.</summary>
     public PerfOverlayMode InitialMode { get => initialMode; set => initialMode = value; }
@@ -44,7 +40,4 @@ public class PerfOverlayOptions
 
     /// <summary>Gets or sets whether the compact overlay includes interactive display, VSync, and FPS cap controls.</summary>
     public bool ShowWindowControls { get => showWindowControls; set => showWindowControls = value; }
-
-    /// <summary>Gets or sets the compact key label shown in the overlay header badge.</summary>
-    public string HotkeyLabel { get => hotkeyLabel; set => hotkeyLabel = value ?? ""; }
 }

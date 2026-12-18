@@ -6,16 +6,27 @@ namespace AlvorKit;
 /// </summary>
 public class BlendTextFieldController(
     Keyboard keyboard,
+    WindowInput? windowInput,
     UiFocus uiFocus,
     Func<string> get,
     Action<string> set,
     Action<string>? onChanged,
     bool revertOnEscape)
 {
-    private readonly BlendTextEdit edit = new(keyboard);
+    private readonly BlendTextEdit edit = new(keyboard, windowInput);
     private string original = string.Empty;
     private long observedRevision;
     private bool wasFocused;
+
+    /// <summary>Creates a text-field controller without clipboard access.</summary>
+    public BlendTextFieldController(
+        Keyboard keyboard,
+        UiFocus uiFocus,
+        Func<string> get,
+        Action<string> set,
+        Action<string>? onChanged,
+        bool revertOnEscape)
+        : this(keyboard, null, uiFocus, get, set, onChanged, revertOnEscape) { }
 
     /// <summary>Gets the underlying single-line text editor state.</summary>
     public BlendTextEdit Edit => edit;

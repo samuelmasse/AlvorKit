@@ -4,23 +4,19 @@ namespace AlvorKit;
 /// <param name="window">The window loop that owns the mouse state.</param>
 /// <param name="main">The button used by main-button convenience methods.</param>
 /// <param name="secondary">The button used by secondary-button convenience methods.</param>
-public class Mouse(WindowLoop window, MouseButton main = MouseButton.Left, MouseButton secondary = MouseButton.Right)
+public class Mouse(WindowLoop window, MouseButton main, MouseButton secondary)
 {
+    /// <summary>Creates a mouse reader using left as main and right as secondary.</summary>
+    public Mouse(WindowLoop window) : this(window, MouseButton.Left, MouseButton.Right) { }
+
     /// <summary>Gets the primary mouse button used by convenience methods.</summary>
-    public MouseButton Main { get; } = main;
+    public MouseButton Main => main;
 
     /// <summary>Gets the secondary mouse button used by convenience methods.</summary>
-    public MouseButton Secondary { get; } = secondary;
+    public MouseButton Secondary => secondary;
 
     /// <summary>Gets the cursor capture and visibility mode.</summary>
     public CursorMode CursorMode => window.Mouse.CursorMode;
-
-    /// <summary>Gets or sets the requested visual cursor shape.</summary>
-    public CursorShape CursorShape
-    {
-        get => window.Mouse.CursorShape;
-        set => window.Mouse.CursorShape = value;
-    }
 
     /// <summary>Gets the cursor position in window coordinates.</summary>
     public Vec2 Position => window.MousePosition.Position;
@@ -34,6 +30,19 @@ public class Mouse(WindowLoop window, MouseButton main = MouseButton.Left, Mouse
     /// <summary>Gets whether cursor delta tracking is active.</summary>
     public bool Track => window.MousePosition.Track;
 
+    /// <summary>Gets the buttons that transitioned down during the current tick.</summary>
+    public ReadOnlySpan<MouseButton> PressedButtons => window.Mouse.PressedButtons;
+
+    /// <summary>Gets the buttons that transitioned up during the current tick.</summary>
+    public ReadOnlySpan<MouseButton> ReleasedButtons => window.Mouse.ReleasedButtons;
+
+    /// <summary>Gets or sets the requested visual cursor shape.</summary>
+    public CursorShape CursorShape
+    {
+        get => window.Mouse.CursorShape;
+        set => window.Mouse.CursorShape = value;
+    }
+
     /// <summary>Returns whether a mouse button is currently down.</summary>
     public bool IsButtonDown(MouseButton button) => window.Mouse.IsButtonDown(button);
 
@@ -42,6 +51,9 @@ public class Mouse(WindowLoop window, MouseButton main = MouseButton.Left, Mouse
 
     /// <summary>Returns whether a mouse button transitioned down this tick.</summary>
     public bool IsButtonPressed(MouseButton button) => window.Mouse.IsButtonPressed(button);
+
+    /// <summary>Returns whether a mouse button transitioned up this tick.</summary>
+    public bool IsButtonReleased(MouseButton button) => window.Mouse.IsButtonReleased(button);
 
     /// <summary>Returns whether the main mouse button is currently down.</summary>
     public bool IsMainDown() => IsButtonDown(Main);
@@ -52,6 +64,9 @@ public class Mouse(WindowLoop window, MouseButton main = MouseButton.Left, Mouse
     /// <summary>Returns whether the main mouse button transitioned down this tick.</summary>
     public bool IsMainPressed() => IsButtonPressed(Main);
 
+    /// <summary>Returns whether the main mouse button transitioned up this tick.</summary>
+    public bool IsMainReleased() => IsButtonReleased(Main);
+
     /// <summary>Returns whether the secondary mouse button is currently down.</summary>
     public bool IsSecondaryDown() => IsButtonDown(Secondary);
 
@@ -60,4 +75,7 @@ public class Mouse(WindowLoop window, MouseButton main = MouseButton.Left, Mouse
 
     /// <summary>Returns whether the secondary mouse button transitioned down this tick.</summary>
     public bool IsSecondaryPressed() => IsButtonPressed(Secondary);
+
+    /// <summary>Returns whether the secondary mouse button transitioned up this tick.</summary>
+    public bool IsSecondaryReleased() => IsButtonReleased(Secondary);
 }

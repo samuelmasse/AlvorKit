@@ -7,7 +7,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\AlvorKit.Windowing\AlvorKit.Windowing.csproj" />
+        <ProjectReference Include="..\AlvorKit.Input\AlvorKit.Input.csproj" />
         <ProjectReference Include="..\AlvorKit.ECS.Generator\AlvorKit.ECS.Generator.csproj"
             OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\AlvorKit.ECS\AlvorKit.ECS.csproj" />

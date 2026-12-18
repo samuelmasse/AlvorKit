@@ -140,15 +140,19 @@ Prefer:
 button.Mutate()
     .OnUpdateF(() =>
     {
-        if (!keyboard.IsKeyDown(Keys.LeftShift))
-            return;
-
-        if (keyboard.IsKeyPressedRepeated(Keys.Equal))
+        if (scaleUpAction.WasRepeated)
             uiScale.ScaleUp();
     });
 ```
 
 over a one-use local function whose name only repeats the callback registration.
+
+For keyboard and gamepad menu navigation, mark menu roots and modal overlays
+with `.IsFocusScopeV(true)`. `UiFocus` automatically leases the standard `Ui`
+input context (`Ui.Navigate`, `Ui.Confirm`, `Ui.Cancel`, `Ui.NextFocus`,
+`Ui.PrevFocus`) while a focus scope is active and leases `TextEntry` while a
+text field is editing. Format on-screen shortcut hints via `RootInputPrompts`
+rather than hardcoded key strings.
 
 Use `OnRefreshF` for data and child structure needed before layout:
 

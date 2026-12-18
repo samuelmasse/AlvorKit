@@ -1,0 +1,332 @@
+namespace AlvorKit;
+
+/// <summary>Evaluates prioritized input contexts, gestures, axes, and 2D vectors per frame without allocating.</summary>
+internal class InputEvaluator(Keyboard keyboard, Mouse mouse, Gamepads gamepads, InputDeviceTracker devices)
+{
+    private readonly InputStepEvaluator steps = new(keyboard, mouse, gamepads, devices);
+    private readonly InputSequenceTracker sequences = new(keyboard, mouse);
+    private readonly InputConsumedState consumed = new();
+    private readonly List<int> orderedActionIndices = [];
+
+    /// <summary>Gets the active multi-step sequence prefix steps, if any.</summary>
+    internal ReadOnlySpan<InputStep> PendingSequenceSteps => sequences.PendingSteps;
+
+    /// <summary>Evaluates all registered contexts and actions for one frame of duration <paramref name="delta"/>.</summary>
+    internal void Evaluate(
+        double delta,
+        IReadOnlyList<InputContext> sortedContexts,
+        IReadOnlyList<InputActionDefinition> definitions,
+        InputContext[] actionContexts,
+        InputSettings settings,
+        InputPlayerRouting[] players,
+        DigitalActionState[] digitals,
+        AxisActionState[] axes,
+        Vector2ActionState[] vectors)
+    {
+        consumed.Clear();
+        sequences.BeginTick(delta);
+        var anySequenceProgressed = false;
+
+        for (var c = 0; c < sortedContexts.Count; c++)
+        {
+            var context = sortedContexts[c];
+
+            if (!context.IsActive)
+            {
+                InputActionStateUpdater.ClearInactiveContextActions(context, definitions, actionContexts, digitals, axes, vectors);
+                continue;
+            }
+
+            CollectContextActionsBySpecificity(context, definitions, actionContexts);
+
+            for (var i = 0; i < orderedActionIndices.Count; i++)
+            {
+                var idx = orderedActionIndices[i];
+                var def = definitions[idx];
+
+                if (def.Kind != InputActionKind.Digital)
+                    continue;
+
+                var routing = ResolveRouting(players, def.PlayerIndex);
+
+                if (EvaluateSequences(def, routing, settings, ref anySequenceProgressed))
+                    InputActionStateUpdater.ApplyDigital(delta, def.Options, settings, true, true, false, true, 1f, ref digitals[idx]);
+                else EvaluateDigital(delta, def, routing, settings, ref digitals[idx]);
+            }
+
+            for (var i = 0; i < orderedActionIndices.Count; i++)
+            {
+                var idx = orderedActionIndices[i];
+                var def = definitions[idx];
+                var routing = ResolveRouting(players, def.PlayerIndex);
+
+                if (def.Kind == InputActionKind.Axis)
+                    EvaluateAxis(delta, def, routing, settings, ref axes[idx]);
+                else if (def.Kind == InputActionKind.Vector2)
+                    EvaluateVector2(delta, def, routing, settings, ref vectors[idx]);
+            }
+
+            consumed.ApplyBlockPolicy(context.BlockPolicy);
+        }
+
+        sequences.CancelIfUnmatchedInputPressed(anySequenceProgressed);
+    }
+
+    private void CollectContextActionsBySpecificity(
+        InputContext context,
+        IReadOnlyList<InputActionDefinition> definitions,
+        InputContext[] actionContexts)
+    {
+        orderedActionIndices.Clear();
+
+        for (var i = 0; i < definitions.Count; i++)
+        {
+            if (ReferenceEquals(actionContexts[i], context))
+                orderedActionIndices.Add(i);
+        }
+
+        for (var i = 1; i < orderedActionIndices.Count; i++)
+        {
+            var current = orderedActionIndices[i];
+            var currentScore = MaxBindingSpecificity(definitions[current]);
+            var j = i - 1;
+
+            while (j >= 0 && MaxBindingSpecificity(definitions[orderedActionIndices[j]]) < currentScore)
+            {
+                orderedActionIndices[j + 1] = orderedActionIndices[j];
+                j--;
+            }
+
+            orderedActionIndices[j + 1] = current;
+        }
+    }
+
+    private static int MaxBindingSpecificity(InputActionDefinition definition)
+    {
+        var max = 0;
+        var bindings = definition.Bindings;
+
+        for (var i = 0; i < bindings.Length; i++)
+        {
+            var binding = bindings[i];
+            var score = binding.Kind == InputBindingKind.Sequence ? 100 + binding.Steps.Length : binding.Primary.Specificity;
+
+            if (score > max)
+                max = score;
+        }
+
+        return max;
+    }
+
+    private bool EvaluateSequences(
+        InputActionDefinition definition,
+        InputPlayerRouting routing,
+        InputSettings settings,
+        ref bool anyProgressed)
+    {
+        var bindings = definition.Bindings;
+
+        for (var i = 0; i < bindings.Length; i++)
+        {
+            var binding = bindings[i];
+
+            if (binding.Kind != InputBindingKind.Sequence)
+                continue;
+
+            var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
+
+            if (sequences.TryAdvance(steps, binding, routing, match, settings, consumed, out var matchedPrefix))
+            {
+                anyProgressed = true;
+                return true;
+            }
+
+            if (matchedPrefix)
+                anyProgressed = true;
+        }
+
+        return false;
+    }
+
+    private void EvaluateDigital(
+        double delta,
+        InputActionDefinition definition,
+        InputPlayerRouting routing,
+        InputSettings settings,
+        ref DigitalActionState state)
+    {
+        var down = false;
+        var pressed = false;
+        var released = false;
+        var repeated = false;
+        var value = 0f;
+        var bindings = definition.Bindings;
+
+        for (var i = 0; i < bindings.Length; i++)
+        {
+            var binding = bindings[i];
+
+            if (binding.Kind != InputBindingKind.Single)
+                continue;
+
+            var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
+            var sample = steps.Sample(binding.Primary, routing, match, settings, consumed, state.PhysicalDown);
+
+            if (sample.Down || sample.Pressed)
+                steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
+
+            down |= sample.Down;
+            pressed |= sample.Pressed;
+            released |= sample.Released;
+            repeated |= sample.Repeated;
+
+            if (sample.Scalar > value)
+                value = sample.Scalar;
+        }
+
+        InputActionStateUpdater.ApplyDigital(delta, definition.Options, settings, down, pressed, released, repeated, value, ref state);
+    }
+
+    private void EvaluateAxis(
+        double delta,
+        InputActionDefinition definition,
+        InputPlayerRouting routing,
+        InputSettings settings,
+        ref AxisActionState state)
+    {
+        var directional = 0f;
+        var deltaSum = 0f;
+        var hasDelta = false;
+        var bindings = definition.Bindings;
+
+        for (var i = 0; i < bindings.Length; i++)
+        {
+            var binding = bindings[i];
+            var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
+            var scale = binding.Processors.Scale * (binding.Processors.Invert ? -1f : 1f);
+
+            if (binding.Kind == InputBindingKind.AxisComposite)
+            {
+                var neg = steps.Sample(binding.Steps[0], routing, match, settings, consumed, false);
+                var pos = steps.Sample(binding.Steps[1], routing, match, settings, consumed, false);
+
+                if (neg.Down || neg.Pressed) steps.Consume(binding.Steps[0], neg.MatchedSlot, consumed);
+                if (pos.Down || pos.Pressed) steps.Consume(binding.Steps[1], pos.MatchedSlot, consumed);
+                if (neg.Pressed && !pos.Pressed) state.LastSocdDirection = -1;
+                if (pos.Pressed && !neg.Pressed) state.LastSocdDirection = 1;
+
+                var resolved = InputMath.ResolveSocd(
+                    neg.Down || neg.Pressed, pos.Down || pos.Pressed, state.LastSocdDirection, definition.Options.SocdMode) * scale;
+
+                if (MathF.Abs(resolved) > MathF.Abs(directional))
+                    directional = resolved;
+            }
+            else if (binding.Kind == InputBindingKind.Single)
+            {
+                var sample = steps.Sample(binding.Primary, routing, match, settings, consumed, false);
+
+                if (sample.Scalar == 0f)
+                    continue;
+
+                steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
+                var val = sample.Scalar * scale;
+
+                if (sample.IsDelta) { deltaSum += val; hasDelta = true; }
+                else if (MathF.Abs(val) > MathF.Abs(directional)) directional = val;
+            }
+        }
+
+        var raw = hasDelta ? deltaSum : Math.Clamp(directional, -1f, 1f);
+        var value = raw * definition.Options.Sensitivity * (definition.Options.InvertX ? -1f : 1f);
+        state.RawValue = raw;
+        state.Delta = value - state.PreviousValue;
+        state.PreviousValue = value;
+        state.Value = value;
+        state.DigitalStep = InputActionStateUpdater.ComputeDigitalStep(
+            delta, value, hasDelta, settings.Timing, ref state.HeldStepDirection, ref state.RepeatTimer);
+    }
+
+    private void EvaluateVector2(
+        double delta,
+        InputActionDefinition definition,
+        InputPlayerRouting routing,
+        InputSettings settings,
+        ref Vector2ActionState state)
+    {
+        var directional = Vec2.Zero;
+        var deltaSum = Vec2.Zero;
+        var isDeltaMode = definition.Options.Vector2Mode == InputVector2Mode.Delta;
+        var bindings = definition.Bindings;
+
+        for (var i = 0; i < bindings.Length; i++)
+        {
+            var binding = bindings[i];
+            var match = binding.Processors.ModifierMatch ?? definition.Options.ModifierMatch;
+
+            if (binding.Kind == InputBindingKind.Vector2Composite)
+            {
+                var up = steps.Sample(binding.Steps[0], routing, match, settings, consumed, false);
+                var down = steps.Sample(binding.Steps[1], routing, match, settings, consumed, false);
+                var left = steps.Sample(binding.Steps[2], routing, match, settings, consumed, false);
+                var right = steps.Sample(binding.Steps[3], routing, match, settings, consumed, false);
+
+                if (up.Down || up.Pressed) steps.Consume(binding.Steps[0], up.MatchedSlot, consumed);
+                if (down.Down || down.Pressed) steps.Consume(binding.Steps[1], down.MatchedSlot, consumed);
+                if (left.Down || left.Pressed) steps.Consume(binding.Steps[2], left.MatchedSlot, consumed);
+                if (right.Down || right.Pressed) steps.Consume(binding.Steps[3], right.MatchedSlot, consumed);
+
+                if (left.Pressed && !right.Pressed) state.LastSocd = (-1, state.LastSocd.Y);
+                if (right.Pressed && !left.Pressed) state.LastSocd = (1, state.LastSocd.Y);
+                if (up.Pressed && !down.Pressed) state.LastSocd = (state.LastSocd.X, -1);
+                if (down.Pressed && !up.Pressed) state.LastSocd = (state.LastSocd.X, 1);
+
+                var vx = InputMath.ResolveSocd(left.Down || left.Pressed, right.Down || right.Pressed, state.LastSocd.X, definition.Options.SocdMode);
+                var vy = InputMath.ResolveSocd(up.Down || up.Pressed, down.Down || down.Pressed, state.LastSocd.Y, definition.Options.SocdMode);
+                var composite = new Vec2(vx, vy) * binding.Processors.Scale;
+
+                if (composite.LengthSquared > directional.LengthSquared)
+                    directional = composite;
+            }
+            else if (binding.Kind == InputBindingKind.Single)
+            {
+                var sample = steps.Sample(binding.Primary, routing, match, settings, consumed, false);
+
+                if (sample.Vector == Vec2.Zero)
+                    continue;
+
+                steps.Consume(binding.Primary, sample.MatchedSlot, consumed);
+
+                if (sample.IsDelta)
+                    deltaSum += new Vec2(
+                        sample.Vector.X * settings.Mouse.Sensitivity.X * (settings.Mouse.InvertX ? -1f : 1f),
+                        sample.Vector.Y * settings.Mouse.Sensitivity.Y * (settings.Mouse.InvertY ? -1f : 1f)) * binding.Processors.Scale;
+                else if (isDeltaMode)
+                {
+                    var curved = InputMath.ApplyCurve(sample.Vector, binding.Processors.CurveExponent ?? settings.Timing.GamepadLookCurve);
+                    var scale = settings.Timing.GamepadLookSpeed * (float)delta * binding.Processors.Scale;
+                    deltaSum += new Vec2(
+                        curved.X * settings.Gamepad.Sensitivity.X * (settings.Gamepad.InvertX ? -1f : 1f) * scale,
+                        curved.Y * settings.Gamepad.Sensitivity.Y * (settings.Gamepad.InvertY ? -1f : 1f) * scale);
+                }
+                else if (sample.Vector.LengthSquared > directional.LengthSquared)
+                    directional = sample.Vector * binding.Processors.Scale;
+            }
+        }
+
+        var raw = isDeltaMode ? deltaSum + directional * (float)delta * settings.Timing.GamepadLookSpeed : InputMath.ClampMagnitude(directional);
+        var finalValue = new Vec2(
+            raw.X * definition.Options.Sensitivity * (definition.Options.InvertX ? -1f : 1f),
+            raw.Y * definition.Options.Sensitivity * (definition.Options.InvertY ? -1f : 1f));
+        state.RawValue = raw;
+        state.Value = finalValue;
+        var heldX = state.HeldStep.X;
+        var heldY = state.HeldStep.Y;
+        var stepX = InputActionStateUpdater.ComputeDigitalStep(delta, finalValue.X, isDeltaMode, settings.Timing, ref heldX, ref state.RepeatTimerX);
+        var stepY = InputActionStateUpdater.ComputeDigitalStep(delta, finalValue.Y, isDeltaMode, settings.Timing, ref heldY, ref state.RepeatTimerY);
+        state.HeldStep = (heldX, heldY);
+        state.DigitalStep = (stepX, stepY);
+    }
+
+    private static InputPlayerRouting ResolveRouting(InputPlayerRouting[] players, int playerIndex) =>
+        (uint)playerIndex < players.Length ? players[playerIndex] : InputPlayerRouting.AnyDevice;
+}

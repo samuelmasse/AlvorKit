@@ -1,21 +1,22 @@
 namespace AlvorKit;
 
-/// <summary>Binds the Shift +/- keyboard shortcuts to ui-scale changes.</summary>
+/// <summary>Binds Shift +/- input actions to UI scale changes.</summary>
 [App]
-public class AppUiScaleMenu(RootKeyboard keyboard, AppUiScale uiScale)
+public class AppUiScaleMenu(RootInputActions actions, AppUiScale uiScale)
 {
     public void Create(EntMut root)
     {
+        actions.DefineContext("Visualizer", InputPriority.Gameplay);
+        var scaleUp = actions.DefineDigital("Visualizer", "UiScaleUp", "UI Scale Up", InputBinding.Key(Keys.Equal, InputModifierMask.Shift));
+        var scaleDown = actions.DefineDigital("Visualizer", "UiScaleDown", "UI Scale Down", InputBinding.Key(Keys.Minus, InputModifierMask.Shift));
+
         Node(root)
             .OnUpdateF(() =>
             {
-                if (!keyboard.IsKeyDown(Keys.LeftShift) && !keyboard.IsKeyDown(Keys.RightShift))
-                    return;
-
-                if (keyboard.IsKeyPressedRepeated(Keys.Equal))
+                if (scaleUp.WasRepeated)
                     uiScale.ScaleUp();
 
-                if (keyboard.IsKeyPressedRepeated(Keys.Minus))
+                if (scaleDown.WasRepeated)
                     uiScale.ScaleDown();
             });
     }

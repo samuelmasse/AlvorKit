@@ -9,18 +9,33 @@ internal class BlendStyleControls
     /// <summary>Regular Inter face used to measure control labels.</summary>
     private readonly Font font;
 
-    /// <summary>Keyboard root used for focus activation.</summary>
+    /// <summary>Keyboard root used for non-scoped focus activation.</summary>
     private readonly Keyboard keyboard;
+
+    /// <summary>UI focus coordinator preventing double-activation inside active focus scopes.</summary>
+    private readonly UiFocus focus;
+
+    /// <summary>Central action coordinator checked for TextEntry and RebindCapture suppression.</summary>
+    private readonly InputActions actions;
 
     /// <summary>Rounded surface renderer shared by every interactive control.</summary>
     private readonly BlendStyleControlSurface surface;
 
     /// <summary>Creates control recipes over the owning style and runtime collaborators.</summary>
-    internal BlendStyleControls(BlendStyle s, Font font, IGraphics2DBackend graphics, UiScale scale, Keyboard keyboard)
+    internal BlendStyleControls(
+        BlendStyle s,
+        Font font,
+        IGraphics2DBackend graphics,
+        UiScale scale,
+        Keyboard keyboard,
+        UiFocus focus,
+        InputActions actions)
     {
         this.s = s;
         this.font = font;
         this.keyboard = keyboard;
+        this.focus = focus;
+        this.actions = actions;
         surface = new(s, new(graphics, scale));
     }
 
@@ -86,24 +101,27 @@ internal class BlendStyleControls
         .ColorV(s.Palette.AppBackground)
         .Mutate(s.Border);
 
-    /// <summary>Runs the node's click or press callback when it is focused and Enter is pressed.</summary>
+    /// <summary>Runs the node's click or press callback when focused outside an active keyboard focus scope and Enter is pressed.</summary>
     internal void ActivateOnEnter(EntMut ent)
     {
-        var enterWasDown = false;
         ent.Mutate()
             .OnUpdateF(() =>
             {
-                var enterDown = keyboard.IsKeyDown(Keys.Enter);
-                if (ent.IsFocusedR && enterDown && !enterWasDown)
-                {
-                    var click = ent.OnClickFV.Resolve();
-                    if (click != null)
-                        click();
-                    else
-                        ent.OnPressFV.Resolve()?.Invoke();
-                }
+                if (!ent.IsFocusedR || focus.IsNavigationSuppressed || focus.IsEditingText
+                    || actions.TextEntryContext.IsActive || actions.RebindCaptureContext.IsActive)
+                    return;
 
-                enterWasDown = enterDown;
+                if (focus.HasActiveFocusScope && focus.IsKeyboardNavigation)
+                    return;
+
+                if (!keyboard.IsKeyPressed(Keys.Enter) && !keyboard.IsKeyPressed(Keys.KeypadEnter))
+                    return;
+
+                var click = ent.OnClickFV.Resolve();
+
+                if (click != null)
+                    click();
+                else ent.OnPressFV.Resolve()?.Invoke();
             });
     }
 

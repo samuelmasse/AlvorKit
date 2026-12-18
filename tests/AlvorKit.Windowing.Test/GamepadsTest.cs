@@ -43,4 +43,56 @@ public class GamepadsTest
         Assert.AreEqual(1f, gamepads.Axis(1, GamepadAxis.LeftX));
         Assert.IsFalse(gamepads.IsConnected(2));
     }
+
+    /// <summary>Gamepad button press/release edges, connection transitions, glyph inference, raw joystick, and mappings work.</summary>
+    [TestMethod]
+    public void Gamepads_EdgesMetadataRawJoystickAndMappings_Work()
+    {
+        var (host, loop) = WindowingTestFactory.Create();
+        var gamepads = new Gamepads(loop);
+        host.GamepadInfos[0] = new(0, true, true, "DualSense Wireless Controller", "030000004c050000e60c000000010000", GamepadGlyphStyle.PlayStation);
+        host.GamepadStates[0] = new(GamepadButtons.A, (0.25f, 0f), default, 0.5f, 0f);
+
+        Assert.IsTrue(gamepads.WasConnected(0));
+        Assert.IsTrue(gamepads.IsButtonPressed(0, GamepadButtons.A));
+        Assert.AreEqual(GamepadGlyphStyle.PlayStation, gamepads.Info(0).GlyphStyle);
+
+        host.RaiseUpdate();
+        host.GamepadStates[0] = new(GamepadButtons.None, (0.75f, 0f), default, 0f, 0f);
+
+        Assert.IsFalse(gamepads.WasConnected(0));
+        Assert.IsFalse(gamepads.IsButtonPressed(0, GamepadButtons.A));
+        Assert.IsTrue(gamepads.IsButtonReleased(0, GamepadButtons.A));
+        Assert.AreEqual(0.25f, gamepads.PreviousAxis(0, GamepadAxis.LeftX));
+
+        host.RaiseUpdate();
+        host.GamepadStates[0] = null;
+
+        Assert.IsTrue(gamepads.WasDisconnected(0));
+        Assert.AreEqual(GamepadGlyphStyle.PlayStation, GamepadInfo.InferGlyphStyle("PS5 Controller", string.Empty));
+        Assert.AreEqual(GamepadGlyphStyle.Nintendo, GamepadInfo.InferGlyphStyle("Switch Pro Controller", string.Empty));
+        Assert.AreEqual(GamepadGlyphStyle.Xbox, GamepadInfo.InferGlyphStyle("Xbox Series Controller", string.Empty));
+        Assert.AreEqual(GamepadGlyphStyle.PlayStation, GamepadInfo.InferGlyphStyle("Generic", "030000004c050000e60c000000010000"));
+        Assert.AreEqual(GamepadGlyphStyle.Nintendo, GamepadInfo.InferGlyphStyle("Generic", "030000007e0500000920000000010000"));
+        Assert.AreEqual(GamepadGlyphStyle.Xbox, GamepadInfo.InferGlyphStyle("Generic", "030000005e040000120b000000010000"));
+        Assert.AreEqual(GamepadGlyphStyle.Generic, GamepadInfo.InferGlyphStyle("Custom Stick", "00000000000000000000000000000000"));
+
+        host.RawConnected = true;
+        host.RawAxes = [0.5f];
+        host.RawButtons = [1];
+        host.RawHats = [2];
+        Span<float> axes = stackalloc float[4];
+        Span<byte> buttons = stackalloc byte[4];
+        Span<byte> hats = stackalloc byte[4];
+
+        Assert.IsTrue(gamepads.TryGetRawJoystick(0, axes, out var axisCount, buttons, out var buttonCount, hats, out var hatCount));
+        Assert.AreEqual(1, axisCount);
+        Assert.AreEqual(0.5f, axes[0]);
+        Assert.AreEqual(1, buttonCount);
+        Assert.AreEqual(1, buttons[0]);
+        Assert.AreEqual(1, hatCount);
+        Assert.AreEqual(2, hats[0]);
+        Assert.IsTrue(gamepads.UpdateMappings("03000000000000000000000000000000,Test,a:b0,"));
+        Assert.AreEqual("03000000000000000000000000000000,Test,a:b0,", host.LastGamepadMappings);
+    }
 }

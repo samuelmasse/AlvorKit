@@ -40,7 +40,7 @@ public class BlendStyle : IDisposable
         emphasisFont = fonts.SemiBold;
         layout = new(this);
         typography = new(this, font, fonts.SemiBold);
-        controls = new(this, font, graphics, ui.Scale, ui.Keyboard);
+        controls = new(this, font, graphics, ui.Scale, ui.Keyboard, ui.Focus, ui.Actions);
         surfaces = new(this);
     }
 

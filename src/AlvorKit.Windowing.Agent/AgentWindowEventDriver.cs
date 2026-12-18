@@ -16,6 +16,8 @@ internal class AgentWindowEventDriver(
     Action<WindowResizeEvent> resize,
     Action<WindowPositionEvent> move,
     Action<Vec2u> setClientSize,
+    Action<bool> focusChanged,
+    Action<int, bool> gamepadConnectionChanged,
     Action<double>? afterUpdate)
 {
     /// <summary>Closes the simulated window and raises the closing event once.</summary>
@@ -84,7 +86,34 @@ internal class AgentWindowEventDriver(
     }
 
     /// <summary>Changes focus state observed by the window loop.</summary>
-    internal void SetFocus(bool isFocused) => state.IsFocused = isFocused;
+    internal void SetFocus(bool isFocused)
+    {
+        state.IsFocused = isFocused;
+        focusChanged(isFocused);
+    }
+
+    /// <summary>Connects a synthetic gamepad slot.</summary>
+    internal void ConnectGamepad(int slot, string name, GamepadGlyphStyle style)
+    {
+        state.Input.ConnectGamepad(slot, name, style);
+        gamepadConnectionChanged(slot, true);
+    }
+
+    /// <summary>Disconnects a synthetic gamepad slot.</summary>
+    internal void DisconnectGamepad(int slot)
+    {
+        state.Input.DisconnectGamepad(slot);
+        gamepadConnectionChanged(slot, false);
+    }
+
+    /// <summary>Presses a synthetic gamepad button.</summary>
+    internal void PressGamepadButton(int slot, GamepadButtons button) => state.Input.SetGamepadButton(slot, button, true);
+
+    /// <summary>Releases a synthetic gamepad button.</summary>
+    internal void ReleaseGamepadButton(int slot, GamepadButtons button) => state.Input.SetGamepadButton(slot, button, false);
+
+    /// <summary>Sets a synthetic gamepad axis value.</summary>
+    internal void SetGamepadAxis(int slot, GamepadAxis axis, float value) => state.Input.SetGamepadAxis(slot, axis, value);
 
     /// <summary>Injects a window resize event and updates the simulated drawable size.</summary>
     internal void ResizeWindow(Vec2u size)

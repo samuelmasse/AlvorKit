@@ -4,6 +4,14 @@ namespace AlvorKit;
 [Root]
 public class RootUi : UiRuntime
 {
-    public RootUi(RootCanvas canvas, RootKeyboard keyboard, RootMouse mouse, RootSprites sprites, RootScale scale, RootUnload unload)
-        : base(canvas, keyboard, mouse, sprites.Batch, scale.Scale) => unload.Add(Dispose);
+    public RootUi(
+        RootCanvas canvas,
+        RootKeyboard keyboard,
+        RootMouse mouse,
+        RootInput input,
+        RootInputActions actions,
+        RootSprites sprites,
+        RootScale scale,
+        RootUnload unload)
+        : base(canvas, keyboard, mouse, input, actions, sprites.Batch, scale.Scale) => unload.Add(Dispose);
 }

@@ -7,7 +7,7 @@ internal unsafe class VulkanShadersState(
     RootVk vkLayer,
     VulkanFrameContext frameContext,
     VulkanGraphicsSession session,
-    RootKeyboard keyboard,
+    RootInputActions actions,
     RootScreen screen,
     RootBackbuffer backbuffer,
     RootCanvas canvas,
@@ -26,10 +26,18 @@ internal unsafe class VulkanShadersState(
     private float elapsed = 0.75f;
     private bool paused;
     private bool sunsetPreset;
+    private DemoInput controls;
 
     /// <summary>Loads precompiled SPIR-V from disk and assembly resources, builds all three Vulkan pipelines, and audits loaded modules.</summary>
     public override void Load()
     {
+        actions.DefineContext("Demo", InputPriority.Gameplay);
+        controls = new(
+            actions.DefineDigital("Demo", "Exit", "Exit", InputBinding.Key(Keys.Escape)),
+            actions.DefineDigital("Demo", "TogglePause", "Pause", InputBinding.Key(Keys.Space)),
+            actions.DefineDigital("Demo", "PresetCobalt", "Cobalt Preset", InputBinding.Key(Keys.D1)),
+            actions.DefineDigital("Demo", "PresetSunset", "Sunset Preset", InputBinding.Key(Keys.D2)));
+
         var layer = new VkLayer(vkLayer);
         var shaderDir = Path.Combine(AppContext.BaseDirectory, "res", "shaders");
 
@@ -86,22 +94,22 @@ internal unsafe class VulkanShadersState(
         log.Info($"VulkanShaders exiting (validation errors: {session.ValidationErrorCount}).");
     }
 
-    /// <summary>Advances animation time and handles keyboard shortcuts.</summary>
+    /// <summary>Advances animation time and handles demo actions.</summary>
     public override void Update(double delta)
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.Exit.WasPressed)
         {
             screen.Close();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.Space))
+        if (controls.TogglePause.WasPressed)
             paused = !paused;
 
-        if (keyboard.IsKeyPressed(Keys.D1))
+        if (controls.PresetCobalt.WasPressed)
             sunsetPreset = false;
 
-        if (keyboard.IsKeyPressed(Keys.D2))
+        if (controls.PresetSunset.WasPressed)
             sunsetPreset = true;
 
         if (!paused)
@@ -656,6 +664,12 @@ internal unsafe class VulkanShadersState(
 
         return layer.CreateGraphicsPipeline(in info);
     }
+
+    private readonly record struct DemoInput(
+        DigitalAction Exit,
+        DigitalAction TogglePause,
+        DigitalAction PresetCobalt,
+        DigitalAction PresetSunset);
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct LitVertex(Vec3 Position, Vec3 Normal, Vec3 Color);

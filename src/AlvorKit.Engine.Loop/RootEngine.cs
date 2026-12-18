@@ -6,6 +6,7 @@ namespace AlvorKit;
 public class RootEngine(
     RootState state,
     RootCanvas canvas,
+    RootInputActions inputActions,
     IGraphicsSession graphics,
     RootGraphics2D graphics2D,
     RootMetrics metrics,
@@ -48,6 +49,7 @@ public class RootEngine(
             return;
 
         var start = Stopwatch.GetTimestamp();
+        inputActions.Update(delta);
         scripts.Dispatch(delta, static (script, dt) => script.Update(dt));
         state.Current.Update(delta);
         timing.PendingUpdateMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;

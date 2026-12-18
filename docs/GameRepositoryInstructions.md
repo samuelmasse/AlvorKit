@@ -40,6 +40,14 @@ Do not assume another sibling game repository exists.
   insufficient, identify the concrete wrapper gap and ask. Read
   `../AlvorKit/docs/AgentRules/FastNoise2.md` before choosing or configuring
   noise nodes.
+- **CORE-INPUT-001:** Route all player-facing gameplay, menu, camera, tool,
+  debug, and opt-in engine actions through `AlvorKit.Input` (`RootInputActions`),
+  never raw `RootKeyboard`/`RootMouse` checks. Persist release game settings and
+  saves in `Documents/My Games/<Game>/` via `GameUserPaths` (`WindowConfigSetup`,
+  `InputConfigSetup`); omit both in `.Dev` so dev runs stay defaults-only. Always
+  support KBM and laptop trackpads; controllers are opt-in per genre. Display
+  live bindings via `RootInputPrompts`. Read
+  `../AlvorKit/docs/AgentRules/InputAndControls.md` before changing input.
 - **CORE-LANGUAGE-001:** Whenever repository-owned prose, identifiers, labels,
   or diagnostics use English, use American English exclusively. Preserve exact
   externally owned identifiers and verbatim quotations. The established
@@ -91,14 +99,14 @@ or Commit Mode work.
   running; use `<AssemblyTitle>` in the executable `.csproj` only when a custom
   display title is wanted, and keep live state, level names, or telemetry in
   in-game UI or AlvorBridge.
-- Every full desktop AlvorKit game must implement the modern windowing and
-  display standard in `../AlvorKit/docs/WindowingAndDisplay.md`: `WindowConfigSetup`
-  in the release launcher only (omitted in `.Dev`), `PerfOverlaySetup` plus a
-  game `IPerfSection` in both launchers, 3-state windowing (Windowed /
-  Maximized / Borderless, no exclusive fullscreen), 2-way `VSyncMode` (`Off` /
-  `On`), foreground/background FPS caps with safe minimums, title + in-game
-  display settings menus, and no duplicate windowing persistence in game
-  settings files.
+- Every full desktop AlvorKit game must implement the modern windowing, display,
+  and input standards in `../AlvorKit/docs/WindowingAndDisplay.md` and
+  `../AlvorKit/docs/InputAndControls.md`: `GameUserPaths` (`Documents/My Games/<Game>/`),
+  `WindowConfigSetup` and `InputConfigSetup` in the release launcher only (omitted
+  in `.Dev`), opt-in `EngineShortcutsSetup`, `PerfOverlaySetup` plus a game
+  `IPerfSection` in both launchers, 3-state windowing (Windowed / Maximized /
+  Borderless), 2-way `VSyncMode` (`Off` / `On`), foreground/background FPS caps,
+  and no duplicate windowing or keybind persistence in game settings files.
 
 ## Game Policy Router
 
@@ -116,6 +124,8 @@ Read all matching documents before design:
   deterministic procedural sampling, or table mapping.
 - `../AlvorKit/docs/AgentRules/FastNoise2.md`: procedural noise, FastNoise2
   graphs, terrain, cellular fields, fractals, domain warping, or sampling.
+- `../AlvorKit/docs/AgentRules/InputAndControls.md`: input actions, bindings,
+  `controls.toml`, `GameUserPaths`, gamepads, hotkeys, prompts, or trackpads.
 - `../AlvorKit/docs/AgentRules/ProjectsAndDependencies.md`: solution generation,
   project creation or reorganization, references, package roles,
   scopes, ECS, GL, maths, and menus.
@@ -154,6 +164,9 @@ Hard gates remain visible here:
 - `../AlvorKit/docs/WindowingAndDisplay.md`: mandatory windowing, display
   settings, `WindowConfigSetup`, `PerfOverlaySetup`, tooltips, and render-scale
   standards for every full desktop game.
+- `../AlvorKit/docs/InputAndControls.md`: centralized `AlvorKit.Input` actions,
+  `controls.toml`, `GameUserPaths`, `EngineShortcutsSetup`, prompts, and
+  `ControlsMenuState` / `BlendControlsMenu`.
 - `../AlvorKit/docs/Logging.md`: engine-loop and custom-host logging.
 - `../AlvorKit/docs/AlvorSense.md`: visual automation.
 - `../AlvorKit/docs/AlvorBridge.md` and `AgentLiveDevelopment.md`: AlvorBridge

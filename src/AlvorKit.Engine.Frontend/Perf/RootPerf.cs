@@ -50,8 +50,6 @@ public class RootPerf
     /// <summary>Gets or sets whether the frame-time graph Y-axis scales dynamically to recent frame times.</summary>
     public bool AutoScaleGraph { get => state.AutoScaleGraph; set { state.AutoScaleGraph = value; state.Dirty = true; } }
 
-    /// <summary>Gets or sets whether game input states (such as text chat) temporarily suppress the overlay cycle hotkey.</summary>
-    public bool SuppressHotkey { get => state.SuppressHotkey; set => state.SuppressHotkey = value; }
     /// <summary>Gets or sets whether an interactive overlay input control is currently capturing keyboard input.</summary>
     public bool IsCapturingInput { get => state.IsCapturingInput; set => state.IsCapturingInput = value; }
     /// <summary>Gets the number of recorded frame samples currently stored in the rolling ring buffer.</summary>
@@ -228,7 +226,6 @@ public class RootPerf
     {
         public PerfOverlayMode Mode;
         public bool AutoScaleGraph;
-        public bool SuppressHotkey;
         public bool IsCapturingInput;
         public bool Dirty;
         public int Head;

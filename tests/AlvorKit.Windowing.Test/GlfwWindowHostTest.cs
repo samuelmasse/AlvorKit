@@ -197,12 +197,14 @@ public class GlfwWindowHostTest
         gamepad.Buttons[(int)GlfwGamepadButton.A] = 1;
         gamepad.Buttons[(int)GlfwGamepadButton.DPadUp] = 1;
         gamepad.Axes[(int)GlfwGamepadAxis.LeftX] = 0.5f;
+        gamepad.Axes[(int)GlfwGamepadAxis.LeftTrigger] = -1f;
         gamepad.Axes[(int)GlfwGamepadAxis.RightTrigger] = 1f;
         glfw.GamepadStates[0] = gamepad;
 
         Assert.IsTrue(host.TryGetGamepad(0, out var state));
         Assert.AreEqual(GamepadButtons.A | GamepadButtons.DPadUp, state.Buttons);
         Assert.AreEqual(0.5f, state.LeftStick.X);
+        Assert.AreEqual(0f, state.LeftTrigger);
         Assert.AreEqual(1f, state.RightTrigger);
         Assert.IsFalse(host.TryGetGamepad(1, out _));
     }

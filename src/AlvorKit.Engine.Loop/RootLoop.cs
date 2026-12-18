@@ -161,7 +161,6 @@ public static class RootLoop
         injector.Add<IWindowHost>(windowHost);
         injector.Add(window);
         ConfigureWindowServices(root, window, fileDialogs, session.Graphics2D);
-        injector.Handler(root.Get<RootControlListInjector>());
         RunLoop(window, root, bootState, setups, configureRoot);
     }
 
@@ -179,8 +178,11 @@ public static class RootLoop
         IFileDialogHost fileDialogs,
         IGraphics2DBackend graphics2D)
     {
+        var actions = new RootInputActions(window);
         root.With(new RootCanvas(window))
-            .With(new RootControls(window))
+            .With(actions)
+            .With(new RootInputPrompts(actions))
+            .With(new RootControlsMenu(actions))
             .With(new RootGamepads(window))
             .With(new RootInput(window))
             .With(new RootKeyboard(window))

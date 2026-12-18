@@ -1,0 +1,276 @@
+namespace AlvorKit;
+
+[TestClass]
+public class InputActionsEvaluationTest
+{
+    /// <summary>Evaluates exact vs permissive modifiers, chord specificity, and hanging-key protection.</summary>
+    [TestMethod]
+    public void Chords_ExactSpecificityAndHangingKeys_WorkCleanly()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var plain1 = actions.DefineDigital("Gameplay", "Slot1", "Slot 1", InputBinding.Key(Keys.D1));
+        var ctrl1 = actions.DefineDigital("Gameplay", "Bookmark1", "Bookmark 1", InputBinding.Key(Keys.D1, InputModifierMask.Control));
+        var sprint = actions.DefineDigital("Gameplay", "Sprint", "Sprint", InputBinding.Modifier(InputModifierMask.Shift));
+        var move = actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd());
+
+        var observedBookmark = false;
+        var observedSlot1 = false;
+        var observedMoveWhileSprint = Vec2.Zero;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            observedBookmark |= ctrl1.WasPressed;
+            observedSlot1 |= plain1.WasPressed;
+
+            if (sprint.IsDown && move.Value != Vec2.Zero)
+                observedMoveWhileSprint = move.Value;
+        };
+
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseKeyDown(Keys.D1);
+        host.RaiseUpdate();
+
+        Assert.IsTrue(observedBookmark);
+        Assert.IsFalse(observedSlot1);
+
+        // Release Ctrl while D1 stays held -> hanging key must NOT fire plain1!
+        host.RaiseKeyUp(Keys.LeftControl);
+        host.RaiseUpdate();
+        Assert.IsFalse(observedSlot1);
+        Assert.IsFalse(plain1.IsDown);
+
+        // Release D1 and press fresh -> plain1 fires cleanly.
+        host.RaiseKeyUp(Keys.D1);
+        host.RaiseUpdate();
+        host.RaiseKeyDown(Keys.D1);
+        host.RaiseUpdate();
+        Assert.IsTrue(observedSlot1);
+
+        // Holding Shift (standalone modifier) does NOT block permissive WASD movement.
+        host.RaiseKeyDown(Keys.LeftShift);
+        host.RaiseKeyDown(Keys.W);
+        host.RaiseUpdate();
+        Assert.AreEqual(new Vec2(0f, -1f), observedMoveWhileSprint);
+    }
+
+    /// <summary>Multi-step sequences (Ctrl+K, A) complete cleanly, consume the final key, and time out when unfinished.</summary>
+    [TestMethod]
+    public void Sequences_CompleteConsumeAndTimeout()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var seqA = actions.DefineDigital(
+            "Gameplay", "SeqA", "Seq A",
+            InputBinding.Sequence(InputStep.Key(Keys.K, InputModifierMask.Control), InputStep.Key(Keys.A)));
+        var seqB = actions.DefineDigital(
+            "Gameplay", "SeqB", "Seq B",
+            InputBinding.Sequence(InputStep.Key(Keys.K, InputModifierMask.Control), InputStep.Key(Keys.B)));
+        var plainA = actions.DefineDigital("Gameplay", "PlainA", "Plain A", InputBinding.Key(Keys.A));
+
+        var seqAHits = 0;
+        var seqBHits = 0;
+        var plainAHits = 0;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            if (seqA.WasPressed) seqAHits++;
+            if (seqB.WasPressed) seqBHits++;
+            if (plainA.WasPressed) plainAHits++;
+        };
+
+        // Step 1: Ctrl+K enters pending prefix.
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseKeyDown(Keys.K);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.K);
+        host.RaiseKeyUp(Keys.LeftControl);
+        Assert.AreEqual(1, actions.PendingSequenceSteps.Length);
+
+        // Step 2: A completes SeqA and consumes A so plainA does NOT fire.
+        host.RaiseKeyDown(Keys.A);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.A);
+        Assert.AreEqual(1, seqAHits);
+        Assert.AreEqual(0, seqBHits);
+        Assert.AreEqual(0, plainAHits);
+        Assert.AreEqual(0, actions.PendingSequenceSteps.Length);
+
+        // Unfinished prefix expires after SequenceTimeout.
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseKeyDown(Keys.K);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.K);
+        host.RaiseKeyUp(Keys.LeftControl);
+        host.RaiseUpdate(2.0);
+        Assert.AreEqual(0, actions.PendingSequenceSteps.Length);
+    }
+
+    /// <summary>AZERTY layout maps physical Key.W to Z prompts and resolves Char.A/Char.Z to the printed key.</summary>
+    [TestMethod]
+    public void LayoutAwareness_PhysicalPromptsAndCharBindings_WorkOnAzerty()
+    {
+        var host = new InputTestWindowHost();
+        host.KeyNames[Keys.W] = "z";
+        host.KeyNames[Keys.A] = "q";
+        host.KeyNames[Keys.Q] = "a";
+        host.KeyNames[Keys.Z] = "w";
+
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var prompts = new InputPromptFormatter(actions);
+        var forward = actions.DefineDigital("Gameplay", "Forward", "Forward", InputBinding.Key(Keys.W));
+        var selectAll = actions.DefineDigital("Ui", "SelectAll", "Select All", InputBinding.LayoutChar('A', InputModifierMask.Control));
+
+        Assert.AreEqual("Z", prompts.FormatPrimary(forward.Id));
+        Assert.AreEqual("Press Z now", prompts.FormatTemplate("Press {Gameplay.Forward} now"));
+        Assert.AreEqual("Ctrl+A", prompts.FormatPrimary(selectAll.Id));
+
+        var sawSelectAll = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            sawSelectAll |= selectAll.WasPressed;
+        };
+
+        // On AZERTY, the letter 'A' sits at physical Keys.Q!
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseKeyDown(Keys.Q);
+        host.RaiseUpdate();
+
+        Assert.IsTrue(sawSelectAll);
+    }
+
+    /// <summary>Digital gestures (Tap, HoldLong, DoubleTap, Toggle, SuppressUntilRelease) and priority context blocking work.</summary>
+    [TestMethod]
+    public void DigitalGesturesToggleAndContextBlocking_Work()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var dodge = actions.DefineDigital("Gameplay", "Dodge", "Dodge", InputBinding.Key(Keys.Space));
+        var crouch = actions.DefineDigital(
+            "Gameplay", "Crouch", "Crouch", "Gameplay", 0,
+            InputActionOptions.DefaultHold with { Behavior = InputBehaviorMode.Toggle },
+            InputBinding.Key(Keys.LeftControl));
+
+        var tapped = false;
+        var doubleTapped = false;
+        var heldLong = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            tapped |= dodge.WasTapped;
+            doubleTapped |= dodge.WasDoubleTapped;
+            heldLong |= dodge.WasHeldLong;
+        };
+
+        // Tap 1 + Tap 2 within window -> WasTapped + WasDoubleTapped.
+        host.RaiseKeyDown(Keys.Space);
+        host.RaiseUpdate(0.05);
+        host.RaiseKeyUp(Keys.Space);
+        host.RaiseUpdate(0.05);
+        Assert.IsTrue(tapped);
+
+        host.RaiseKeyDown(Keys.Space);
+        host.RaiseUpdate(0.05);
+        Assert.IsTrue(doubleTapped);
+
+        // Keep holding past HoldMinSeconds (0.30s) -> WasHeldLong.
+        host.RaiseUpdate(0.35);
+        Assert.IsTrue(heldLong);
+        host.RaiseKeyUp(Keys.Space);
+        host.RaiseUpdate(0.05);
+
+        // Toggle crouch flips on press and stays active after release.
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseUpdate(0.016);
+        host.RaiseKeyUp(Keys.LeftControl);
+        host.RaiseUpdate(0.016);
+        Assert.IsTrue(crouch.IsDown);
+
+        // Acquiring TextEntry context blocks gameplay keyboard bindings.
+        using (actions.TextEntryContext.Acquire())
+        {
+            host.RaiseKeyDown(Keys.Space);
+            host.RaiseUpdate(0.016);
+            Assert.IsFalse(dodge.IsDown);
+            host.RaiseKeyUp(Keys.Space);
+            host.RaiseUpdate(0.016);
+        }
+    }
+
+    /// <summary>1D/2D axes clamp multiple bindings, apply SOCD, radial deadzones, multi-player slots, and active-device glyphs.</summary>
+    [TestMethod]
+    public void AxesDeadzonesMultiPlayerAndGlyphs_Work()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var prompts = new InputPromptFormatter(actions);
+        actions.SetPlayerRouting(0, InputPlayerRouting.KeyboardAndGamepad(0));
+        actions.SetPlayerRouting(1, InputPlayerRouting.GamepadOnly(1));
+
+        var p1Move = actions.DefineAxis(
+            "Gameplay", "P1Move", "P1 Move", "Gameplay", 0,
+            InputActionOptions.DefaultAxis with { SocdMode = InputSocdMode.Cancel },
+            InputBinding.Axis(Keys.I, Keys.K), InputBinding.Axis(Keys.Up, Keys.Down));
+        var p2Move = actions.DefineVector2(
+            "Gameplay", "P2Move", "P2 Move", "Gameplay", 1,
+            InputActionOptions.DefaultMove,
+            InputBinding.Stick(GamepadStick.Left));
+        var p1Fire = actions.DefineDigital("Gameplay", "P1Fire", "Fire", InputBinding.Mouse(MouseButton.Left), InputBinding.Gamepad(GamepadButtons.A));
+
+        host.GamepadInfos[0] = new(0, true, true, "DualSense", "030000004c050000e60c000000010000", GamepadGlyphStyle.PlayStation);
+        host.Gamepads[0] = new(GamepadButtons.A, default, default, 0f, 0f);
+        host.Gamepads[1] = new(GamepadButtons.None, (0.05f, 0.05f), default, 0f, 0f);
+
+        // Holding BOTH K and Down must clamp to 1.0 (never 2.0!).
+        host.RaiseKeyDown(Keys.K);
+        host.RaiseKeyDown(Keys.Down);
+        var p1Val = 0f;
+        var p2Val = Vec2.Zero;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            p1Val = p1Move.Value;
+            p2Val = p2Move.Value;
+        };
+        host.RaiseUpdate();
+
+        Assert.AreEqual(1f, p1Val);
+        Assert.AreEqual(Vec2.Zero, p2Val); // Inside 0.15 radial deadzone.
+        Assert.AreEqual(InputDeviceKind.Gamepad, actions.Devices.ActiveDevice);
+        Assert.AreEqual("Cross", prompts.FormatPrimary(p1Fire.Id));
+
+        // Deflecting P2 stick beyond outer deadzone yields unit length.
+        host.Gamepads[1] = new(GamepadButtons.None, (1f, 0f), default, 0f, 0f);
+        host.RaiseUpdate();
+        Assert.AreEqual(new Vec2(1f, 0f), p2Val);
+    }
+
+    /// <summary>Per-frame InputActions.Update executes with zero managed heap allocations after warm-up.</summary>
+    [TestMethod]
+    public void UpdateHotPath_DoesNotAllocate()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left));
+        actions.DefineDigital("Gameplay", "Jump", "Jump", InputBinding.Key(Keys.Space), InputBinding.Gamepad(GamepadButtons.A));
+        actions.DefineDigital("Gameplay", "Seq", "Seq", InputBinding.Sequence(InputStep.Key(Keys.K, InputModifierMask.Control), InputStep.Key(Keys.A)));
+        loop.Update += dt => actions.Update(dt);
+
+        for (var i = 0; i < 32; i++)
+            host.RaiseUpdate();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (var i = 0; i < 500; i++)
+            host.RaiseUpdate();
+
+        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+}

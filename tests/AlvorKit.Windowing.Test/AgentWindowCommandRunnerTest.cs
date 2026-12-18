@@ -171,6 +171,39 @@ public class AgentWindowCommandRunnerTest
         StringAssert.Contains(text, "text=\"slash\\\\quote\\\"\"");
     }
 
+    /// <summary>Verifies that synthetic gamepad connect, button, axis, input-state, and disconnect commands work.</summary>
+    [TestMethod]
+    public void AgentWindowCommandRunner_GamepadCommands_DriveSyntheticGamepads()
+    {
+        var host = CreateAgent();
+        var loop = new WindowLoop(host);
+        var gamepads = new Gamepads(loop);
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var runner = new AgentWindowCommandRunner(host, output);
+
+        runner.Execute("gamepad connect 0 PlayStation DualSense Test");
+        runner.Execute("gamepad button 0 A down");
+        runner.Execute("gamepad axis 0 LeftX -0.75");
+        runner.Execute("gamepad axis 0 RightTrigger 0.8");
+        runner.Execute("input-state");
+
+        Assert.IsTrue(gamepads.IsConnected(0));
+        Assert.AreEqual(GamepadGlyphStyle.PlayStation, gamepads.Info(0).GlyphStyle);
+        Assert.AreEqual("DualSense Test", gamepads.Info(0).Name);
+        Assert.IsTrue(gamepads.IsButtonPressed(0, GamepadButtons.A));
+        Assert.AreEqual(-0.75f, gamepads.Axis(0, GamepadAxis.LeftX));
+        Assert.AreEqual(0.8f, gamepads.Axis(0, GamepadAxis.RightTrigger));
+        StringAssert.Contains(output.ToString(), "gamepads=[0:A]");
+
+        runner.Execute("update 0.016");
+        runner.Execute("gamepad button 0 A up");
+        Assert.IsTrue(gamepads.IsButtonReleased(0, GamepadButtons.A));
+
+        runner.Execute("gamepad disconnect 0");
+        runner.Execute("update 0.016");
+        Assert.IsFalse(gamepads.IsConnected(0));
+    }
+
     /// <summary>Verifies that click runs press and release update frames at the requested position.</summary>
     [TestMethod]
     public void AgentWindowCommandRunner_Click_RunsPressAndReleaseFrames()

@@ -1,7 +1,7 @@
 namespace AlvorKit;
 
 /// <summary>Coordinates host window events into AlvorKit update, frame, and render callbacks.</summary>
-public sealed class WindowLoop
+public class WindowLoop
 {
     private readonly IWindowHost host;
     private readonly WindowMouse mouse;
@@ -9,20 +9,8 @@ public sealed class WindowLoop
     private readonly WindowKeyboard keyboard;
     private readonly WindowToggle toggle;
     private readonly WindowPhysical physical;
-    private readonly WindowClose close;
-    private readonly WindowDecoration decoration;
     private readonly WindowText text;
-    private readonly WindowControls controls;
-    private readonly WindowGamepads gamepads;
-    private bool updating;
-    private bool rendering;
-    private bool dispatching;
-    private bool unloaded;
-    /// <summary>Allows a host game to own the fullscreen and vsync key bindings.</summary>
-    private bool enableDefaultShortcuts = true;
-
-    /// <summary>Gets or sets whether F11 and F12 apply the loop's fullscreen and vsync shortcuts.</summary>
-    public bool EnableDefaultShortcuts { get => enableDefaultShortcuts; set => enableDefaultShortcuts = value; }
+    private LoopState state;
 
     /// <summary>Raised at a safe outer-frame boundary before game update work begins.</summary>
     internal event Action? Dispatch;
@@ -48,25 +36,6 @@ public sealed class WindowLoop
     /// <summary>Raised once when the host requests close or the host loop ends.</summary>
     public event Action? Unload;
 
-    /// <summary>Creates a loop around a host-specific window.</summary>
-    public WindowLoop(IWindowHost host)
-    {
-        this.host = host;
-        physical = new(host, DrawResizeFrame);
-        mouse = new(host);
-        mousePosition = new(host, physical);
-        keyboard = new(host);
-        toggle = new(host);
-        decoration = new(host);
-        text = new(host);
-        controls = new(mouse, keyboard);
-        gamepads = new(host);
-        close = new(host, UnloadOnce);
-
-        host.UpdateFrame += OnUpdateFrame;
-        host.RenderFrame += OnRenderFrame;
-    }
-
     /// <summary>Gets the underlying window host managed by this loop.</summary>
     internal IWindowHost Host => host;
 
@@ -86,19 +55,38 @@ public sealed class WindowLoop
     internal WindowPhysical Physical => physical;
 
     /// <summary>Gets close state.</summary>
-    internal WindowClose Close => close;
+    internal WindowClose Close => state.Close;
 
     /// <summary>Gets decoration state.</summary>
-    internal WindowDecoration Decoration => decoration;
+    internal WindowDecoration Decoration => state.Decoration;
 
     /// <summary>Gets text input state.</summary>
     internal WindowText Text => text;
 
-    /// <summary>Gets control binding state.</summary>
-    internal WindowControls Controls => controls;
-
     /// <summary>Gets polled gamepad state.</summary>
-    internal WindowGamepads Gamepads => gamepads;
+    internal WindowGamepads Gamepads => state.Gamepads;
+
+    /// <summary>Creates a loop around a host-specific window.</summary>
+    public WindowLoop(IWindowHost host)
+    {
+        this.host = host;
+        physical = new(host, DrawResizeFrame);
+        mouse = new(host);
+        mousePosition = new(host, physical);
+        keyboard = new(host);
+        toggle = new(host);
+        text = new(host);
+        state = new()
+        {
+            Decoration = new(host),
+            Gamepads = new(host),
+            Close = new(host, UnloadOnce)
+        };
+
+        host.UpdateFrame += OnUpdateFrame;
+        host.RenderFrame += OnRenderFrame;
+        host.FocusChanged += OnFocusChanged;
+    }
 
     /// <summary>Runs the host event loop until the host exits.</summary>
     public void Run()
@@ -107,18 +95,36 @@ public sealed class WindowLoop
         UnloadOnce();
     }
 
+    /// <summary>Clears held and transitional keyboard, mouse, text, and gamepad state.</summary>
+    internal void ResetInput()
+    {
+        keyboard.Reset();
+        mouse.Reset();
+        text.Tick();
+        state.Gamepads.Reset();
+    }
+
+    private void OnFocusChanged(bool focused)
+    {
+        if (!focused)
+        {
+            keyboard.ReleaseHeld();
+            mouse.ReleaseHeld();
+        }
+    }
+
     private void UnloadOnce()
     {
-        if (unloaded)
+        if (state.Unloaded)
             return;
 
-        unloaded = true;
+        state.Unloaded = true;
         Unload?.Invoke();
     }
 
     private bool DrawResizeFrame()
     {
-        if (host.IsExiting || updating || rendering)
+        if (host.IsExiting || state.Updating || state.Rendering)
             return false;
 
         Update?.Invoke(0);
@@ -133,48 +139,45 @@ public sealed class WindowLoop
         if (host.IsExiting)
             return;
 
-        gamepads.Tick();
+        state.Gamepads.BeginTick();
         mousePosition.Update();
         toggle.ApplyFocusVSync(host.IsFocused);
 
-        if (!dispatching)
+        if (!state.Dispatching)
         {
-            dispatching = true;
+            state.Dispatching = true;
+
             try
             {
                 Dispatch?.Invoke();
             }
             finally
             {
-                dispatching = false;
+                state.Dispatching = false;
             }
         }
 
         if (physical.Skips == 0)
         {
-            updating = true;
+            state.Updating = true;
+
             try
             {
                 Update?.Invoke(e.Time);
             }
             finally
             {
-                updating = false;
+                state.Updating = false;
             }
         }
 
         if (physical.Skips > 0)
             physical.Skips--;
 
-        if (enableDefaultShortcuts && keyboard.IsKeyPressed(Keys.F11))
-            toggle.ToggleFullscreen();
-        if (enableDefaultShortcuts && keyboard.IsKeyPressed(Keys.F12))
-            toggle.CycleVSync();
-
         mouse.Tick();
         keyboard.Tick();
         text.Tick();
-        controls.Tick();
+        state.Gamepads.EndTick();
     }
 
     private void OnRenderFrame(WindowFrameEvent e)
@@ -183,7 +186,7 @@ public sealed class WindowLoop
             return;
 
         toggle.ApplyFocusVSync(host.IsFocused);
-        rendering = true;
+        state.Rendering = true;
         Frame?.Invoke(e.Time);
 
         if (host.WindowState != WindowState.Minimized)
@@ -193,7 +196,7 @@ public sealed class WindowLoop
             SwapBuffers();
         }
 
-        rendering = false;
+        state.Rendering = false;
     }
 
     private void SwapBuffers()
@@ -203,12 +206,14 @@ public sealed class WindowLoop
         AfterBufferSwap?.Invoke();
     }
 
-    /// <summary>Clears held and transitional keyboard, mouse, text, and control state.</summary>
-    internal void ResetInput()
+    private struct LoopState
     {
-        keyboard.Reset();
-        mouse.Reset();
-        text.Tick();
-        controls.Tick();
+        public WindowClose Close;
+        public WindowDecoration Decoration;
+        public WindowGamepads Gamepads;
+        public bool Updating;
+        public bool Rendering;
+        public bool Dispatching;
+        public bool Unloaded;
     }
 }

@@ -9,11 +9,13 @@ internal class BlendTestHarness : IDisposable
     private readonly RootScope root;
     private readonly AppBlendUi bl;
     private readonly RootUiScript script;
+    private readonly RootInputActions actions;
     private readonly RootGraphics2D graphics;
 
     internal FakeWindowHost Host => host;
     internal BlendRecordingGl Backend => backend;
     internal RootScope Root => root;
+    internal RootInputActions Actions => actions;
     internal IGraphics2DBackend Graphics2D => session.Graphics2D;
     internal AppBlendUi Blend => bl;
     internal UiRoot Ui => root.Get<RootUi>().Default.Root;
@@ -31,12 +33,15 @@ internal class BlendTestHarness : IDisposable
         injector.Add<Ft>(new FtBackend());
         injector.Add<IGraphicsSession>(session);
         injector.Add<IGraphics2DBackend>(graphics2D);
+        actions = new(window);
         root = injector.Scope<RootScope>()
             .With(gl)
             .With(new RootCanvas(window))
             .With(new RootScreen(window))
             .With(new RootKeyboard(window))
             .With(new RootMouse(window))
+            .With(new RootInput(window))
+            .With(actions)
             .With(new RootSprites(new SpriteBatch(graphics2D)));
         root.Add(new RootFiles(root.Get<RootFs>(), []));
         new UiSetup().Apply(root);
@@ -44,13 +49,19 @@ internal class BlendTestHarness : IDisposable
         bl = app.Get<AppBlendUi>();
         script = root.Get<RootUiScript>();
         graphics = root.Get<RootGraphics2D>();
-        window.Update += script.Update;
+        window.Update += OnUpdate;
         host.MousePosition = (790, 590);
         host.RaiseMouseMove(host.MousePosition);
     }
 
-    internal void Tick() => host.RaiseUpdate();
+    internal void Tick() => host.RaiseUpdate(0.016);
     internal void Draw() => graphics.Render();
+
+    private void OnUpdate(double delta)
+    {
+        actions.Update(delta);
+        script.Update(delta);
+    }
 
     internal void Press(Keys key)
     {

@@ -58,6 +58,20 @@ internal class AgentWindowCommandProtocol(
         else host.Agent.ReleaseMouse(button);
     }
 
+    internal void ConnectGamepad(int slot, GamepadGlyphStyle style, string[]? nameWords) =>
+        host.Agent.ConnectGamepad(slot, JoinedWords(nameWords), style);
+
+    internal void DisconnectGamepad(int slot) => host.Agent.DisconnectGamepad(slot);
+
+    internal void GamepadButton(int slot, GamepadButtons button, AgentWindowMouseCommandAction action)
+    {
+        if (action == AgentWindowMouseCommandAction.Down)
+            host.Agent.PressGamepadButton(slot, button);
+        else host.Agent.ReleaseGamepadButton(slot, button);
+    }
+
+    internal void GamepadAxis(int slot, GamepadAxis axis, float value) => host.Agent.SetGamepadAxis(slot, axis, value);
+
     internal void MoveMouse(Vec2 position) => host.Agent.MoveMouse(position);
 
     internal void PanMouse(Vec2 delta) => host.Agent.PanMouse(delta);

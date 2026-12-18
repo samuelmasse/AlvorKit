@@ -4,11 +4,12 @@
     "AGENTS.md": { "maxBytes": 12000, "maxLines": 170 },
     "docs/GameRepositoryInstructions.md": { "maxBytes": 12000, "maxLines": 220 }
   },
-  "rootExposedRules": ["CORE-COMPAT-001", "CORE-FALLBACK-001", "CORE-NOISE-001", "SOLUTION-GENERATED-001", "FACADE-API-001", "HASH-EXTEND-001", "NATIVE-BUILD-001"],
+  "rootExposedRules": ["CORE-COMPAT-001", "CORE-FALLBACK-001", "CORE-NOISE-001", "CORE-INPUT-001", "SOLUTION-GENERATED-001", "FACADE-API-001", "HASH-EXTEND-001", "NATIVE-BUILD-001"],
   "rules": [
     { "id": "CORE-COMPAT-001", "strength": "invariant", "owner": "AGENTS.md" },
     { "id": "CORE-FALLBACK-001", "strength": "invariant", "owner": "AGENTS.md" },
     { "id": "CORE-NOISE-001", "strength": "invariant", "owner": "AGENTS.md" },
+    { "id": "CORE-INPUT-001", "strength": "invariant", "owner": "docs/AgentRules/InputAndControls.md" },
     { "id": "SOLUTION-GENERATED-001", "strength": "invariant", "owner": "docs/AgentRules/ProjectsAndDependencies.md" },
     { "id": "FACADE-API-001", "strength": "approval-gate", "owner": "docs/AgentRules/Facades.md" },
     { "id": "HASH-EXTEND-001", "strength": "approval-gate", "owner": "docs/AgentRules/Hashing.md" },
@@ -52,6 +53,12 @@
       "path": "docs/AgentRules/FastNoise2.md",
       "strength": "workflow",
       "triggers": ["procedural noise", "FastNoise2", "terrain", "cellular", "fractal", "domain warp", "noise sampling"]
+    },
+    {
+      "id": "INPUT",
+      "path": "docs/AgentRules/InputAndControls.md",
+      "strength": "invariant",
+      "triggers": ["input", "controls", "keybinding", "gamepad", "controller", "controls.toml", "hotkey", "rebind", "prompts", "trackpad"]
     },
     {
       "id": "PROJECTS",

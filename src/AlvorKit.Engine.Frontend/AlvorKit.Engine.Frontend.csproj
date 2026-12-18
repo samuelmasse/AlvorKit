@@ -22,7 +22,12 @@
         <ProjectReference Include="..\AlvorKit.Graphics2D.Fonts\AlvorKit.Graphics2D.Fonts.csproj" />
         <ProjectReference Include="..\AlvorKit.Ranges\AlvorKit.Ranges.csproj" />
         <ProjectReference Include="..\AlvorKit.Engine.Root\AlvorKit.Engine.Root.csproj" />
-        <ProjectReference Include="..\AlvorKit.Windowing\AlvorKit.Windowing.csproj" />
+        <ProjectReference Include="..\AlvorKit.Input\AlvorKit.Input.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Globalization" />
+        <Using Include="Tomlyn.Model" />
     </ItemGroup>
 
     <ItemGroup>

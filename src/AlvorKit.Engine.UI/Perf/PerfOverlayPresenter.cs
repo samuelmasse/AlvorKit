@@ -7,9 +7,13 @@ public class PerfOverlayPresenter(
     RootText text,
     RootScreen screen,
     RootPerf perf,
+    RootInputActions actions,
+    RootInputPrompts prompts,
     PerfOverlayOptions options)
 {
     private const int SparklineSamples = 60;
+
+    private HotkeyCache hotkeyCache = new() { Revision = -1 };
 
     /// <summary>Formats the micro-pill FPS and frame duration readout.</summary>
     public ReadOnlySpan<char> MicroText()
@@ -37,25 +41,26 @@ public class PerfOverlayPresenter(
         _ => new(1.00f, 0.34f, 0.26f, 1f),
     };
 
-    /// <summary>Formats the hotkey, presentation sync mode, and optional FPS cap badge.</summary>
+    /// <summary>Formats the live bound hotkey, presentation sync mode, and optional FPS cap badge.</summary>
     public ReadOnlySpan<char> SyncBadgeText()
     {
         var cap = screen.MaxFps;
         var mode = screen.VSyncMode;
-        var hasKey = !string.IsNullOrEmpty(options.HotkeyLabel);
+        var label = ResolveHotkeyLabel();
+        var hasKey = label.Length > 0;
 
         if (mode == VSyncMode.Off)
         {
             if (cap > 0)
-                return hasKey ? text.Format("{0}  {1} FPS", options.HotkeyLabel, cap) : text.Format("{0} FPS", cap);
+                return hasKey ? text.Format("{0}  {1} FPS", label, cap) : text.Format("{0} FPS", cap);
 
-            return hasKey ? text.Format("{0}  UNCAP", options.HotkeyLabel) : "UNCAP";
+            return hasKey ? text.Format("{0}  UNCAP", label) : "UNCAP";
         }
 
         if (cap > 0)
-            return hasKey ? text.Format("{0}  VSYNC {1}", options.HotkeyLabel, cap) : text.Format("VSYNC {0}", cap);
+            return hasKey ? text.Format("{0}  VSYNC {1}", label, cap) : text.Format("VSYNC {0}", cap);
 
-        return hasKey ? text.Format("{0}  VSYNC", options.HotkeyLabel) : "VSYNC";
+        return hasKey ? text.Format("{0}  VSYNC", label) : "VSYNC";
     }
 
     /// <summary>Formats the top-left graph scale caption.</summary>
@@ -238,4 +243,29 @@ public class PerfOverlayPresenter(
         <= 34.5f => new(0.98f, 0.74f, 0.20f, 0.84f),
         _ => new(1.00f, 0.28f, 0.22f, 0.90f),
     };
+
+    private string ResolveHotkeyLabel()
+    {
+        var rev = actions.Revision;
+        var device = actions.Devices.ActiveDevice;
+        var glyph = actions.Devices.ResolveGlyphStyle(actions.Settings.Gamepad.GlyphPreference);
+
+        if (hotkeyCache.Revision != rev || hotkeyCache.Device != device || hotkeyCache.Glyph != glyph)
+        {
+            hotkeyCache.Revision = rev;
+            hotkeyCache.Device = device;
+            hotkeyCache.Glyph = glyph;
+            hotkeyCache.Label = prompts.FormatPrimary(PerfOverlayOptions.ActionId);
+        }
+
+        return hotkeyCache.Label ?? string.Empty;
+    }
+
+    private struct HotkeyCache
+    {
+        public long Revision;
+        public InputDeviceKind Device;
+        public GamepadGlyphStyle Glyph;
+        public string? Label;
+    }
 }

@@ -6,6 +6,7 @@ var log = logging.Log;
 var random = new Random(43);
 
 var glfw = new GlfwBackend();
+
 if (!glfw.Init())
     throw new InvalidOperationException("Failed to initialize GLFW.");
 
@@ -14,6 +15,7 @@ glfw.WindowHint(GlfwWindowHint.ContextVersionMinor, 3);
 glfw.WindowHint(GlfwWindowHint.OpenGLProfile, GlfwOpenGLProfile.CoreProfile);
 glfw.WindowHint(GlfwWindowHint.Visible, false);
 var window = glfw.CreateWindow(960, 640, "AlvorKit.Windowing demo", default, default);
+
 if (window == default)
 {
     glfw.Terminate();
@@ -44,20 +46,19 @@ var loop = new WindowLoop(host);
 var canvas = new WindowCanvas(loop);
 
 gl.GetString(GlStringName.Version, out var version);
-log.Info($"OpenGL {version} - Esc exits; F11 fullscreen; F12 vsync; arrows, mouse, wheel, and text are tracked.");
+log.Info($"OpenGL {version} - Esc exits; F11 fullscreen; F12 vsync; arrows, mouse, wheel, gamepads, and text are tracked.");
 
 RunDemoLoop(loop, canvas, gl);
 glfw.DestroyWindow(window);
 glfw.Terminate();
 return 0;
 
-// Wires the windowing facades, demo controls, update logic, and OpenGL rendering.
 void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
 {
     var mouse = new Mouse(loop);
     var keyboard = new Keyboard(loop);
     var input = new WindowInput(loop);
-    var controls = new Controls(loop);
+    var actions = new InputActions(loop);
     var screen = new WindowScreen(loop);
     var index = MaxColorStep / 2;
     var lastCanvasSize = Vec2u.Zero;
@@ -66,22 +67,46 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
     var lastVSync = VSyncMode.On;
     var frameTime = 0d;
 
-    BindDemoControls(controls);
+    actions.DefineContext("Demo", InputPriority.Gameplay);
+    var exit = actions.DefineDigital("Demo", "Exit", "Exit", InputBinding.Key(Keys.Escape), InputBinding.Gamepad(GamepadButtons.Back));
+    var toggleFullscreen = actions.DefineDigital("Demo", "Fullscreen", "Fullscreen", InputBinding.Key(Keys.F11));
+    var toggleVSync = actions.DefineDigital("Demo", "VSync", "VSync", InputBinding.Key(Keys.F12));
+    var previous = actions.DefineDigital(
+        "Demo", "Previous", "Previous",
+        InputBinding.Key(Keys.Comma), InputBinding.Key(Keys.Left), InputBinding.WheelUp(),
+        InputBinding.Mouse(MouseButton.Left), InputBinding.Gamepad(GamepadButtons.DPadLeft));
+    var next = actions.DefineDigital(
+        "Demo", "Next", "Next",
+        InputBinding.Key(Keys.Period), InputBinding.Key(Keys.Right), InputBinding.WheelDown(),
+        InputBinding.Mouse(MouseButton.Right), InputBinding.Gamepad(GamepadButtons.DPadRight));
+    var randomize = actions.DefineDigital(
+        "Demo", "Randomize", "Randomize",
+        InputBinding.Key(Keys.R),
+        InputBinding.Key(Keys.E, InputModifierMask.Control | InputModifierMask.Alt),
+        InputBinding.Gamepad(GamepadButtons.Y));
+
     input.Track = true;
     input.Clipboard = "AlvorKit.Windowing clipboard text";
     loop.Update += Update;
-    loop.Frame += (dt) => frameTime = dt;
+    loop.Frame += dt => frameTime = dt;
     loop.Render += Render;
 
     screen.VSyncMode = VSyncMode.On;
     screen.IsVisible = true;
     loop.Run();
 
-    // Reads the facade objects so the demo shows the windowing layer rather than raw host calls.
     void Update(double dt)
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        actions.Update(dt);
+
+        if (exit.WasPressed)
             screen.Close();
+
+        if (toggleFullscreen.WasPressed)
+            screen.ToggleFullscreen();
+
+        if (toggleVSync.WasPressed)
+            screen.VSyncMode = screen.VSyncMode == VSyncMode.Off ? VSyncMode.On : VSyncMode.Off;
 
         if (canvas.Size != lastCanvasSize)
         {
@@ -108,17 +133,16 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
             lastVSync = screen.VSyncMode;
         }
 
-        if (controls["Previous"].Run() || mouse.IsMainPressed())
+        if (previous.WasRepeated)
             index--;
 
-        if (controls["Next"].Run() || mouse.IsSecondaryPressed())
+        if (next.WasRepeated)
             index++;
 
-        if (controls["Randomize"].Run())
+        if (randomize.WasPressed)
             index += random.Next(MaxColorStep + 1);
     }
 
-    // Clears the OpenGL backbuffer using current input state to make the loop visibly alive.
     void Render()
     {
         var step = Math.Abs(index % MaxColorStep) / (float)MaxColorStep;
@@ -129,28 +153,4 @@ void RunDemoLoop(WindowLoop loop, WindowCanvas canvas, GlLayer gl)
         gl.ResetClearColor();
         gl.ResetViewport();
     }
-}
-
-// Adds a few named controls so key, repeat, mouse, wheel, and modifier behavior are easy to try.
-void BindDemoControls(Controls controls)
-{
-    var previous = controls["Previous"];
-    previous.Bind(new() { KeyPress = Keys.Comma });
-    previous.Bind(new() { KeyPressRepeat = Keys.Left });
-    previous.Bind(new() { MouseScroll = MouseScrollDirection.Up });
-
-    var next = controls["Next"];
-    next.Bind(new() { KeyPress = Keys.Period });
-    next.Bind(new() { KeyPressRepeat = Keys.Right });
-    next.Bind(new() { MouseScroll = MouseScrollDirection.Down });
-
-    var randomize = controls["Randomize"];
-    randomize.Bind(new() { KeyPress = Keys.R });
-    randomize.Bind(new()
-    {
-        KeyDown = Keys.E,
-        Alt = KeyModifierState.Down,
-        Control = KeyModifierState.Down,
-        Shift = KeyModifierState.Up
-    });
 }

@@ -1,13 +1,12 @@
-RootLoop.Run<Triangle3DState>(new GlfwOpenGLHost());
+RootLoop.Run<Triangle3DState>(new GlfwOpenGLHost(), new EngineShortcutsSetup());
 
 namespace AlvorKit
 {
-    /// <summary>Draws a 3D color triangle with simple free-camera movement and debug text.</summary>
+    /// <summary>Draws a 3D color triangle with <see cref="RootInputActions"/> free-camera movement and debug text.</summary>
     [Root]
-    internal sealed class Triangle3DState(
+    internal class Triangle3DState(
         RootInput input,
-        RootMouse mouse,
-        RootKeyboard keyboard,
+        RootInputActions actions,
         RootGl gl,
         RootScreen screen,
         RootBackbuffer backbuffer,
@@ -20,21 +19,19 @@ namespace AlvorKit
     {
         private readonly Camera3D camera = new();
         private readonly Perspective3D perspective = new();
-
-        /// <summary>The VAO that captures the triangle attribute layout.</summary>
         private GlVertexArrayHandle vao;
-
         private bool paused;
+        private DemoInput controls;
 
-        /// <summary>Uploads the triangle vertices, initializes the camera, and shows the window.</summary>
+        /// <summary>Uploads the triangle vertices, registers input actions, initializes the camera, and shows the window.</summary>
         public override void Load()
         {
             PositionColorVertex[] vertices =
             [
                 new((0.5f, -0.5f, 0.0f), (1.0f, 0.0f, 0.0f)),
-            new((-0.5f, -0.5f, 0.0f), (0.0f, 1.0f, 0.0f)),
-            new((0.0f, 0.5f, 0.0f), (0.0f, 0.0f, 1.0f)),
-        ];
+                new((-0.5f, -0.5f, 0.0f), (0.0f, 1.0f, 0.0f)),
+                new((0.0f, 0.5f, 0.0f), (0.0f, 0.0f, 1.0f)),
+            ];
 
             vao = gl.GenVertexArray();
             gl.BindVertexArray(vao);
@@ -44,6 +41,17 @@ namespace AlvorKit
             gl.UnbindBuffer(GlBufferTarget.ArrayBuffer);
             gl.UnbindVertexArray();
 
+            actions.DefineContext("Demo", InputPriority.Gameplay);
+            controls = new(
+                actions.DefineDigital("Demo", "Pause", "Pause", InputBinding.Key(Keys.Escape)),
+                actions.DefineVector2("Demo", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left)),
+                actions.DefineAxis("Demo", "Vertical", "Up / Down", InputBinding.Axis(Keys.LeftControl, Keys.Space)),
+                actions.DefineVector2(
+                    "Demo", "Look", "Look", "Demo", 0, InputActionOptions.DefaultLook,
+                    InputBinding.MouseDelta(), InputBinding.Stick(GamepadStick.Right)),
+                actions.DefineDigital("Demo", "ScaleDown", "Scale Down", InputBinding.Key(Keys.Minus)),
+                actions.DefineDigital("Demo", "ScaleUp", "Scale Up", InputBinding.Key(Keys.Equal)));
+
             camera.Offset = (0, 0, 10);
             screen.IsVisible = true;
         }
@@ -51,7 +59,7 @@ namespace AlvorKit
         /// <summary>Moves and rotates the camera while unpaused, and lets Escape pause mouselook.</summary>
         public override void Update(double delta)
         {
-            if (keyboard.IsKeyPressed(Keys.Escape))
+            if (controls.Pause.WasPressed)
                 paused = !paused;
 
             input.Track = !paused;
@@ -60,29 +68,19 @@ namespace AlvorKit
             if (!paused)
             {
                 var speed = (float)(delta * 10);
-
-                if (keyboard.IsKeyDown(Keys.W))
-                    camera.Offset += camera.Front * speed;
-                if (keyboard.IsKeyDown(Keys.A))
-                    camera.Offset -= camera.Right * speed;
-                if (keyboard.IsKeyDown(Keys.S))
-                    camera.Offset -= camera.Front * speed;
-                if (keyboard.IsKeyDown(Keys.D))
-                    camera.Offset += camera.Right * speed;
-
-                if (keyboard.IsKeyDown(Keys.Space))
-                    camera.Offset.Y += speed;
-                if (keyboard.IsKeyDown(Keys.LeftControl))
-                    camera.Offset.Y -= speed;
+                var move = controls.Move.Value;
+                camera.Offset += camera.Front * (-move.Y * speed);
+                camera.Offset += camera.Right * (move.X * speed);
+                camera.Offset.Y += controls.Vertical.Value * speed;
+                camera.Rotate(-controls.Look.Value / 300f);
+                camera.PreventBackFlipsAndFrontFlips();
             }
 
-            if (keyboard.IsKeyPressedRepeated(Keys.Minus) && scale.Numerator > scale.Denominator)
+            if (controls.ScaleDown.WasRepeated && scale.Numerator > scale.Denominator)
                 scale.Numerator--;
-            if (keyboard.IsKeyPressedRepeated(Keys.Equal) && scale.Numerator < scale.Denominator * 4)
-                scale.Numerator++;
 
-            camera.Rotate(-mouse.Delta / 300);
-            camera.PreventBackFlipsAndFrontFlips();
+            if (controls.ScaleUp.WasRepeated && scale.Numerator < scale.Denominator * 4)
+                scale.Numerator++;
         }
 
         /// <summary>Computes the camera matrices and renders the uploaded triangle.</summary>
@@ -114,5 +112,13 @@ namespace AlvorKit
             if (paused)
                 sprites.Batch.Draw((0, 0), canvas.Size, (0.3f, 0.3f, 0.3f, 0.3f));
         }
+
+        private readonly record struct DemoInput(
+            DigitalAction Pause,
+            Vector2Action Move,
+            AxisAction Vertical,
+            Vector2Action Look,
+            DigitalAction ScaleDown,
+            DigitalAction ScaleUp);
     }
 }

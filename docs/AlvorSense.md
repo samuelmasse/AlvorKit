@@ -286,9 +286,13 @@ Input commands:
 - `wheel <dx> <dy>`: inject mouse wheel movement.
 - `text <value>`: inject text input.
 - `clipboard <value>`: set clipboard text exposed by the window host.
+- `gamepad connect <slot> [xbox|playstation|nintendo|generic] [name]`: connect a synthetic gamepad on `slot` (`0..15`).
+- `gamepad disconnect <slot>`: disconnect a synthetic gamepad.
+- `gamepad button <slot> <name> down|up`: press or release a standard `GamepadButtons` button (for example `A`, `B`, `LeftBumper`, `DPadDown`, `Start`).
+- `gamepad axis <slot> <axis> <value>`: set a `GamepadAxis` value (`LeftX`, `LeftY`, `RightX`, `RightY` in `[-1, 1]`; `LeftTrigger`, `RightTrigger` in `[0, 1]`).
 
-Use AlvorKit-owned enum names for keys and mouse buttons, such as `D`, `W`,
-`Space`, `Left`, and `Right`. Key and mouse button names are case-insensitive,
+Use AlvorKit-owned enum names for keys, mouse buttons, and gamepad inputs, such
+as `D`, `W`, `Space`, `Left`, `Right`, `A`, and `LeftX`. Names are case-insensitive,
 so `key D down` and `key d down` both press `Keys.D`.
 
 ## Stop A Session

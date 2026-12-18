@@ -34,23 +34,27 @@ Platform presentation behavior to keep in mind:
   invisible at 240+ Hz when running well above refresh rate) while
   `VSyncMode.On` locks cleanly to display refresh.
 
-`WindowLoop` binds `F11` (toggle borderless fullscreen) and `F12` (toggle
-VSync) by default. Avoid conflicting bindings in game code unless a classic
-game key deliberately shares `F12` in a narrow context.
+`EngineShortcutsSetup` is opt-in per game and registers rebindable
+`Engine.ToggleFullscreen` (default `Key.F11`) and `Engine.ToggleVSync`
+(default `Key.F12`) actions in `RootInputActions`. Both can be customized in
+code or rebound/unbound (`[]`) in `controls.toml`. `WindowLoop` itself never
+hardcodes display shortcuts.
 
 ### 2. Multi-Monitor Support And Resolution-Independent Persistence
 
 - On first launch (or whenever no saved config exists), `RootLoop` centers the
   window on the primary monitor's work area at a sensible default proportion
   (`WindowConfigMath.CenterDefault`).
-- Release executables (`src/<Game>`) attach `new WindowConfigSetup(path)` to
-  persist window mode, target monitor identity (`MonitorInfo`), normalized
-  window bounds (stored as 0..1 proportions of the monitor work area so
-  changing displays or lowering desktop resolution keeps the window on-screen
-  and proportionally sized), `VSyncMode`, `MaxFps`, and `BackgroundMaxFps` to
-  `window.toml`.
-- Development executables (`scripts/<Game>.Dev`) omit `WindowConfigSetup` so
-  dev launches start predictably without overwriting release user preferences.
+- Release executables (`src/<Game>`) resolve `new GameUserPaths("<Game>")`
+  (`Documents/My Games/<Game>/`) and attach
+  `new WindowConfigSetup(paths.WindowConfigPath)` to persist window mode,
+  target monitor identity (`MonitorInfo`), normalized window bounds (stored as
+  0..1 proportions of the monitor work area so changing displays or lowering
+  desktop resolution keeps the window on-screen and proportionally sized),
+  `VSyncMode`, `MaxFps`, and `BackgroundMaxFps` to `window.toml`.
+- Development executables (`scripts/<Game>.Dev`) omit `WindowConfigSetup` and
+  `InputConfigSetup` so dev launches start predictably without overwriting
+  release user preferences.
 - Expose live monitor selection via `RootScreen.GetMonitors(...)` and
   `RootScreen.MonitorIndex`, working cleanly across Windowed, Maximized,
   and Borderless states.
@@ -172,9 +176,12 @@ with the interactive overlay:
 3. **Raw mouse click guards:** On screens that advance or dismiss on any click,
    check `ui.Mouse.Hovered == default` so clicking an overlay control does not
    trigger the underlying screen.
-4. **Hotkey suppression:** Set `perf.SuppressHotkey = true` while text entry,
-   chat composition, save naming, or key-rebinding capture is active, and clear
-   it on state unload.
+4. **Hotkey suppression:** Acquire `actions.TextEntryContext` during custom
+   text entry, chat composition, or save naming (built-in UI fields and
+   `PerfOverlayWindowState` lease `TextEntryContext` automatically, and
+   `InputRebindCapture` leases `RebindCaptureContext`). Both automatically
+   suppress `Engine.PerfOverlay`, `Engine.ToggleFullscreen`, and
+   `Engine.ToggleVSync` without manual boolean flags.
 
 ### 7. Game-Owned Rendering Controls And Dual Menu Access
 
@@ -183,8 +190,9 @@ settings:
 
 | Owner | Persisted In | Examples |
 | :--- | :--- | :--- |
-| AlvorKit (`WindowConfigSetup`) | `window.toml` (release only) | Window mode, monitor, normalized bounds, `VSyncMode`, `MaxFps`, `BackgroundMaxFps` |
-| Game (`AppUserSettings` / profile store) | Game config file | Internal `RenderScale` (25..200%), FOV, gamma/brightness, renderer mode, audio levels, keybinds |
+| AlvorKit (`WindowConfigSetup`) | `Documents/My Games/<Game>/window.toml` (release only) | Window mode, monitor, normalized bounds, `VSyncMode`, `MaxFps`, `BackgroundMaxFps` |
+| AlvorKit (`InputConfigSetup`) | `Documents/My Games/<Game>/controls.toml` (release only) | All action bindings, Hold/Toggle modes, presets, mouse/gamepad sensitivity, deadzones, glyph style |
+| Game (`AppUserSettings` / profile store) | `Documents/My Games/<Game>/settings.toml` | Internal `RenderScale` (25..200%), FOV, gamma/brightness, renderer mode, audio levels |
 
 Rendering quality guidelines:
 
@@ -199,22 +207,27 @@ Rendering quality guidelines:
 
 ## Full-Game Wiring Checklist
 
-1. **Release launcher (`src/<Game>/Program.cs`):** Pass `new UiSetup()`,
-   `new PerfOverlaySetup(...)`, and `new WindowConfigSetup(windowConfigPath)`.
+1. **Release launcher (`src/<Game>/Program.cs`):** Resolve
+   `var paths = new GameUserPaths("<Game>");` and pass `new UiSetup()`,
+   `new EngineShortcutsSetup()`, `new PerfOverlaySetup(...)`,
+   `new WindowConfigSetup(paths.WindowConfigPath)`, and
+   `new InputConfigSetup(paths.ControlsConfigPath)`.
 2. **Dev launcher (`scripts/<Game>.Dev/Program.cs`):** Pass `new UiSetup()`,
-   `new PerfOverlaySetup(...)`, and `new BridgeSetup(...)`. Do not pass
-   `WindowConfigSetup`.
-3. **Single owner for windowing state:** Read and mutate `RootScreen` directly
-   from settings menus; do not mirror or re-persist VSync/fullscreen/FPS caps
-   in the game's own settings file.
+   `new EngineShortcutsSetup()`, `new PerfOverlaySetup(...)`, and
+   `new BridgeSetup(...)`. Do not pass `WindowConfigSetup` or `InputConfigSetup`.
+3. **Single owner for windowing and controls state:** Read and mutate
+   `RootScreen` and `RootInputActions` directly from settings menus; do not
+   mirror or re-persist windowing or keybind settings in the game's own
+   settings file.
 4. **Settings UI parity (title + in-game):** Expose Window Mode (Windowed /
    Maximized / Borderless), Monitor, VSync (`Off` / `On`), Max FPS (presets +
    exact entry, floor `30`), Background FPS (presets + exact entry, floor
    `15`), Defaults reset, plus game-specific video options (Render Scale, FOV,
    etc.).
-5. **Perf overlay integration:** Register an `IPerfSection` with row
-   tooltips, wire `perf.IsCapturingInput` and `perf.SuppressHotkey`, and guard
-   raw screen clicks with `ui.Mouse.Hovered == default`.
+5. **Perf overlay integration:** Register an `IPerfSection` with row tooltips,
+   wire `perf.IsCapturingInput` for cursor capture release, lease
+   `actions.TextEntryContext` for any custom text box, and guard raw screen
+   clicks with `ui.Mouse.Hovered == default`.
 6. **Smooth sub-tick camera look (fixed-tick 3D games):** When simulation runs
    at a fixed tick rate (30/35 Hz) while rendering uncapped, advance
    previous-tick look angles by committed mouse deltas or keep camera look

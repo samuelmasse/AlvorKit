@@ -12,7 +12,8 @@ internal class BlendDragField(
     BlendFieldChrome chrome,
     UiMouse uiMouse,
     UiFocus uiFocus,
-    Keyboard keyboard)
+    Keyboard keyboard,
+    WindowInput windowInput)
 {
     private const float ArrowHitWidth = 12f;
 
@@ -31,7 +32,7 @@ internal class BlendDragField(
         Func<int>? intGet = null,
         Action<int>? intSet = null)
     {
-        var edit = new BlendTextEdit(keyboard);
+        var edit = new BlendTextEdit(keyboard, windowInput);
         var buffer = new char[32];
         var pressPosition = Vec2.Zero;
         var startValue = 0f;
@@ -61,7 +62,8 @@ internal class BlendDragField(
                     UpdateEdit();
                 else if (field.IsPressedR)
                     UpdateDrag();
-                else if (field.IsFocusedR && (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter)))
+                else if (field.IsFocusedR && !(uiFocus.HasActiveFocusScope && uiFocus.IsKeyboardNavigation)
+                    && (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter)))
                     BeginEdit();
             });
         {

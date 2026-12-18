@@ -1,27 +1,29 @@
 namespace AlvorKit;
 
-/// <summary>Tracks mouse button and wheel state for a window loop.</summary>
-internal sealed class WindowMouse
+/// <summary>Tracks mouse button down, latched press/release edges, and wheel state for a window loop.</summary>
+internal class WindowMouse
 {
-    private readonly IWindowHost window;
-    private Vec2 wheel;
-    private bool[] down;
-    private bool[] previous;
+    private const byte DownBit = 0b0000_0001;
+    private const byte PressedBit = 0b0000_0010;
+    private const byte ReleasedBit = 0b0000_0100;
+    private const byte TransientMask = PressedBit | ReleasedBit;
 
-    /// <summary>Creates a mouse tracker from host mouse events.</summary>
-    internal WindowMouse(IWindowHost window)
-    {
-        this.window = window;
-        var buttons = (int)MouseButton.Last + 1;
-        down = new bool[buttons];
-        previous = new bool[buttons];
-        window.MouseDown += OnMouseDown;
-        window.MouseUp += OnMouseUp;
-        window.MouseWheel += OnMouseWheel;
-    }
+    private readonly IWindowHost window;
+    private readonly byte[] states;
+    private readonly MouseButton[] pressedButtons;
+    private readonly MouseButton[] releasedButtons;
+    private Vec2 wheel;
+    private int pressedCount;
+    private int releasedCount;
 
     /// <summary>Gets the sum of wheel offsets received since the previous tick.</summary>
     internal Vec2 Wheel => wheel;
+
+    /// <summary>Gets the buttons that transitioned down during the current tick.</summary>
+    internal ReadOnlySpan<MouseButton> PressedButtons => pressedButtons.AsSpan(0, pressedCount);
+
+    /// <summary>Gets the buttons that transitioned up during the current tick.</summary>
+    internal ReadOnlySpan<MouseButton> ReleasedButtons => releasedButtons.AsSpan(0, releasedCount);
 
     /// <summary>Gets or sets the cursor capture and visibility mode.</summary>
     internal CursorMode CursorMode
@@ -37,54 +39,102 @@ internal sealed class WindowMouse
         set => window.CursorShape = value;
     }
 
-    /// <summary>Advances button transition state by one tick.</summary>
+    /// <summary>Creates a mouse tracker from host mouse events.</summary>
+    internal WindowMouse(IWindowHost window)
+    {
+        this.window = window;
+        var count = (int)MouseButton.Last + 1;
+        states = new byte[count];
+        pressedButtons = new MouseButton[count];
+        releasedButtons = new MouseButton[count];
+        window.MouseDown += OnMouseDown;
+        window.MouseUp += OnMouseUp;
+        window.MouseWheel += OnMouseWheel;
+    }
+
+    /// <summary>Advances button transition and wheel state by one tick without allocating.</summary>
     internal void Tick()
     {
-        (down, previous) = (previous, down);
-        Array.Copy(previous, down, down.Length);
+        var span = states.AsSpan();
+
+        for (var i = 0; i < span.Length; i++)
+            span[i] = (byte)(span[i] & ~TransientMask);
+
+        pressedCount = 0;
+        releasedCount = 0;
         wheel = default;
     }
 
-    /// <summary>Clears all held, previous, and wheel state at an exclusive-input boundary.</summary>
+    /// <summary>Clears all held, transition, and wheel state at a focus-loss or exclusive-input boundary.</summary>
     internal void Reset()
     {
-        Array.Clear(down);
-        Array.Clear(previous);
+        states.AsSpan().Clear();
+        pressedCount = 0;
+        releasedCount = 0;
         wheel = default;
+    }
+
+    /// <summary>Releases any currently held buttons without discarding latched same-tick transitions or wheel deltas.</summary>
+    internal void ReleaseHeld()
+    {
+        var span = states.AsSpan();
+
+        for (var i = 0; i < span.Length; i++)
+            span[i] = (byte)(span[i] & ~DownBit);
     }
 
     /// <summary>Returns whether a button is currently down.</summary>
-    internal bool IsButtonDown(MouseButton button) => Down(button);
+    internal bool IsButtonDown(MouseButton button) => (State(button) & DownBit) != 0;
 
     /// <summary>Returns whether a button is currently up.</summary>
-    internal bool IsButtonUp(MouseButton button) => !Down(button);
+    internal bool IsButtonUp(MouseButton button) => (State(button) & DownBit) == 0;
 
-    /// <summary>Returns whether a button transitioned down this tick.</summary>
-    internal bool IsButtonPressed(MouseButton button) => !Previous(button) && Down(button);
+    /// <summary>Returns whether a button transitioned down this tick, even if released before update.</summary>
+    internal bool IsButtonPressed(MouseButton button) => (State(button) & PressedBit) != 0;
 
-    private void OnMouseDown(WindowMouseButtonEvent e) => Down(e.Button) = true;
+    /// <summary>Returns whether a button transitioned up this tick.</summary>
+    internal bool IsButtonReleased(MouseButton button) => (State(button) & ReleasedBit) != 0;
 
-    private void OnMouseUp(WindowMouseButtonEvent e) => Down(e.Button) = false;
+    private void OnMouseDown(WindowMouseButtonEvent e)
+    {
+        ref var state = ref State(e.Button);
+
+        if ((state & DownBit) == 0)
+        {
+            if ((state & PressedBit) == 0 && pressedCount < pressedButtons.Length)
+                pressedButtons[pressedCount++] = e.Button;
+
+            state |= PressedBit;
+        }
+
+        state |= DownBit;
+    }
+
+    private void OnMouseUp(WindowMouseButtonEvent e)
+    {
+        ref var state = ref State(e.Button);
+
+        if ((state & DownBit) != 0)
+        {
+            if ((state & ReleasedBit) == 0 && releasedCount < releasedButtons.Length)
+                releasedButtons[releasedCount++] = e.Button;
+
+            state |= ReleasedBit;
+        }
+
+        state = (byte)(state & ~DownBit);
+    }
 
     /// <summary>Preserves every wheel delta until the update consumes the current tick.</summary>
     private void OnMouseWheel(WindowMouseWheelEvent e) => wheel += e.Offset;
 
-    private ref bool Down(MouseButton button)
-    {
-        ValidateButton(button);
-        return ref down[(int)button];
-    }
-
-    private ref bool Previous(MouseButton button)
-    {
-        ValidateButton(button);
-        return ref previous[(int)button];
-    }
-
-    private void ValidateButton(MouseButton button)
+    private ref byte State(MouseButton button)
     {
         var index = (int)button;
-        if ((uint)index >= down.Length)
+
+        if ((uint)index >= states.Length)
             throw new InvalidOperationException("Invalid mouse button.");
+
+        return ref states[index];
     }
 }

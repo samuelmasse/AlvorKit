@@ -15,6 +15,8 @@ internal sealed class FakeWindowHost : IWindowHost
     public event Action<WindowPositionEvent>? Move;
     public event Action<WindowResizeEvent>? Resize;
     public event Action<WindowTextInputEvent>? TextInput;
+    public event Action<bool>? FocusChanged;
+    public event Action<int, bool>? GamepadConnectionChanged;
 
     public bool IsExiting { get; private set; }
     public bool IsFocused { get; set; } = true;
@@ -33,6 +35,8 @@ internal sealed class FakeWindowHost : IWindowHost
     public int MonitorIndex { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Clipboard { get; set; } = string.Empty;
+    public GamepadState?[] Gamepads { get; } = new GamepadState?[16];
+    public Dictionary<Keys, string> KeyNames { get; } = [];
 
     public void GetMonitors(List<MonitorInfo> destination)
     {
@@ -52,8 +56,58 @@ internal sealed class FakeWindowHost : IWindowHost
 
     public bool TryGetGamepad(int index, out GamepadState state)
     {
-        state = default;
+        state = Gamepads[index] ?? default;
+        return Gamepads[index].HasValue;
+    }
+
+    public bool TryGetGamepadInfo(int index, out GamepadInfo info)
+    {
+        if (Gamepads[index].HasValue)
+        {
+            info = new(index, true, true, $"Xbox Pad {index}", $"XBOX-{index:D2}", GamepadGlyphStyle.Xbox);
+            return true;
+        }
+
+        info = new(index, false, false, string.Empty, string.Empty, GamepadGlyphStyle.Generic);
         return false;
+    }
+
+    public bool TryGetRawJoystick(
+        int index, Span<float> axes, out int axisCount, Span<byte> buttons, out int buttonCount, Span<byte> hats, out int hatCount)
+    {
+        axisCount = 0;
+        buttonCount = 0;
+        hatCount = 0;
+        return false;
+    }
+
+    public bool UpdateGamepadMappings(string mappings) => !string.IsNullOrWhiteSpace(mappings);
+
+    public bool TryGetKeyName(Keys key, Span<char> destination, out int written)
+    {
+        if (KeyNames.TryGetValue(key, out var custom) && custom.Length <= destination.Length)
+        {
+            custom.AsSpan().CopyTo(destination);
+            written = custom.Length;
+            return true;
+        }
+
+        var ch = key switch
+        {
+            >= Keys.A and <= Keys.Z => (char)('a' + ((int)key - (int)Keys.A)),
+            >= Keys.D0 and <= Keys.D9 => (char)('0' + ((int)key - (int)Keys.D0)),
+            _ => '\0'
+        };
+
+        if (ch == '\0' || destination.IsEmpty)
+        {
+            written = 0;
+            return false;
+        }
+
+        destination[0] = ch;
+        written = 1;
+        return true;
     }
 
     public void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) { }
@@ -63,6 +117,10 @@ internal sealed class FakeWindowHost : IWindowHost
     internal void RaiseUpdate(double time = 0, double totalTime = 0) => UpdateFrame?.Invoke(new(time, totalTime));
 
     internal void RaiseRender(double time = 0, double totalTime = 0) => RenderFrame?.Invoke(new(time, totalTime));
+
+    internal void RaiseFocus(bool focused) => FocusChanged?.Invoke(focused);
+
+    internal void RaiseGamepadConnection(int slot, bool connected) => GamepadConnectionChanged?.Invoke(slot, connected);
 
     internal void RaiseMouseDown(MouseButton button) => MouseDown?.Invoke(new(button));
 

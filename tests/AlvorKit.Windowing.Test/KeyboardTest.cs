@@ -21,18 +21,39 @@ public class KeyboardTest
         Assert.IsTrue(keyboard.IsKeyPressed(Keys.A));
     }
 
-    /// <summary>F11 must toggle once even when native key down and up arrive in a single event poll.</summary>
+    /// <summary>Release edges, frame transition spans, modifiers, hanging keys, and AZERTY layout lookup work deterministically.</summary>
     [TestMethod]
-    public void Keyboard_F11Tap_TogglesFullscreenOnce()
+    public void Keyboard_TransitionsModifiersHangingAndLayoutLookup_Work()
     {
         var (host, loop) = WindowingTestFactory.Create();
-        var screen = new WindowScreen(loop);
-        host.RaiseKeyDown(Keys.F11);
-        host.RaiseKeyUp(Keys.F11);
+        var keyboard = new Keyboard(loop);
+        host.KeyNames[Keys.W] = "z";
+        host.KeyNames[Keys.Z] = "w";
+
+        host.RaiseKeyDown(Keys.LeftControl);
+        host.RaiseKeyDown(Keys.S);
+
+        Assert.AreEqual(KeyModifiers.Control, keyboard.Modifiers);
+        Assert.AreEqual(2, keyboard.PressedKeys.Length);
+        Assert.IsFalse(keyboard.IsKeyHanging(Keys.S));
+
         host.RaiseUpdate();
-        Assert.IsTrue(screen.IsFullscreen);
-        host.RaiseUpdate();
-        Assert.IsTrue(screen.IsFullscreen);
+        host.RaiseKeyUp(Keys.LeftControl);
+
+        Assert.IsTrue(keyboard.IsKeyReleased(Keys.LeftControl));
+        Assert.AreEqual(1, keyboard.ReleasedKeys.Length);
+        Assert.IsTrue(keyboard.IsKeyDown(Keys.S));
+        Assert.IsTrue(keyboard.IsKeyHanging(Keys.S));
+
+        host.RaiseKeyUp(Keys.S);
+        Assert.IsFalse(keyboard.IsKeyHanging(Keys.S));
+        Assert.IsTrue(keyboard.IsKeyReleased(Keys.S));
+
+        Span<char> label = stackalloc char[8];
+        Assert.IsTrue(keyboard.TryGetKeyName(Keys.W, label, out var written));
+        Assert.AreEqual("z", new string(label[..written]));
+        Assert.IsTrue(keyboard.TryFindKeyByLayoutChar('Z', out var matched));
+        Assert.AreEqual(Keys.W, matched);
     }
 
     /// <summary>Keypad bindings retain independent press, repeat, and release state from the number row.</summary>

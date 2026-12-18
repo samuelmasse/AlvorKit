@@ -39,6 +39,12 @@ public interface IWindowHost
     /// <summary>Raised when text input is entered.</summary>
     event Action<WindowTextInputEvent>? TextInput;
 
+    /// <summary>Raised when the hosted window gains or loses input focus.</summary>
+    event Action<bool>? FocusChanged;
+
+    /// <summary>Raised when a controller slot connects or disconnects.</summary>
+    event Action<int, bool>? GamepadConnectionChanged;
+
     /// <summary>Gets whether the hosted window is closing or closed.</summary>
     bool IsExiting { get; }
 
@@ -104,6 +110,25 @@ public interface IWindowHost
 
     /// <summary>Reads the current polled state of a gamepad slot.</summary>
     bool TryGetGamepad(int index, out GamepadState state);
+
+    /// <summary>Reads identity and glyph metadata for a connected controller slot.</summary>
+    bool TryGetGamepadInfo(int index, out GamepadInfo info);
+
+    /// <summary>Reads raw unmapped joystick axes, buttons, and hats into caller-supplied buffers.</summary>
+    bool TryGetRawJoystick(
+        int index,
+        Span<float> axes,
+        out int axisCount,
+        Span<byte> buttons,
+        out int buttonCount,
+        Span<byte> hats,
+        out int hatCount);
+
+    /// <summary>Applies SDL GameControllerDB-format mapping text to the host input layer.</summary>
+    bool UpdateGamepadMappings(string mappings);
+
+    /// <summary>Writes the localized OS keyboard-layout display label for <paramref name="key"/> into <paramref name="destination"/>.</summary>
+    bool TryGetKeyName(Keys key, Span<char> destination, out int written);
 
     /// <summary>Sets the window icon from RGBA pixels arranged left-to-right, top-to-bottom.</summary>
     void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels);

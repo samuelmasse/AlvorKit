@@ -11,6 +11,8 @@ public class BlendFields
     private readonly BlendStyle s;
     private readonly UiFocus uiFocus;
     private readonly Keyboard keyboard;
+    private readonly WindowInput windowInput;
+    private readonly UiInputMap uiInput;
     private readonly BlendFieldChrome chrome;
     private readonly BlendDragField dragField;
 
@@ -21,13 +23,17 @@ public class BlendFields
         SpriteBatchWriter sprites,
         UiMouse uiMouse,
         UiFocus uiFocus,
-        Keyboard keyboard)
+        Keyboard keyboard,
+        WindowInput windowInput,
+        UiInputMap uiInput)
     {
         this.s = s;
         this.uiFocus = uiFocus;
         this.keyboard = keyboard;
+        this.windowInput = windowInput;
+        this.uiInput = uiInput;
         chrome = new(s, uiScale, sprites);
-        dragField = new(s, chrome, uiMouse, uiFocus, keyboard);
+        dragField = new(s, chrome, uiMouse, uiFocus, keyboard, windowInput);
     }
 
     /// <summary>Builds an unbounded float field: drag scrubs by step, arrows step, click or Enter edits inline.</summary>
@@ -69,8 +75,14 @@ public class BlendFields
             .OnPressF(() => popup.Open(field, items, get(), pick))
             .OnUpdateF(() =>
             {
-                if (field.IsFocusedR && !popup.IsOpen && keyboard.IsKeyPressed(Keys.Enter))
+                if (field.IsFocusedR && !popup.IsOpen && !uiFocus.IsNavigationSuppressed
+                    && (uiInput.Confirm.WasPressed
+                        || (!uiFocus.HasActiveFocusScope
+                            && (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter)))))
+                {
+                    uiInput.Confirm.Consume();
                     popup.Open(field, items, get(), pick);
+                }
             })
             .ColorF(() => popup.IsOpenFor(field) ? s.Palette.Hover : s.Palette.AppBackground);
         {
@@ -106,7 +118,7 @@ public class BlendFields
     /// <summary>Builds a single-line text field; focusing it begins an edit with the text selected.</summary>
     public EntMut TextField(EntMut parent, BlendTextFieldOptions o)
     {
-        var controller = new BlendTextFieldController(keyboard, uiFocus, o.Get, o.Set, o.OnChanged, o.RevertOnEscape);
+        var controller = new BlendTextFieldController(keyboard, windowInput, uiFocus, o.Get, o.Set, o.OnChanged, o.RevertOnEscape);
         var edit = controller.Edit;
 
         Node(parent, out var field)

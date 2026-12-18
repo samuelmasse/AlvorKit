@@ -10,7 +10,7 @@ internal static class AgentWindowInputStateWriter
     /// <param name="input">Tracked input values.</param>
     internal static void Write(TextWriter output, bool focus, Vec2 mouse, AgentWindowInputState input)
     {
-        output.WriteLine(string.Format(
+        var baseLine = string.Format(
             CultureInfo.InvariantCulture,
             "input focus={0} mouse=<{1:0.###} {2:0.###}> keys=[{3}] buttons=[{4}] text=\"{5}\"",
             focus.ToString().ToLowerInvariant(),
@@ -18,7 +18,58 @@ internal static class AgentWindowInputStateWriter
             mouse.Y,
             string.Join(", ", input.HeldKeys),
             string.Join(", ", input.HeldMouseButtons.Select(Name)),
-            Escape(input.PendingText)));
+            Escape(input.PendingText));
+
+        if (!input.HasConnectedGamepads)
+        {
+            output.WriteLine(baseLine);
+            return;
+        }
+
+        output.WriteLine($"{baseLine} gamepads=[{FormatGamepads(input)}]");
+    }
+
+    private static string FormatGamepads(AgentWindowInputState input)
+    {
+        var parts = new List<string>();
+
+        for (var i = 0; i < Gamepads.MaxSlots; i++)
+        {
+            if (input.TryGetGamepad(i, out var state))
+                parts.Add($"{i}:{FormatGamepadButtons(state.Buttons)}");
+        }
+
+        return string.Join(", ", parts);
+    }
+
+    private static string FormatGamepadButtons(GamepadButtons buttons)
+    {
+        if (buttons == GamepadButtons.None)
+            return "None";
+
+        var names = new List<string>();
+        AddIf(names, buttons, GamepadButtons.A, "A");
+        AddIf(names, buttons, GamepadButtons.B, "B");
+        AddIf(names, buttons, GamepadButtons.X, "X");
+        AddIf(names, buttons, GamepadButtons.Y, "Y");
+        AddIf(names, buttons, GamepadButtons.LeftBumper, "LeftBumper");
+        AddIf(names, buttons, GamepadButtons.RightBumper, "RightBumper");
+        AddIf(names, buttons, GamepadButtons.Back, "Back");
+        AddIf(names, buttons, GamepadButtons.Start, "Start");
+        AddIf(names, buttons, GamepadButtons.Guide, "Guide");
+        AddIf(names, buttons, GamepadButtons.LeftThumb, "LeftThumb");
+        AddIf(names, buttons, GamepadButtons.RightThumb, "RightThumb");
+        AddIf(names, buttons, GamepadButtons.DPadUp, "DPadUp");
+        AddIf(names, buttons, GamepadButtons.DPadRight, "DPadRight");
+        AddIf(names, buttons, GamepadButtons.DPadDown, "DPadDown");
+        AddIf(names, buttons, GamepadButtons.DPadLeft, "DPadLeft");
+        return string.Join("|", names);
+    }
+
+    private static void AddIf(List<string> names, GamepadButtons all, GamepadButtons flag, string label)
+    {
+        if ((all & flag) != 0)
+            names.Add(label);
     }
 
     private static string Name(MouseButton button) =>

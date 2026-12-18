@@ -209,8 +209,57 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     /// <inheritdoc />
     public override bool TryGetGamepad(int index, out GamepadState gamepadState)
     {
-        gamepadState = default;
-        return !IsSynthetic && base.TryGetGamepad(index, out gamepadState);
+        if (IsSynthetic)
+            return state.Input.TryGetGamepad(index, out gamepadState);
+
+        return base.TryGetGamepad(index, out gamepadState);
+    }
+
+    /// <inheritdoc />
+    public override bool TryGetGamepadInfo(int index, out GamepadInfo info)
+    {
+        if (IsSynthetic)
+            return state.Input.TryGetGamepadInfo(index, out info);
+
+        return base.TryGetGamepadInfo(index, out info);
+    }
+
+    /// <inheritdoc />
+    public override bool TryGetRawJoystick(
+        int index, Span<float> axes, out int axisCount, Span<byte> buttons, out int buttonCount, Span<byte> hats, out int hatCount)
+    {
+        if (IsSynthetic)
+        {
+            axisCount = 0;
+            buttonCount = 0;
+            hatCount = 0;
+            return false;
+        }
+
+        return base.TryGetRawJoystick(index, axes, out axisCount, buttons, out buttonCount, hats, out hatCount);
+    }
+
+    /// <inheritdoc />
+    public override bool UpdateGamepadMappings(string mappings) =>
+        IsSynthetic ? !string.IsNullOrWhiteSpace(mappings) : base.UpdateGamepadMappings(mappings);
+
+    /// <inheritdoc />
+    public override bool TryGetKeyName(Keys key, Span<char> destination, out int written)
+    {
+        if (!IsSynthetic)
+            return base.TryGetKeyName(key, destination, out written);
+
+        var ch = SyntheticKeyChar(key);
+
+        if (ch == '\0' || destination.IsEmpty)
+        {
+            written = 0;
+            return false;
+        }
+
+        destination[0] = ch;
+        written = 1;
+        return true;
     }
 
     /// <inheritdoc />
@@ -285,7 +334,25 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         new(
             state, OnClosing, OnUpdateFrame, OnRenderFrame,
             OnKeyDown, OnKeyUp, OnMouseDown, OnMouseUp, OnMouseMove, OnMouseWheel,
-            OnTextInput, OnResize, OnMove, SetAgentClientSize, commandLoop.OnUpdate);
+            OnTextInput, OnResize, OnMove, SetAgentClientSize, OnFocusChanged, OnGamepadConnectionChanged, commandLoop.OnUpdate);
+
+    private static char SyntheticKeyChar(Keys key) => key switch
+    {
+        >= Keys.A and <= Keys.Z => (char)('a' + ((int)key - (int)Keys.A)),
+        >= Keys.D0 and <= Keys.D9 => (char)('0' + ((int)key - (int)Keys.D0)),
+        Keys.Apostrophe => '\'',
+        Keys.Comma => ',',
+        Keys.Minus => '-',
+        Keys.Period => '.',
+        Keys.Slash => '/',
+        Keys.Semicolon => ';',
+        Keys.Equal => '=',
+        Keys.LeftBracket => '[',
+        Keys.Backslash => '\\',
+        Keys.RightBracket => ']',
+        Keys.GraveAccent => '`',
+        _ => '\0'
+    };
 
     private void SetAgentClientSize(Vec2u size)
     {

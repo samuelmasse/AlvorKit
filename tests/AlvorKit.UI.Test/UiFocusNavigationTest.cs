@@ -178,6 +178,49 @@ public class UiFocusNavigationTest
         Assert.IsFalse(first.IsFocusedR);
     }
 
+    /// <summary>Gamepad D-Pad, Left Stick, and A button navigate and activate focus scopes automatically.</summary>
+    [TestMethod]
+    public void Gamepad_NavigatesAndActivatesFocusScope()
+    {
+        using var h = new UiTestHarness();
+        var clicked = string.Empty;
+        UiSyntax.Node(h.Ui, out var scope)
+            .SizeRelativeV((1, 1))
+            .IsFocusScopeV(true);
+        UiSyntax.Node(scope, out var top)
+            .SizeRelativeV((0, 0)).SizeV((120, 30)).OffsetV((20, 20)).IsFocusableV(true).OnClickF(() => clicked = "top");
+        UiSyntax.Node(scope, out var bottom)
+            .SizeRelativeV((0, 0)).SizeV((120, 30)).OffsetV((20, 70)).IsFocusableV(true).OnClickF(() => clicked = "bottom");
+        h.Host.Gamepads[0] = new GamepadState();
+        h.Frame();
+        Assert.IsTrue(h.Runtime.Input.Context.IsActive);
+
+        // D-Pad down focuses first, then second.
+        h.Host.Gamepads[0] = new GamepadState { Buttons = GamepadButtons.DPadDown };
+        h.Frame();
+        h.Host.Gamepads[0] = new GamepadState();
+        h.Frame();
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(top));
+
+        h.Host.Gamepads[0] = new GamepadState { LeftStick = (0f, 0.9f) };
+        h.Frame();
+        h.Host.Gamepads[0] = new GamepadState();
+        h.Frame();
+        Assert.IsTrue(h.Focus.IsKeyboardFocused(bottom));
+
+        // Gamepad A activates focused node.
+        h.Host.Gamepads[0] = new GamepadState { Buttons = GamepadButtons.A };
+        h.Frame();
+        h.Host.Gamepads[0] = new GamepadState();
+        h.Frame();
+        Assert.AreEqual("bottom", clicked);
+
+        // Disabling focus scope releases the Ui context so gameplay receives Pad.A and LeftStick cleanly.
+        scope.Mutate().IsDisabledV(true);
+        h.Frame();
+        Assert.IsFalse(h.Runtime.Input.Context.IsActive);
+    }
+
     private static void PressKey(UiTestHarness h, Keys key)
     {
         h.Host.RaiseKeyDown(key);

@@ -1,10 +1,10 @@
 namespace AlvorKit;
 
-/// <summary>Owns UI trees, routes window input, and draws into the host's active sprite batch.</summary>
+/// <summary>Owns UI trees, routes window and action input, and draws into the host's active sprite batch.</summary>
 public class UiRuntime : IEntArenaSource, IDisposable
 {
     private readonly UiUpdate update = new();
-    private readonly Keyboard keyboard;
+    private readonly UiInputDevices devices;
     private readonly SpriteBatchWriter sprites;
     private readonly UiScale scale;
     private readonly UiContext context;
@@ -13,33 +13,58 @@ public class UiRuntime : IEntArenaSource, IDisposable
     private readonly UiTooltip tooltip;
     private readonly UiSurfaces surfaces;
 
-    /// <summary>Gets the keyboard used for focus and text input.</summary>
-    public Keyboard Keyboard => keyboard;
+    /// <summary>Gets the keyboard used for text input and low-level text-edit gestures.</summary>
+    public Keyboard Keyboard => devices.Keyboard;
+
+    /// <summary>Gets the window input facade providing clipboard and cursor state.</summary>
+    public WindowInput WindowInput => devices.WindowInput;
+
+    /// <summary>Gets the central input action coordinator shared with this UI runtime.</summary>
+    public InputActions Actions => devices.Actions;
+
+    /// <summary>Gets the standard rebindable UI navigation actions.</summary>
+    public UiInputMap Input => devices.UiInput;
+
     /// <summary>Gets the writer used to measure and draw UI content.</summary>
     public SpriteBatchWriter Sprites => sprites;
+
     /// <summary>Gets the scale used for layout on the active surface.</summary>
     public UiScale Scale => scale;
+
     /// <summary>Gets the current surface viewport and logical size.</summary>
     public UiContext Context => context;
-    /// <summary>Gets keyboard focus and navigation for this runtime.</summary>
+
+    /// <summary>Gets keyboard and gamepad focus and navigation for this runtime.</summary>
     public UiFocus Focus => focus;
+
     /// <summary>Gets pointer dispatch and hover state for this runtime.</summary>
     public UiMouse Mouse => mouse;
+
     /// <summary>Gets shared hover tooltip state across all surfaces in this runtime.</summary>
     public UiTooltip Tooltip => tooltip;
+
     /// <summary>Gets the independently ordered surfaces in this window.</summary>
     public UiSurfaces Surfaces => surfaces;
+
     /// <summary>Gets the default full-window surface.</summary>
     public UiSurface Default => surfaces.Default;
 
-    /// <summary>Creates a window-sized UI with the supplied input, drawing target, and initial pixel scale.</summary>
-    public UiRuntime(WindowCanvas canvas, Keyboard keyboard, Mouse mouse, SpriteBatchWriter sprites, float initialScale)
+    /// <summary>Creates a window-sized UI with the supplied input devices, action map, drawing target, and initial pixel scale.</summary>
+    public UiRuntime(
+        WindowCanvas canvas,
+        Keyboard keyboard,
+        Mouse mouse,
+        WindowInput windowInput,
+        InputActions actions,
+        SpriteBatchWriter sprites,
+        float initialScale)
     {
-        this.keyboard = keyboard;
+        var uiInput = new UiInputMap(actions);
+        devices = new(keyboard, windowInput, actions, uiInput);
         this.sprites = sprites;
         scale = new(initialScale);
         context = new(canvas, scale);
-        focus = new(keyboard);
+        focus = new(keyboard, actions, uiInput);
         var clipping = new UiClipping();
         this.mouse = new(mouse, focus, clipping);
         tooltip = new(mouse);
@@ -97,14 +122,17 @@ public class UiRuntime : IEntArenaSource, IDisposable
         }
     }
 
-    /// <summary>Releases input and disposes every remaining surface tree.</summary>
+    /// <summary>Releases input leases and disposes every remaining surface tree.</summary>
     public void Dispose()
     {
         if (surfaces.Span.IsEmpty)
             return;
 
+        focus.Dispose();
         mouse.Release();
         tooltip.Hide();
         surfaces.Dispose();
     }
+
+    private readonly record struct UiInputDevices(Keyboard Keyboard, WindowInput WindowInput, InputActions Actions, UiInputMap UiInput);
 }

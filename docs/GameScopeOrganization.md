@@ -105,7 +105,8 @@ Examples of root-scope services:
 - `RootFs`, `RootFiles`: storage access and ordered resource lookup.
 - `RootState`: owns the current top-level `State`.
 - `RootScripts`: owns long-lived `Script` instances.
-- `RootScreen`, `RootCanvas`, `RootKeyboard`, `RootMouse`: window facades.
+- `RootScreen`, `RootCanvas`, `RootKeyboard`, `RootMouse`, `RootInput`: window facades.
+- `RootInputActions`, `RootInputPrompts`, `RootControlsMenu`: centralized rebindable input, prompts, and menu controller.
 - `RootSprites`, `RootText`: shared 2D rendering helpers.
 - `RootFonts`: root-owned fonts, including embedded UI fonts.
 - `RootFontPacking`: rendering-time atlas packing across active font collections.
@@ -530,36 +531,47 @@ can request `LevelGraphics`.
 
 ## Controls
 
-Named controls can be grouped into a scope-specific record. The constructor
-parameter names become the control names, and the root control table supplies
-the `Control` instances.
+Define prioritized contexts and rebindable actions on `RootInputActions`
+during application initialization, and expose the zero-allocation action
+handles (`DigitalAction`, `AxisAction`, `Vector2Action`) through a scoped
+input service:
 
 ```csharp
-public record PlayerControls(
-    Control Sprint,
-    Control MoveForward,
-    Control MoveRight,
-    Control MoveBack,
-    Control MoveLeft,
-    Control Jump,
-    Control Crouch) : ControlList;
+[Game]
+public class GameControls
+{
+    public InputContext Gameplay { get; }
+    public Vector2Action Move { get; }
+    public DigitalAction Jump { get; }
+    public DigitalAction Sprint { get; }
+
+    public GameControls(RootInputActions actions)
+    {
+        Gameplay = actions.DefineContext("Gameplay", InputPriority.Gameplay);
+        Move = actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left));
+        Jump = actions.DefineDigital("Gameplay", "Jump", "Jump", InputBinding.Key(Keys.Space), InputBinding.Gamepad(GamepadButtons.A));
+        Sprint = actions.DefineDigital("Gameplay", "Sprint", "Sprint", InputBinding.Modifier(InputModifierMask.Shift));
+    }
+}
 
 [Player]
-public class PlayerMovement(PlayerControls controls)
+public class PlayerMovement(GameControls controls)
 {
     public void Update(double time)
     {
-        if (controls.MoveForward.Run())
+        var dir = controls.Move.Value;
+        if (controls.Jump.WasPressed)
         {
-            // Move forward.
+            // Trigger jump.
         }
     }
 }
 ```
 
-Keep control loading separate from control use. A root-level control loader can
-read bindings during application initialization; player and menu code should
-consume named `Control` objects.
+Attach `new InputConfigSetup(paths.ControlsConfigPath)` in the release
+launcher (`src/<Game>/Program.cs`) using `GameUserPaths` so user overrides
+persist in `Documents/My Games/<Game>/controls.toml`, while keeping `.Dev`
+launchers defaults-only. See [`InputAndControls.md`](InputAndControls.md).
 
 ## Unloading
 
@@ -604,5 +616,6 @@ systems first, backend or persistence systems next, core ownership last.
   is to create child scopes, seed them, or switch states.
 - Prefer `New<T>()` for transient states, menus, and one-shot objects.
 - Prefer `Get<T>()` for cached scoped services.
-- Keep optional dependencies in optional loader or asset packages. A root
-  control TOML loader should not force every engine user to depend on TOML.
+- Keep pure gameplay packages free of `AlvorKit.Input` and `AlvorKit.Windowing`
+  references; translate actions into plain simulation intent structs at the
+  frontend/player boundary.

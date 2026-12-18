@@ -84,7 +84,7 @@ public class AppViewportMenu(
                     })
                     .OnScrollF(wheel =>
                     {
-                        if (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift))
+                        if ((keyboard.Modifiers & KeyModifiers.Shift) != 0)
                         {
                             session.Z += wheel.Y * zWheelStep;
                             session.MarkDirty();

@@ -1,14 +1,33 @@
 namespace AlvorStarter;
 
-/// <summary>Builds the starter menu with a click counter.</summary>
+/// <summary>Builds the starter menu with a click counter and dynamic input prompts.</summary>
 [App]
-public class AppMainMenu(RootText text, RootBlendUi bl, AppCounter counter)
+public class AppMainMenu(RootText text, RootInputActions actions, RootInputPrompts prompts, RootBlendUi bl, AppCounter counter)
 {
     /// <summary>Creates the starter menu under the caller-owned root.</summary>
     public void Create(EntMut root)
     {
         const float panelWidth = 420f;
-        const float panelHeight = 220f;
+        const float panelHeight = 240f;
+
+        var cachedRevision = -1L;
+        var cachedDevice = InputDeviceKind.KeyboardMouse;
+        var cachedHint = string.Empty;
+
+        ReadOnlySpan<char> HintText()
+        {
+            var rev = actions.Revision;
+            var dev = actions.Devices.ActiveDevice;
+
+            if (cachedRevision != rev || cachedDevice != dev)
+            {
+                cachedRevision = rev;
+                cachedDevice = dev;
+                cachedHint = prompts.FormatTemplate("[{Starter.Increment}] Count +1  ·  [{Starter.Exit}] Exit");
+            }
+
+            return cachedHint;
+        }
 
         Node(root, out var layer)
             .Mutate(bl.S.Board);
@@ -44,11 +63,15 @@ public class AppMainMenu(RootText text, RootBlendUi bl, AppCounter counter)
 
                         Node(body)
                             .Mutate(bl.S.MutedLabel)
-                            .TextV("Raw GL, RootSprites, and Blend UI on one path.");
+                            .TextV("Raw GL, RootSprites, InputActions, and Blend UI on one path.");
 
                         Node(body)
                             .Mutate(bl.S.MutedLabel)
                             .TextF(() => text.Format("Clicks: {0}", counter.Value));
+
+                        Node(body)
+                            .Mutate(bl.S.MutedLabel)
+                            .TextF(HintText);
 
                         Node(body, out var buttons)
                             .Mutate(bl.S.HorizontalList)

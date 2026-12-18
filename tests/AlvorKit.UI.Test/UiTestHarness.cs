@@ -9,6 +9,8 @@ internal class UiTestHarness : IDisposable
     private readonly WindowLoop window;
     private readonly Mouse mouse;
     private readonly Keyboard keyboard;
+    private readonly WindowInput windowInput;
+    private readonly InputActions actions;
     private readonly UiRuntime runtime;
 
     internal FakeWindowHost Host => host;
@@ -17,6 +19,8 @@ internal class UiTestHarness : IDisposable
     internal WindowLoop Window => window;
     internal Mouse Mouse => mouse;
     internal Keyboard Keyboard => keyboard;
+    internal WindowInput WindowInput => windowInput;
+    internal InputActions Actions => actions;
     internal UiRuntime Runtime => runtime;
     internal UiRoot Ui => Runtime.Default.Root;
     internal UiScale Scale => Runtime.Scale;
@@ -30,18 +34,26 @@ internal class UiTestHarness : IDisposable
         window = new(Host);
         mouse = new(Window);
         keyboard = new(Window);
+        windowInput = new(Window);
+        actions = new(Window);
         batch = new(Backend);
-        runtime = new(new WindowCanvas(Window), Keyboard, Mouse, Batch.Writer, 1f);
-        Window.Update += Runtime.Update;
+        runtime = new(new WindowCanvas(Window), Keyboard, Mouse, windowInput, actions, Batch.Writer, 1f);
+        Window.Update += OnUpdate;
     }
 
     internal void Frame()
     {
-        Host.RaiseUpdate();
-        Host.RaiseRender();
+        Host.RaiseUpdate(0.016);
+        Host.RaiseRender(0.016);
     }
 
-    internal void Update() => Host.RaiseUpdate();
+    internal void Update() => Host.RaiseUpdate(0.016);
+
+    private void OnUpdate(double delta)
+    {
+        actions.Update(delta);
+        runtime.Update(delta);
+    }
 
     internal void Draw()
     {
@@ -58,7 +70,7 @@ internal class UiTestHarness : IDisposable
 
     public void Dispose()
     {
-        Window.Update -= Runtime.Update;
+        Window.Update -= OnUpdate;
         Runtime.Dispose();
         Batch.Dispose();
         Backend.Dispose();

@@ -218,11 +218,20 @@ public class WindowLoopTest
         Assert.AreEqual(0, updateInvoked);
     }
 
+    /// <summary>WindowLoop does not hijack F11/F12; display shortcuts are opt-in in the input layer.</summary>
     [TestMethod]
-    public void WindowLoop_Keys_TriggerToggle()
+    public void WindowLoop_Keys_DoNotHijackFullscreenOrVSync()
     {
         var (host, loop) = WindowingTestFactory.Create();
         var screen = new WindowScreen(loop);
+        var keyboard = new Keyboard(loop);
+        var sawF11 = false;
+        var sawF12 = false;
+        loop.Update += _ =>
+        {
+            sawF11 |= keyboard.IsKeyPressed(Keys.F11);
+            sawF12 |= keyboard.IsKeyPressed(Keys.F12);
+        };
 
         host.RaiseKeyDown(Keys.F11);
         host.RaiseKeyDown(Keys.F12);
@@ -230,10 +239,31 @@ public class WindowLoopTest
         host.RaiseUpdate();
         host.RaiseRender();
 
-        Assert.IsTrue(screen.IsFullscreen);
-        Assert.AreEqual(VSyncMode.On, screen.VSyncMode);
-        Assert.AreEqual(WindowState.Fullscreen, host.WindowState);
-        Assert.AreEqual(VSyncMode.On, host.VSyncMode);
+        Assert.IsTrue(sawF11);
+        Assert.IsTrue(sawF12);
+        Assert.IsFalse(screen.IsFullscreen);
+        Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
+    }
+
+    /// <summary>Losing window focus releases held keyboard and mouse state so Alt-Tab never leaves stuck inputs.</summary>
+    [TestMethod]
+    public void WindowLoop_FocusLoss_ReleasesHeldInputs()
+    {
+        var (host, loop) = WindowingTestFactory.Create();
+        var keyboard = new Keyboard(loop);
+        var mouse = new Mouse(loop);
+        host.IsFocused = true;
+        host.RaiseKeyDown(Keys.W);
+        host.RaiseMouseDown(MouseButton.Left);
+        host.RaiseUpdate();
+
+        Assert.IsTrue(keyboard.IsKeyDown(Keys.W));
+        Assert.IsTrue(mouse.IsMainDown());
+
+        host.RaiseFocusChanged(false);
+
+        Assert.IsFalse(keyboard.IsKeyDown(Keys.W));
+        Assert.IsFalse(mouse.IsMainDown());
     }
 
     [TestMethod]

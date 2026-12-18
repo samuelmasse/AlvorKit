@@ -14,6 +14,8 @@ internal sealed class FakeWindowHost : IWindowHost
     public event Action<WindowPositionEvent>? Move;
     public event Action<WindowResizeEvent>? Resize;
     public event Action<WindowTextInputEvent>? TextInput;
+    public event Action<bool>? FocusChanged;
+    public event Action<int, bool>? GamepadConnectionChanged;
 
     public bool IsExiting { get; private set; }
     public bool IsFocused { get; init; } = true;
@@ -66,6 +68,29 @@ internal sealed class FakeWindowHost : IWindowHost
         return false;
     }
 
+    public bool TryGetGamepadInfo(int index, out GamepadInfo info)
+    {
+        info = new(index, false, false, string.Empty, string.Empty, GamepadGlyphStyle.Generic);
+        return false;
+    }
+
+    public bool TryGetRawJoystick(
+        int index, Span<float> axes, out int axisCount, Span<byte> buttons, out int buttonCount, Span<byte> hats, out int hatCount)
+    {
+        axisCount = 0;
+        buttonCount = 0;
+        hatCount = 0;
+        return false;
+    }
+
+    public bool UpdateGamepadMappings(string mappings) => !string.IsNullOrWhiteSpace(mappings);
+
+    public bool TryGetKeyName(Keys key, Span<char> destination, out int written)
+    {
+        written = 0;
+        return false;
+    }
+
     public WindowIconImage[] LastIcons { get; private set; } = [];
 
     public void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) { }
@@ -93,4 +118,8 @@ internal sealed class FakeWindowHost : IWindowHost
     internal void RaiseResize(Vec2u size) => Resize?.Invoke(new(size));
 
     internal void RaiseText(Rune rune) => TextInput?.Invoke(new(rune));
+
+    internal void RaiseFocusChanged(bool focused) => FocusChanged?.Invoke(focused);
+
+    internal void RaiseGamepadConnectionChanged(int slot, bool connected) => GamepadConnectionChanged?.Invoke(slot, connected);
 }

@@ -11,7 +11,7 @@ public class BlendTextEditTest
     {
         host = new FakeWindowHost();
         var window = new WindowLoop(host);
-        edit = new BlendTextEdit(new Keyboard(window));
+        edit = new BlendTextEdit(new Keyboard(window), new WindowInput(window));
     }
 
     /// <summary>Beginning with select-all selects the initial text and puts the caret at the end.</summary>
@@ -164,6 +164,37 @@ public class BlendTextEditTest
         Type(expected);
 
         Assert.AreEqual(expected, edit.Span.ToString());
+    }
+
+    /// <summary>Ctrl+C, Ctrl+X, and Ctrl+V copy, cut, and paste through the window clipboard and strip control chars.</summary>
+    [TestMethod]
+    public void Update_ClipboardAndAzertyAndWordNavigation_WorkCleanly()
+    {
+        edit.Begin("hello world foo", false);
+        host.RaiseKeyDown(Keys.LeftControl);
+        Press(Keys.Left);
+        Assert.AreEqual(12, edit.Caret);
+
+        host.RaiseKeyDown(Keys.LeftShift);
+        Press(Keys.Right);
+        host.RaiseKeyUp(Keys.LeftShift);
+        Assert.AreEqual((12, 15), edit.Selection);
+
+        Press(Keys.X);
+        Assert.AreEqual("foo", host.Clipboard);
+        Assert.AreEqual("hello world ", edit.Span.ToString());
+
+        Press(Keys.Home);
+        host.Clipboard = "bar\n";
+        Press(Keys.V);
+        Assert.AreEqual("barhello world ", edit.Span.ToString());
+
+        // Simulate AZERTY where physical Keys.Q prints 'a' -> Ctrl+Q selects all!
+        host.KeyNames[Keys.Q] = "a";
+        host.KeyNames[Keys.A] = "q";
+        Press(Keys.Q);
+        host.RaiseKeyUp(Keys.LeftControl);
+        Assert.AreEqual((0, edit.Span.Length), edit.Selection);
     }
 
     private BlendTextEditResult Press(Keys key)

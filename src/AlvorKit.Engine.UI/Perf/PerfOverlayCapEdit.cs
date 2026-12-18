@@ -9,6 +9,7 @@ internal struct PerfOverlayCapEdit
 
     private EditTarget target;
     private string buffer;
+    private InputContextLease textEntryLease;
     private bool fromOverlay;
     private bool escapeConsumed;
     private bool skipNextEnter;
@@ -22,11 +23,16 @@ internal struct PerfOverlayCapEdit
     /// <summary>Gets whether the background FPS cap input box is being edited.</summary>
     internal readonly bool IsEditingBackground => target == EditTarget.Background;
 
-    /// <summary>Begins editing either the foreground or background FPS cap while suppressing UI focus navigation.</summary>
+    /// <summary>Begins editing either the foreground or background FPS cap while suppressing UI focus and keyboard shortcuts.</summary>
     internal void Begin(RootUi ui, RootPerf perf, bool foreground, int current, bool overlay)
     {
+        if (target == EditTarget.None)
+        {
+            ui.Focus.PushNavigationSuppression();
+            textEntryLease = ui.Actions.TextEntryContext.Acquire();
+        }
+
         ui.Focus.Focus(default, false);
-        ui.Focus.SetNavigationSuppressed(true);
         target = foreground ? EditTarget.Foreground : EditTarget.Background;
         fromOverlay = overlay;
         buffer = current > 0 ? current.ToString(CultureInfo.InvariantCulture) : string.Empty;
@@ -34,15 +40,20 @@ internal struct PerfOverlayCapEdit
         perf.IsCapturingInput = true;
     }
 
-    /// <summary>Cancels any active inline edit and restores normal UI focus navigation.</summary>
+    /// <summary>Cancels any active inline edit and restores normal UI focus navigation and keyboard contexts.</summary>
     internal void Cancel(RootUi ui, RootPerf perf)
     {
+        if (target != EditTarget.None)
+        {
+            ui.Focus.PopNavigationSuppression();
+            textEntryLease.Dispose();
+        }
+
         target = EditTarget.None;
         fromOverlay = false;
         buffer = string.Empty;
         skipNextEnter = false;
         perf.IsCapturingInput = false;
-        ui.Focus.SetNavigationSuppressed(false);
     }
 
     /// <summary>Returns whether Escape was consumed by cancelling an inline edit on the current tick.</summary>

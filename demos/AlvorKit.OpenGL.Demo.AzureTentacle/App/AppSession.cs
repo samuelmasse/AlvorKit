@@ -5,10 +5,10 @@ namespace AlvorKit;
 public class AppSession(
     RootGl gl,
     RootInput input,
-    RootKeyboard keyboard,
-    RootMouse mouse) : IDisposable
+    RootInputActions actions) : IDisposable
 {
     private readonly FlyCamera camera = new((0f, 0.08f, 4f), 0f, 0f);
+    private readonly CameraInput cameraInput = RegisterCameraInput(actions);
     private GlbModel? model;
     private string[] modelStatLabels = [];
     private string[] modelStatValues = [];
@@ -34,7 +34,13 @@ public class AppSession(
     {
         var elapsedSeconds = (float)delta;
         Model.Update(elapsedSeconds);
-        camera.Update(keyboard, mouse, elapsedSeconds, cameraCaptured);
+        camera.Update(
+            cameraInput.Look.Value,
+            cameraInput.Move.Value,
+            cameraInput.Vertical.Value,
+            cameraInput.Boost.IsDown,
+            elapsedSeconds,
+            cameraCaptured);
     }
 
     public void RenderModel(int framebufferWidth, int framebufferHeight) =>
@@ -112,4 +118,18 @@ public class AppSession(
 
         return (labels, durations);
     }
+
+    private static CameraInput RegisterCameraInput(RootInputActions actions)
+    {
+        actions.DefineContext("Demo", InputPriority.Gameplay);
+        return new(
+            actions.DefineVector2("Demo", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left)),
+            actions.DefineAxis("Demo", "Vertical", "Up / Down", InputBinding.Axis(InputStep.Modifier(InputModifierMask.Control), InputStep.Key(Keys.Space))),
+            actions.DefineDigital("Demo", "Boost", "Boost", InputBinding.Modifier(InputModifierMask.Shift)),
+            actions.DefineVector2(
+                "Demo", "Look", "Look", "Demo", 0, InputActionOptions.DefaultLook,
+                InputBinding.MouseDelta(), InputBinding.Stick(GamepadStick.Right)));
+    }
+
+    private readonly record struct CameraInput(Vector2Action Move, AxisAction Vertical, DigitalAction Boost, Vector2Action Look);
 }

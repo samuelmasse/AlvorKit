@@ -10,17 +10,24 @@ internal class MultiApiState(
     RootCube cube,
     RootUi ui,
     RootBlendUi bl,
-    RootKeyboard keyboard,
+    RootInputActions actions,
     RootScreen screen,
     RootCanvas canvas,
     RootText text) : State
 {
     private Texture2D? texture;
     private EntMut? hudRoot;
+    private DemoInput controls;
 
-    /// <summary>Initializes the shared texture, selected 3D renderer, and interactive Blend HUD.</summary>
+    /// <summary>Initializes the shared texture, selected 3D renderer, input actions, and interactive Blend HUD.</summary>
     public override void Load()
     {
+        actions.DefineContext("Demo", InputPriority.Gameplay);
+        controls = new(
+            actions.DefineDigital("Demo", "Exit", "Exit", InputBinding.Key(Keys.Escape)),
+            actions.DefineDigital("Demo", "TogglePause", "Pause", InputBinding.Key(Keys.Space)),
+            actions.DefineDigital("Demo", "NextTheme", "Next Theme", InputBinding.Key(Keys.T)));
+
         texture = MultiApiScene.CreateCheckerTexture(graphics2D);
         renderer.Load(cube, texture);
         BuildHud();
@@ -42,19 +49,19 @@ internal class MultiApiState(
         texture = null;
     }
 
-    /// <summary>Updates cube motion and keyboard shortcuts.</summary>
+    /// <summary>Updates cube motion and demo shortcuts.</summary>
     public override void Update(double delta)
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.Exit.WasPressed)
         {
             screen.Close();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.Space))
+        if (controls.TogglePause.WasPressed)
             scene.TogglePause();
 
-        if (keyboard.IsKeyPressed(Keys.T))
+        if (controls.NextTheme.WasPressed)
             scene.NextTheme();
 
         scene.Update(delta);
@@ -122,4 +129,6 @@ internal class MultiApiState(
                 canvas.Size.X,
                 canvas.Size.Y));
     }
+
+    private readonly record struct DemoInput(DigitalAction Exit, DigitalAction TogglePause, DigitalAction NextTheme);
 }

@@ -4,9 +4,7 @@ namespace AlvorKit;
 [ExcludeFromCodeCoverage]
 public class GlfwWindowHost : IWindowHost, IDisposable
 {
-    /// <summary>Performs direct GLFW operations for this host.</summary>
     private readonly GlfwWindowRuntime runtime;
-    /// <summary>Routes GLFW callback delegates into host events when native attachment is enabled.</summary>
     private readonly GlfwWindowCallbacks? callbacks;
 
     /// <summary>Gets the GLFW API supplied to this host.</summary>
@@ -27,7 +25,6 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public virtual float MonitorScale => runtime.MonitorScale;
     /// <inheritdoc />
     public virtual int MonitorIndex { get => runtime.MonitorIndex; set => runtime.MonitorIndex = value; }
-
     /// <inheritdoc />
     public virtual bool IsVisible { get => runtime.IsVisible; set => runtime.IsVisible = value; }
     /// <inheritdoc />
@@ -66,7 +63,9 @@ public class GlfwWindowHost : IWindowHost, IDisposable
 
         if (!attachNative)
             return;
+
         GlfwWindowsDarkMode.TryEnable(glfw, window);
+        GlfwGamepadMappings.ApplyEmbedded(glfw);
         callbacks = new(
             runtime.Glfw,
             runtime.Window,
@@ -79,10 +78,11 @@ public class GlfwWindowHost : IWindowHost, IDisposable
             AcceptMouseUp,
             AcceptKeyDown,
             AcceptKeyUp,
-            runtime.AcceptFocus,
+            AcceptFocus,
             runtime.AcceptIconify,
             runtime.AcceptMaximize,
-            AcceptTextInput);
+            AcceptTextInput,
+            AcceptGamepadConnection);
         callbacks.Register();
     }
 
@@ -110,141 +110,95 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     public event Action<WindowResizeEvent>? Resize;
     /// <inheritdoc />
     public event Action<WindowTextInputEvent>? TextInput;
+    /// <inheritdoc />
+    public event Action<bool>? FocusChanged;
+    /// <inheritdoc />
+    public event Action<int, bool>? GamepadConnectionChanged;
 
     /// <inheritdoc />
     public virtual void GetMonitors(List<MonitorInfo> destination) => runtime.GetMonitors(destination);
-
     /// <inheritdoc />
     public virtual void Close() => runtime.Close();
-
     /// <inheritdoc />
     public virtual void SwapBuffers() => runtime.SwapBuffers();
-
     /// <inheritdoc />
     public virtual bool TryGetGamepad(int index, out GamepadState state) => runtime.TryGetGamepad(index, out state);
-
+    /// <inheritdoc />
+    public virtual bool TryGetGamepadInfo(int index, out GamepadInfo info) => runtime.TryGetGamepadInfo(index, out info);
+    /// <inheritdoc />
+    public virtual bool TryGetRawJoystick(
+        int index, Span<float> axes, out int axisCount, Span<byte> buttons, out int buttonCount, Span<byte> hats, out int hatCount) =>
+        runtime.TryGetRawJoystick(index, axes, out axisCount, buttons, out buttonCount, hats, out hatCount);
+    /// <inheritdoc />
+    public virtual bool UpdateGamepadMappings(string mappings) => runtime.UpdateGamepadMappings(mappings);
+    /// <inheritdoc />
+    public virtual bool TryGetKeyName(Keys key, Span<char> destination, out int written) =>
+        runtime.TryGetKeyName(key, destination, out written);
     /// <inheritdoc />
     public virtual void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) => runtime.SetIcon(size, pixels);
-
     /// <inheritdoc />
     public virtual void SetIcons(ReadOnlySpan<WindowIconImage> images) => runtime.SetIcons(images);
-
     /// <inheritdoc />
     public virtual void Run() => runtime.Run(BeforePollEvents, AfterPollEvents, OnUpdateFrame, OnRenderFrame);
-
     /// <summary>Releases GLFW cursor resources owned by this host.</summary>
     public virtual void Dispose() => runtime.Dispose();
 
     /// <summary>Raises the close-request event.</summary>
     protected void OnClosing() => Closing?.Invoke();
-
     /// <summary>Raises an update-frame event.</summary>
     protected void OnUpdateFrame(WindowFrameEvent e) => UpdateFrame?.Invoke(e);
-
     /// <summary>Raises a render-frame event.</summary>
     protected void OnRenderFrame(WindowFrameEvent e) => RenderFrame?.Invoke(e);
-
     /// <summary>Raises a mouse-down event.</summary>
     protected void OnMouseDown(WindowMouseButtonEvent e) => MouseDown?.Invoke(e);
-
     /// <summary>Raises a mouse-up event.</summary>
     protected void OnMouseUp(WindowMouseButtonEvent e) => MouseUp?.Invoke(e);
-
     /// <summary>Raises a mouse-wheel event.</summary>
     protected void OnMouseWheel(WindowMouseWheelEvent e) => MouseWheel?.Invoke(e);
-
     /// <summary>Raises a mouse-move event.</summary>
     protected void OnMouseMove(WindowMouseMoveEvent e) => MouseMove?.Invoke(e);
-
     /// <summary>Raises a key-down event.</summary>
     protected void OnKeyDown(WindowKeyEvent e) => KeyDown?.Invoke(e);
-
     /// <summary>Raises a key-up event.</summary>
     protected void OnKeyUp(WindowKeyEvent e) => KeyUp?.Invoke(e);
-
     /// <summary>Raises a window-move event.</summary>
     protected void OnMove(WindowPositionEvent e) => Move?.Invoke(e);
-
     /// <summary>Raises a window-resize event.</summary>
     protected void OnResize(WindowResizeEvent e) => Resize?.Invoke(e);
-
     /// <summary>Raises a text-input event.</summary>
     protected void OnTextInput(WindowTextInputEvent e) => TextInput?.Invoke(e);
+    /// <summary>Raises a window-focus transition event.</summary>
+    protected void OnFocusChanged(bool focused) => FocusChanged?.Invoke(focused);
+    /// <summary>Raises a controller hot-plug connection event.</summary>
+    protected void OnGamepadConnectionChanged(int index, bool connected) => GamepadConnectionChanged?.Invoke(index, connected);
 
     /// <summary>Runs immediately before GLFW polls native events.</summary>
     protected virtual void BeforePollEvents() { }
-
     /// <summary>Runs immediately after GLFW finishes polling native events.</summary>
     protected virtual void AfterPollEvents() { }
 
-    /// <summary>Publishes or cancels a native close request according to the current callback gate.</summary>
-    private void AcceptClosing()
+    private void AcceptClosing() { if (AcceptsNativeEvents) OnClosing(); else runtime.CancelClose(); }
+    private void AcceptMove(WindowPositionEvent e) { runtime.InvalidateMonitorCache(); OnMove(e); }
+    private void AcceptResize(WindowResizeEvent e) { runtime.InvalidateMonitorCache(); OnResize(e); }
+    private void AcceptMouseMove(WindowMouseMoveEvent e) { if (AcceptsNativeEvents) OnMouseMove(new(runtime.WindowToFramebuffer(e.Position))); }
+    private void AcceptMouseWheel(WindowMouseWheelEvent e) { if (AcceptsNativeEvents) OnMouseWheel(e); }
+    private void AcceptMouseDown(WindowMouseButtonEvent e) { if (AcceptsNativeEvents) OnMouseDown(e); }
+    private void AcceptMouseUp(WindowMouseButtonEvent e) { if (AcceptsNativeEvents) OnMouseUp(e); }
+    private void AcceptKeyDown(WindowKeyEvent e) { if (AcceptsNativeEvents) OnKeyDown(e); }
+    private void AcceptKeyUp(WindowKeyEvent e) { if (AcceptsNativeEvents) OnKeyUp(e); }
+    private void AcceptTextInput(WindowTextInputEvent e) { if (AcceptsNativeEvents) OnTextInput(e); }
+
+    private void AcceptFocus(bool focused)
+    {
+        runtime.AcceptFocus(focused);
+
+        if (AcceptsNativeEvents)
+            OnFocusChanged(focused);
+    }
+
+    private void AcceptGamepadConnection(int index, bool connected)
     {
         if (AcceptsNativeEvents)
-            OnClosing();
-        else runtime.CancelClose();
-    }
-
-    /// <summary>Publishes native window movement independently of the input callback gate.</summary>
-    private void AcceptMove(WindowPositionEvent e)
-    {
-        runtime.InvalidateMonitorCache();
-        OnMove(e);
-    }
-
-    /// <summary>Publishes native window resizing independently of the input callback gate.</summary>
-    private void AcceptResize(WindowResizeEvent e)
-    {
-        runtime.InvalidateMonitorCache();
-        OnResize(e);
-    }
-
-    /// <summary>Publishes native mouse movement when input callbacks are accepted.</summary>
-    private void AcceptMouseMove(WindowMouseMoveEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnMouseMove(new(runtime.WindowToFramebuffer(e.Position)));
-    }
-
-    /// <summary>Publishes native wheel input when input callbacks are accepted.</summary>
-    private void AcceptMouseWheel(WindowMouseWheelEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnMouseWheel(e);
-    }
-
-    /// <summary>Publishes native mouse presses when input callbacks are accepted.</summary>
-    private void AcceptMouseDown(WindowMouseButtonEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnMouseDown(e);
-    }
-
-    /// <summary>Publishes native mouse releases when input callbacks are accepted.</summary>
-    private void AcceptMouseUp(WindowMouseButtonEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnMouseUp(e);
-    }
-
-    /// <summary>Publishes native key presses when input callbacks are accepted.</summary>
-    private void AcceptKeyDown(WindowKeyEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnKeyDown(e);
-    }
-
-    /// <summary>Publishes native key releases when input callbacks are accepted.</summary>
-    private void AcceptKeyUp(WindowKeyEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnKeyUp(e);
-    }
-
-    /// <summary>Publishes native text input when input callbacks are accepted.</summary>
-    private void AcceptTextInput(WindowTextInputEvent e)
-    {
-        if (AcceptsNativeEvents)
-            OnTextInput(e);
+            OnGamepadConnectionChanged(index, connected);
     }
 }
