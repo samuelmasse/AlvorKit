@@ -24,7 +24,7 @@ node subtree. Keep its layout together in `Create`.
   style type. Inject `RootBlendUi bl` for the default toolkit or `AppBlendUi bl`
   for an app-owned toolkit. Use `bl.S` for standard recipes and `s` for app-specific recipes.
 - `Create` may accept explicit props, like `Create(EntMut root,
-  AppInventoryRow row)`. Do not pass the owner, parent state object, or the
+AppInventoryRow row)`. Do not pass the owner, parent state object, or the
   main application state itself as a prop.
 - Put all helper logic inside `Create` as local variables, local constants,
   anonymous callbacks, or local functions.

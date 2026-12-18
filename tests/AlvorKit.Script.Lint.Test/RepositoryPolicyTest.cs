@@ -236,4 +236,62 @@ public class RepositoryPolicyTest
         Assert.IsTrue(violations.Any(value => value.Contains("Directory.Build.targets", StringComparison.Ordinal)));
     }
 
+    /// <summary>Accepts a desktop game repository with standard root config files and a pinned CI workflow.</summary>
+    [TestMethod]
+    public void FindGameRepositoryStandardViolationsAcceptsCompliantGameRepository()
+    {
+        using var workspace = TempWorkspace.Create();
+        GitRepositoryFixture.Initialize(workspace.Root);
+        WriteMinimalDesktopGame(workspace);
+        workspace.Write(".editorconfig", "root = true\n");
+        workspace.Write(".gitattributes", "* text=auto eol=lf\n");
+        workspace.Write(".gitignore", ".vs/\n.vscode/\nbin/\ndist/\nobj/\nout/\ntmp/\n/*.slnx\n/*.code-workspace\n");
+        workspace.Write("AGENTS.md", "Read ../AlvorKit/docs/GameRepositoryInstructions.md.\n");
+        workspace.Write(
+            "Directory.Build.props",
+            "<Project><PropertyGroup><InvariantGlobalization>true</InvariantGlobalization>"
+            + "<SatelliteResourceLanguages>en</SatelliteResourceLanguages>"
+            + "<TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>");
+        workspace.Write("README.md", "# DemoGame\n");
+        workspace.Write("global.json", "{}\n");
+        workspace.Write(
+            ".github/workflows/ci.yml",
+            "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+            + "persist-credentials: false\n"
+            + "uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68\n"
+            + "dotnet run --project scripts/DemoGame.Package -- --current --verify\n"
+            + "GITHUB_TOKEN: ${{ github.token }}\n"
+            + "dotnet run --project scripts/AlvorKit.Script.Lint -- --repo-root ../DemoGame\n");
+
+        var violations = RepositoryPolicy.FindGameRepositoryStandardViolations(workspace.Root);
+
+        Assert.IsEmpty(violations);
+    }
+
+    /// <summary>Reports missing standard files, unpinned CI actions, skipped tests, and honors explicit opt-out.</summary>
+    [TestMethod]
+    public void FindGameRepositoryStandardViolationsReportsDriftAndHonorsOptOut()
+    {
+        using var workspace = TempWorkspace.Create();
+        GitRepositoryFixture.Initialize(workspace.Root);
+        WriteMinimalDesktopGame(workspace);
+        workspace.Write("tests/DemoGame.Test/DemoGame.Test.csproj", "<Project />");
+        workspace.Write(".github/workflows/ci.yml", "uses: actions/checkout@v7\n");
+
+        var violations = RepositoryPolicy.FindGameRepositoryStandardViolations(workspace.Root);
+
+        Assert.IsTrue(violations.Any(value => value.Contains(".gitattributes", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("40-character commit SHA", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(value => value.Contains("dotnet test", StringComparison.Ordinal)));
+
+        workspace.Write("Directory.Build.props", "<Project><PropertyGroup><AlvorRepositoryPolicy>false</AlvorRepositoryPolicy></PropertyGroup></Project>");
+        Assert.IsEmpty(RepositoryPolicy.FindGameRepositoryStandardViolations(workspace.Root));
+    }
+
+    private static void WriteMinimalDesktopGame(TempWorkspace workspace) =>
+        workspace.Write(
+            "src/DemoGame/DemoGame.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>WinExe</OutputType></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"$(AlvorKitRoot)src\\AlvorKit.Engine.Loop\\AlvorKit.Engine.Loop.csproj\" /></ItemGroup></Project>");
+
 }

@@ -7,8 +7,10 @@
             $([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/version/REVISION').Trim())</NativeRevision>
         <Version Condition="'$(NativeRevision)' != ''">$(Version).$(NativeRevision)</Version>
         <TargetFramework>netstandard2.0</TargetFramework>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
         <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <RepositoryType>git</RepositoryType>

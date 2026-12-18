@@ -23,20 +23,20 @@ forwarding to the vector-bound overload made Clamp about 8.4 times slower.
 The 4,096-element subtract -> Abs -> Clamp benchmark changed as follows. Times
 are nanoseconds per vector, with zero allocation in every case.
 
-| Shape | Original AlvorKit | Current AlvorKit | System.Numerics | Improvement | Current gap |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `Vec2` | 9.5586 | 0.9096 | 0.9320 | 10.51x | 2.4% faster |
-| `Vec3` | 11.4328 | 1.1210 | 1.1270 | 10.20x | parity |
-| `Vec4` | 10.1297 | 1.0200 | 1.0130 | 9.93x | parity |
+| Shape  | Original AlvorKit | Current AlvorKit | System.Numerics | Improvement | Current gap |
+| ------ | ----------------: | ---------------: | --------------: | ----------: | ----------: |
+| `Vec2` |            9.5586 |           0.9096 |          0.9320 |      10.51x | 2.4% faster |
+| `Vec3` |           11.4328 |           1.1210 |          1.1270 |      10.20x |      parity |
+| `Vec4` |           10.1297 |           1.0200 |          1.0130 |       9.93x |      parity |
 
 The latest packed-overlay ShortRun also kept the individual Vec4 leaves at
 parity. These sub-nanosecond means are noisy, so they should be read as a
 regression check rather than as evidence of a meaningful lead:
 
-| Leaf | AlvorKit | System.Numerics | Result |
-| --- | ---: | ---: | --- |
-| `Abs` | 0.5009 ns | 0.5929 ns | parity / no regression |
-| scalar-bound `Clamp` | 0.6289 ns | 0.6593 ns | parity / no regression |
+| Leaf                 |  AlvorKit | System.Numerics | Result                 |
+| -------------------- | --------: | --------------: | ---------------------- |
+| `Abs`                | 0.5009 ns |       0.5929 ns | parity / no regression |
+| scalar-bound `Clamp` | 0.6289 ns |       0.6593 ns | parity / no regression |
 
 The former residual gap was a representation boundary, not missing SIMD.
 Disassembly showed AlvorKit spilling the 16-byte subtraction result to the
@@ -53,34 +53,34 @@ bytes, and the generated production Vec2/3/4 pipeline reached System parity.
 
 ## Semantics now aligned with System.Numerics
 
-| Surface | Current behavior | Notes |
-| --- | --- | --- |
-| Layout conversion | Direct read/construction through the private packed overlay | Same 8/12/16-byte float payload; all AlvorKit component aliases remain. |
-| Negate and pair add/subtract/multiply/divide | Delegates to the matching System vector | Leaf benchmarks are at or near parity. |
-| Typed `Equals`, `==`, and `!=` | Delegates through the exact private System view | Preserves `float.Equals` NaN and signed-zero semantics; Vec2/3/4 improved 42.2%/30.9%/37.7% and reached System parity. |
-| Scalar multiply/divide | Delegates where System provides a matching packed operation | Other scalar overloads remain component-wise when System has no equivalent. |
-| `Min` / `Max` | Regular `Vector*.Min` / `Vector*.Max` | NaNs, equal values, and signed-zero ties match System. Double and Half use the same generic-math contract. |
-| `Clamp(value, vectorMin, vectorMax)` | Regular `Vector*.Clamp` | Replaces `ClampNative`; exceptional values now match System. |
-| `Clamp(value, scalarMin, scalarMax)` | Regular `Vector*.Clamp` with direct System splats | Avoids repeated repository-vector reconstruction in hot loops. |
-| `Saturate` | Regular System clamp to zero and one | Keeps Saturate consistent with public Clamp. |
-| `Abs` | Regular `Vector*.Abs` | `-0` becomes `+0`; the NaN sign bit is cleared exactly as System does. |
-| `Cross` (`Vec3`) | System packed operation when hardware acceleration is available | Scalar fallback remains for disabled intrinsics. |
-| Fused multiply-add, square root, inverse square root, and rounding | Matching System packed functions where supported | Exact fallback paths remain for other scalar families. |
+| Surface                                                            | Current behavior                                                | Notes                                                                                                                  |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Layout conversion                                                  | Direct read/construction through the private packed overlay     | Same 8/12/16-byte float payload; all AlvorKit component aliases remain.                                                |
+| Negate and pair add/subtract/multiply/divide                       | Delegates to the matching System vector                         | Leaf benchmarks are at or near parity.                                                                                 |
+| Typed `Equals`, `==`, and `!=`                                     | Delegates through the exact private System view                 | Preserves `float.Equals` NaN and signed-zero semantics; Vec2/3/4 improved 42.2%/30.9%/37.7% and reached System parity. |
+| Scalar multiply/divide                                             | Delegates where System provides a matching packed operation     | Other scalar overloads remain component-wise when System has no equivalent.                                            |
+| `Min` / `Max`                                                      | Regular `Vector*.Min` / `Vector*.Max`                           | NaNs, equal values, and signed-zero ties match System. Double and Half use the same generic-math contract.             |
+| `Clamp(value, vectorMin, vectorMax)`                               | Regular `Vector*.Clamp`                                         | Replaces `ClampNative`; exceptional values now match System.                                                           |
+| `Clamp(value, scalarMin, scalarMax)`                               | Regular `Vector*.Clamp` with direct System splats               | Avoids repeated repository-vector reconstruction in hot loops.                                                         |
+| `Saturate`                                                         | Regular System clamp to zero and one                            | Keeps Saturate consistent with public Clamp.                                                                           |
+| `Abs`                                                              | Regular `Vector*.Abs`                                           | `-0` becomes `+0`; the NaN sign bit is cleared exactly as System does.                                                 |
+| `Cross` (`Vec3`)                                                   | System packed operation when hardware acceleration is available | Scalar fallback remains for disabled intrinsics.                                                                       |
+| Fused multiply-add, square root, inverse square root, and rounding | Matching System packed functions where supported                | Exact fallback paths remain for other scalar families.                                                                 |
 
 ## Deliberate or remaining differences
 
-| Surface | Difference from System.Numerics | Decision |
-| --- | --- | --- |
-| `Dot` | Uses an ordered scalar reduction instead of System's packed reduction order. | Retained: it can differ in low floating-point bits, but measured 25-30% faster. |
-| `Length`, `LengthSquared`, `Distance`, `DistanceSquared`, `Normalize` | Inherit AlvorKit's ordered Dot/reduction and formula choices. | Retained for established result order; performance varies by shape. |
-| `Lerp` | Uses `from + ((to - from) * amount)` instead of System's formula/order. | Retained because the rounding result can differ even though measured speed is near parity. |
-| `Barycentric` | Uses explicit ordered vector composition; System has no identical fixed-vector API contract. | Retained for formula and rounding stability. |
-| `Reflect`, `Refract`, `FaceForward` | AlvorKit owns formula, reduction, and branch order. | Retained because substituting another composition can change last bits and branch results. |
-| `%` and remainder helpers | Follow the repository scalar/operator contract. | System fixed vectors do not provide the same complete public surface. |
-| Equality and hashing | AlvorKit uses its own value semantics and hash composition. | Floating Equals + hash measured 8-17% slower; fixed-integer default comparers are at parity. |
-| Swizzles and aliases | AlvorKit exposes a much larger generated swizzle surface plus position/color/texture aliases. | This is the reason for the explicit overlapping layout and is not present on System vectors. Four-lane reverse swizzles remain a measured optimization candidate. |
-| Generic interfaces | AlvorKit vectors implement the repository's generic maths interfaces across float, double, half, signed, unsigned, and Boolean families. | System's fixed float vectors do not provide this cross-family API. |
-| Indexing, spans, copy, parsing, formatting, masks, and conversions | AlvorKit has a broader contract and additional exception/format behavior. | These surfaces have no one-to-one System comparison and are tracked separately in the performance manifest. |
+| Surface                                                               | Difference from System.Numerics                                                                                                          | Decision                                                                                                                                                          |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dot`                                                                 | Uses an ordered scalar reduction instead of System's packed reduction order.                                                             | Retained: it can differ in low floating-point bits, but measured 25-30% faster.                                                                                   |
+| `Length`, `LengthSquared`, `Distance`, `DistanceSquared`, `Normalize` | Inherit AlvorKit's ordered Dot/reduction and formula choices.                                                                            | Retained for established result order; performance varies by shape.                                                                                               |
+| `Lerp`                                                                | Uses `from + ((to - from) * amount)` instead of System's formula/order.                                                                  | Retained because the rounding result can differ even though measured speed is near parity.                                                                        |
+| `Barycentric`                                                         | Uses explicit ordered vector composition; System has no identical fixed-vector API contract.                                             | Retained for formula and rounding stability.                                                                                                                      |
+| `Reflect`, `Refract`, `FaceForward`                                   | AlvorKit owns formula, reduction, and branch order.                                                                                      | Retained because substituting another composition can change last bits and branch results.                                                                        |
+| `%` and remainder helpers                                             | Follow the repository scalar/operator contract.                                                                                          | System fixed vectors do not provide the same complete public surface.                                                                                             |
+| Equality and hashing                                                  | AlvorKit uses its own value semantics and hash composition.                                                                              | Floating Equals + hash measured 8-17% slower; fixed-integer default comparers are at parity.                                                                      |
+| Swizzles and aliases                                                  | AlvorKit exposes a much larger generated swizzle surface plus position/color/texture aliases.                                            | This is the reason for the explicit overlapping layout and is not present on System vectors. Four-lane reverse swizzles remain a measured optimization candidate. |
+| Generic interfaces                                                    | AlvorKit vectors implement the repository's generic maths interfaces across float, double, half, signed, unsigned, and Boolean families. | System's fixed float vectors do not provide this cross-family API.                                                                                                |
+| Indexing, spans, copy, parsing, formatting, masks, and conversions    | AlvorKit has a broader contract and additional exception/format behavior.                                                                | These surfaces have no one-to-one System comparison and are tracked separately in the performance manifest.                                                       |
 
 ## .NET SIMD facilities used by the maths package
 

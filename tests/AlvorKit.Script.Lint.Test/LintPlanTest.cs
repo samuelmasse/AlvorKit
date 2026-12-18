@@ -242,6 +242,7 @@ public sealed class LintPlanTest
         CollectionAssert.Contains(command.Arguments.ToArray(), "native/**/*.yml");
         CollectionAssert.Contains(command.Arguments.ToArray(), "native/**/*.md");
         CollectionAssert.Contains(command.Arguments.ToArray(), "res/**/*.md");
+        CollectionAssert.Contains(command.Arguments.ToArray(), "docs/**/*.md");
         CollectionAssert.Contains(command.Arguments.ToArray(), "*.md");
     }
 

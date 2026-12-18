@@ -18,6 +18,7 @@ internal sealed record LintScope(
         ".config/*.json",
         "native/**/*.yml",
         "*.md",
+        "docs/**/*.md",
         "native/**/*.md",
         "src/**/*.md",
         "scripts/**/*.md",
@@ -106,8 +107,10 @@ internal sealed record LintScope(
         var name = Path.GetFileName(path);
         return !StringComparer.OrdinalIgnoreCase.Equals(name, ".git")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "bin")
+            && !StringComparer.OrdinalIgnoreCase.Equals(name, "dist")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "obj")
-            && !StringComparer.OrdinalIgnoreCase.Equals(name, "out");
+            && !StringComparer.OrdinalIgnoreCase.Equals(name, "out")
+            && !StringComparer.OrdinalIgnoreCase.Equals(name, "tmp");
     }
 
     /// <summary>Rejects literal include paths outside the repository.</summary>

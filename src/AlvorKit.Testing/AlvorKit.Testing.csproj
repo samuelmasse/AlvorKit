@@ -6,7 +6,6 @@
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
         <!-- Shared fixtures remain outside production coverage gating after moving out of tests. -->
         <IsCoverageSourceProject>false</IsCoverageSourceProject>
-        <InvariantGlobalization>true</InvariantGlobalization>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 

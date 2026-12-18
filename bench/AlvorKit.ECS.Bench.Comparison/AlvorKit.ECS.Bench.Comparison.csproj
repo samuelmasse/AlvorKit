@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- Arch.System.SourceGenerator 2.1.0 emits CS8602 in generated query files under #nullable enable. -->
+        <NoWarn>$(NoWarn);CS8602</NoWarn>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/AlvorKit.Bench/AlvorKit.Bench.csproj" />

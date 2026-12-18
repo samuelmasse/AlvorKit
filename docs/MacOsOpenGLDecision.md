@@ -106,7 +106,7 @@ Re-evaluate this decision if either of the following happens:
 1. **AlvorKit adopts OpenGL 4.3–4.6 features** (compute shaders, SSBOs, DSA,
    `glBufferStorage`, multi-draw indirect) and chooses to keep OpenGL /
    `GlLayer` as its single graphics API across platforms -> evaluate **Mesa Zink
-   + KosmicKrisp** with an Apple Silicon and macOS 26+ baseline.
+   - KosmicKrisp** with an Apple Silicon and macOS 26+ baseline.
 2. **Apple announces removal of `OpenGL.framework`** or breaks `NSOpenGLContext`
    irreparably -> weigh **Mesa Zink + KosmicKrisp** against adding a modern
    backend (such as Vulkan over KosmicKrisp/MoltenVK or a thin RHI targeting

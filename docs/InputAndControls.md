@@ -5,34 +5,34 @@ and control binding architecture shared across AlvorKit and all desktop games.
 
 ## Architecture Layers
 
-| Package | Responsibility |
-| :--- | :--- |
-| `AlvorKit.Windowing` | Hardware-level `Keyboard` (latched press/release, modifiers, hanging-key protection, OS layout labels), `Mouse` (latched press/release, wheel, delta), `Gamepads` (16 slots, connection edges, `GamepadInfo` + glyph detection, raw joystick escape hatch), `WindowInput` (clipboard, cursor). |
-| `AlvorKit.Windowing.Glfw` | GLFW 3.4 backend with embedded `gamecontrollerdb.txt` mappings, trigger `[0..1]` normalization, and `glfwGetKeyName` layout queries. |
-| `AlvorKit.Windowing.Agent` | AlvorSense automation host with synthetic keyboard, mouse, and `gamepad connect/disconnect/button/axis` commands. |
-| `AlvorKit.Input` | Pure, engine-free action engine: `InputActions`, prioritized `InputContext` leases, `DigitalAction` / `AxisAction` / `Vector2Action`, chords, standalone modifiers, multi-step sequences, composites, SOCD, deadzones, presets, `InputPromptFormatter`, `InputRebindCapture`, and headless `ControlsMenuState`. |
-| `AlvorKit.Engine.Root` | `GameUserPaths` resolving `Documents/My Games/<Game>/` (`Window.toml`, `Controls.toml`, `Settings.toml`, `Saves/`). |
-| `AlvorKit.Engine.Frontend` | Root facades (`RootInputActions`, `RootInputPrompts`, `RootControlsMenu`) and `InputConfigStore` TOML serializer/parser. |
-| `AlvorKit.Engine.Loop` | `InputConfigSetup` (load, materialize, reconcile, live-reload, atomic save of `Controls.toml`) and opt-in `EngineShortcutsSetup` (`Engine.ToggleFullscreen` / `Engine.ToggleVSync`). |
-| `AlvorKit.UI` / `AlvorKit.UI.Blend` | `UiInputMap` (`Ui.*` actions for keyboard + gamepad focus navigation), `UiFocus` automatic `Ui` and `TextEntry` context leasing, `BlendControlsMenu` + `BlendControlsCaptureModal` (and `RootBlendControlsMenu` in `AlvorKit.Engine.UI.Blend`). |
+| Package                             | Responsibility                                                                                                                                                                                                                                                                                                  |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AlvorKit.Windowing`                | Hardware-level `Keyboard` (latched press/release, modifiers, hanging-key protection, OS layout labels), `Mouse` (latched press/release, wheel, delta), `Gamepads` (16 slots, connection edges, `GamepadInfo` + glyph detection, raw joystick escape hatch), `WindowInput` (clipboard, cursor).                  |
+| `AlvorKit.Windowing.Glfw`           | GLFW 3.4 backend with embedded `gamecontrollerdb.txt` mappings, trigger `[0..1]` normalization, and `glfwGetKeyName` layout queries.                                                                                                                                                                            |
+| `AlvorKit.Windowing.Agent`          | AlvorSense automation host with synthetic keyboard, mouse, and `gamepad connect/disconnect/button/axis` commands.                                                                                                                                                                                               |
+| `AlvorKit.Input`                    | Pure, engine-free action engine: `InputActions`, prioritized `InputContext` leases, `DigitalAction` / `AxisAction` / `Vector2Action`, chords, standalone modifiers, multi-step sequences, composites, SOCD, deadzones, presets, `InputPromptFormatter`, `InputRebindCapture`, and headless `ControlsMenuState`. |
+| `AlvorKit.Engine.Root`              | `GameUserPaths` resolving `Documents/My Games/<Game>/` (`Window.toml`, `Controls.toml`, `Settings.toml`, `Saves/`).                                                                                                                                                                                             |
+| `AlvorKit.Engine.Frontend`          | Root facades (`RootInputActions`, `RootInputPrompts`, `RootControlsMenu`) and `InputConfigStore` TOML serializer/parser.                                                                                                                                                                                        |
+| `AlvorKit.Engine.Loop`              | `InputConfigSetup` (load, materialize, reconcile, live-reload, atomic save of `Controls.toml`) and opt-in `EngineShortcutsSetup` (`Engine.ToggleFullscreen` / `Engine.ToggleVSync`).                                                                                                                            |
+| `AlvorKit.UI` / `AlvorKit.UI.Blend` | `UiInputMap` (`Ui.*` actions for keyboard + gamepad focus navigation), `UiFocus` automatic `Ui` and `TextEntry` context leasing, `BlendControlsMenu` + `BlendControlsCaptureModal` (and `RootBlendControlsMenu` in `AlvorKit.Engine.UI.Blend`).                                                                 |
 
 ## Standard Context Priority Ladder
 
 Higher `InputPriority` values evaluate first and consume matched inputs before
 lower contexts run:
 
-| Priority | Constant | Typical Use |
-| :--- | :--- | :--- |
-| `1000` | `InputPriority.RebindCapture` | Press-to-bind capture (`BlockAll`) |
-| `900` | `InputPriority.TextEntry` | Active text boxes, chat, search, inline numeric edits (`BlockKeyboard`) |
-| `800` | `InputPriority.Modal` | Dropdowns and modal dialogs |
-| `700` | `InputPriority.Ui` | `UiFocus` navigation (`Ui.Navigate`, `Ui.Confirm`, `Ui.Cancel`, `Ui.NextFocus`, `Ui.PrevFocus`) |
-| `600` | `InputPriority.PauseMenu` | Pause/title screen actions |
-| `500` | `InputPriority.Debug` | Developer overlays and freecam |
-| `400` | `InputPriority.ActiveTool` | Build modes, designation tools, automaps |
-| `300` | `InputPriority.CommandBar` | Hotbars and contextual palettes |
-| `200` | `InputPriority.Gameplay` | Base movement, camera, combat, interaction |
-| `100` | `InputPriority.Engine` | Opt-in engine shortcuts (`Engine.ToggleFullscreen`, `Engine.ToggleVSync`, `Engine.PerfOverlay`) |
+| Priority | Constant                      | Typical Use                                                                                     |
+| :------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
+| `1000`   | `InputPriority.RebindCapture` | Press-to-bind capture (`BlockAll`)                                                              |
+| `900`    | `InputPriority.TextEntry`     | Active text boxes, chat, search, inline numeric edits (`BlockKeyboard`)                         |
+| `800`    | `InputPriority.Modal`         | Dropdowns and modal dialogs                                                                     |
+| `700`    | `InputPriority.Ui`            | `UiFocus` navigation (`Ui.Navigate`, `Ui.Confirm`, `Ui.Cancel`, `Ui.NextFocus`, `Ui.PrevFocus`) |
+| `600`    | `InputPriority.PauseMenu`     | Pause/title screen actions                                                                      |
+| `500`    | `InputPriority.Debug`         | Developer overlays and freecam                                                                  |
+| `400`    | `InputPriority.ActiveTool`    | Build modes, designation tools, automaps                                                        |
+| `300`    | `InputPriority.CommandBar`    | Hotbars and contextual palettes                                                                 |
+| `200`    | `InputPriority.Gameplay`      | Base movement, camera, combat, interaction                                                      |
+| `100`    | `InputPriority.Engine`        | Opt-in engine shortcuts (`Engine.ToggleFullscreen`, `Engine.ToggleVSync`, `Engine.PerfOverlay`) |
 
 ## Defining Actions And Querying Them
 

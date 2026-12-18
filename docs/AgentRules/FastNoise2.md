@@ -101,25 +101,25 @@ API. Those infrastructure surfaces must release every raw handle obtained from
   SuperSimplex applies it once, and fractal warp use applies it once for
   Simplex/Gradient but not for SuperSimplex.
 - Coherent generators default to an output range of `[-1, 1]`. Their `Output
-  Min` and `Output Max` variables rescale inside the SIMD graph. Fractals,
+Min` and `Output Max` variables rescale inside the SIMD graph. Fractals,
   operators, distance nodes, and modifiers can exceed that range.
 - Per-dimension metadata entries share a name and carry a dimension index. Match
   both. In the database, `Multiplier.X` means the X entry named `Multiplier`.
 
 ## Choosing A Source
 
-| Need | Start with | Important configuration |
-| --- | --- | --- |
-| General natural terrain or masks | `Simplex` | Set `Feature Scale`; this is the default coherent source. |
-| Maximum smoothness and isotropy | `SuperSimplex` | Higher quality and slower than `Simplex`. |
-| Classic grid-gradient character | `Perlin` | Expect some grid-direction character. |
-| Smooth lattice-value variation | `Value` | Hermite-interpolated random values rather than gradient vectors. |
-| Independent per-position randomness | `White` | No spatial continuity; do not use as a terrain height field. |
-| Voronoi cell identities | `CellularValue` | Choose distance function, cell value index, and jitter. |
-| Borders, caves, and distance fields | `CellularDistance` | Choose distance indexes and how they combine. |
-| Custom value at each cell | `CellularLookup` | Wire `Lookup`; it is evaluated at the closest jittered cell position. |
-| Multiple spatial scales | `FractalFBm` or `FractalRidged` | Wire `Source`; set octaves, lacunarity, gain, and weighted strength. |
-| Organic coordinate distortion | A `DomainWarp*` node | Wire `Source`; set feature scale, warp amplitude, and axis amplitude scaling. |
+| Need                                | Start with                      | Important configuration                                                       |
+| ----------------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| General natural terrain or masks    | `Simplex`                       | Set `Feature Scale`; this is the default coherent source.                     |
+| Maximum smoothness and isotropy     | `SuperSimplex`                  | Higher quality and slower than `Simplex`.                                     |
+| Classic grid-gradient character     | `Perlin`                        | Expect some grid-direction character.                                         |
+| Smooth lattice-value variation      | `Value`                         | Hermite-interpolated random values rather than gradient vectors.              |
+| Independent per-position randomness | `White`                         | No spatial continuity; do not use as a terrain height field.                  |
+| Voronoi cell identities             | `CellularValue`                 | Choose distance function, cell value index, and jitter.                       |
+| Borders, caves, and distance fields | `CellularDistance`              | Choose distance indexes and how they combine.                                 |
+| Custom value at each cell           | `CellularLookup`                | Wire `Lookup`; it is evaluated at the closest jittered cell position.         |
+| Multiple spatial scales             | `FractalFBm` or `FractalRidged` | Wire `Source`; set octaves, lacunarity, gain, and weighted strength.          |
+| Organic coordinate distortion       | A `DomainWarp*` node            | Wire `Source`; set feature scale, warp amplitude, and axis amplitude scaling. |
 
 Prefer `FractalFBm` for natural multi-octave detail and `FractalRidged` for
 sharp ridges. Domain-warp fractals are different: their required `Domain Warp
@@ -133,26 +133,26 @@ structured database; the table below is the decision index.
 
 ### Basic generators
 
-| Node | Use and configuration |
-| --- | --- |
-| `Constant` | Uniform scalar source. Set `Value`; useful for graph wiring and hybrid equivalents. |
-| `White` | Uncorrelated seeded values. Configure seed offset and output range. |
-| `Checkerboard` | Alternating N-dimensional cells sized by `Feature Scale`. |
-| `SineWave` | Periodic wave sized by `Feature Scale`; useful as a signal or mask. |
-| `Gradient` | Sum of `(position + Offset) * Multiplier` per dimension. Offsets are hybrids. |
+| Node              | Use and configuration                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Constant`        | Uniform scalar source. Set `Value`; useful for graph wiring and hybrid equivalents.                                                               |
+| `White`           | Uncorrelated seeded values. Configure seed offset and output range.                                                                               |
+| `Checkerboard`    | Alternating N-dimensional cells sized by `Feature Scale`.                                                                                         |
+| `SineWave`        | Periodic wave sized by `Feature Scale`; useful as a signal or mask.                                                                               |
+| `Gradient`        | Sum of `(position + Offset) * Multiplier` per dimension. Offsets are hybrids.                                                                     |
 | `DistanceToPoint` | Distance from a configurable X/Y/Z/W point in the current domain. Select one of six distance functions; `Minkowski P` matters only for Minkowski. |
 
 ### Coherent noise
 
-| Node | Use and configuration |
-| --- | --- |
-| `Simplex` | Recommended general coherent noise; high quality, fast, and low in directional artifacts. |
-| `SuperSimplex` | Smoother, more isotropic coherent noise at higher cost. |
-| `Perlin` | Classic grid-gradient noise with recognizable Perlin character. |
-| `Value` | Interpolated grid values; fast, soft, and more grid-visible. |
-| `CellularValue` | Value of the Nth closest cell. Configure `Value Index`, distance function, and jitter. |
-| `CellularDistance` | Distance to or combination of two nearest-cell indexes. Five return modes are available. |
-| `CellularLookup` | Evaluates required `Lookup` at the closest jittered cell position, using the incoming seed + 1. |
+| Node               | Use and configuration                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `Simplex`          | Recommended general coherent noise; high quality, fast, and low in directional artifacts.       |
+| `SuperSimplex`     | Smoother, more isotropic coherent noise at higher cost.                                         |
+| `Perlin`           | Classic grid-gradient noise with recognizable Perlin character.                                 |
+| `Value`            | Interpolated grid values; fast, soft, and more grid-visible.                                    |
+| `CellularValue`    | Value of the Nth closest cell. Configure `Value Index`, distance function, and jitter.          |
+| `CellularDistance` | Distance to or combination of two nearest-cell indexes. Five return modes are available.        |
+| `CellularLookup`   | Evaluates required `Lookup` at the closest jittered cell position, using the incoming seed + 1. |
 
 All cellular nodes expose `Minkowski P`, `Grid Jitter`, and `Size Jitter` as
 hybrids. `Grid Jitter = 0` produces a uniform grid; values above 1 can introduce
@@ -160,15 +160,15 @@ grid artifacts. Size jitter varies cell sizes and can also create artifacts.
 
 ### Fractals and domain warps
 
-| Node | Use and configuration |
-| --- | --- |
-| `FractalFBm` | Natural layered detail. Wire `Source`; configure octaves, lacunarity, gain, and weighted strength. |
-| `FractalRidged` | Inverted layered detail for peaks, ridges, and canyons. Same inputs as FBm. |
-| `DomainWarpGradient` | Fast gradient-grid coordinate warp. Wire the noise being warped as `Source`. |
-| `DomainWarpSimplex` | Higher-quality simplex coordinate warp with two vectorization schemes. |
-| `DomainWarpSuperSimplex` | Smoothest built-in warp and the most expensive of the three. |
-| `DomainWarpFractalProgressive` | Each warp octave receives the previous octave's warped position. Wire a `DomainWarp` node. |
-| `DomainWarpFractalIndependent` | Every octave warps the original position and the offsets accumulate. Wire a `DomainWarp` node. |
+| Node                           | Use and configuration                                                                              |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `FractalFBm`                   | Natural layered detail. Wire `Source`; configure octaves, lacunarity, gain, and weighted strength. |
+| `FractalRidged`                | Inverted layered detail for peaks, ridges, and canyons. Same inputs as FBm.                        |
+| `DomainWarpGradient`           | Fast gradient-grid coordinate warp. Wire the noise being warped as `Source`.                       |
+| `DomainWarpSimplex`            | Higher-quality simplex coordinate warp with two vectorization schemes.                             |
+| `DomainWarpSuperSimplex`       | Smoothest built-in warp and the most expensive of the three.                                       |
+| `DomainWarpFractalProgressive` | Each warp octave receives the previous octave's warped position. Wire a `DomainWarp` node.         |
+| `DomainWarpFractalIndependent` | Every octave warps the original position and the offsets accumulate. Wire a `DomainWarp` node.     |
 
 `Warp Amplitude` is maximum displacement in world units and may itself be a
 node. `Amplitude Scaling.X/Y/Z/W` changes displacement per axis. Progressive
@@ -177,46 +177,46 @@ relationship to the original domain.
 
 ### Operators, blends, and value modifiers
 
-| Node | Use and configuration |
-| --- | --- |
-| `Add` / `Multiply` | Required `LHS`, hybrid `RHS`; combine fields without intermediate arrays. |
-| `Subtract` / `Divide` / `Modulus` | Both operands are hybrids. Avoid zero divisors for divide and modulus. |
-| `Min` / `Max` | Required `LHS`, hybrid `RHS`; hard union/intersection-like combinations. |
-| `MinSmooth` / `MaxSmooth` | Smooth min/max with hybrid `Smoothness`; useful for soft field transitions. |
-| `PowFloat` | Hybrid value and exponent. FastNoise2 powers the absolute value, so it does not preserve the input sign. |
-| `PowInt` | Required value and integer exponent of at least 2; faster than `PowFloat`. |
-| `Fade` | Required A/B sources, hybrid fade signal/range, and Linear/Hermite/Quintic easing. A zero fade range resolves to the midpoint. |
-| `Abs` | Absolute value of required `Source`. |
-| `SignedSquareRoot` | Square root of absolute source magnitude while preserving sign. |
-| `PingPong` | Reflects a scaled source between extremes to create flowing contour-like patterns. |
-| `Remap` | Maps a source from one hybrid range to another, optionally clamping output. Avoid a zero source range. |
-| `Terrace` | Quantizes a source by `Step Count`; hybrid `Smoothness` softens transitions. Use a positive, nonzero step count. |
-| `SeedOffset` | Changes the seed passed to a required child graph. |
-| `ConvertRGBA8` | Packs clamped grayscale RGBA8 bits into each output float. Reinterpret bits; the numeric float value and reported min/max are not meaningful. |
-| `GeneratorCache` | Thread-local cache for repeated evaluation of the same child at identical position and seed within a graph. It is not a field or chunk cache. |
+| Node                              | Use and configuration                                                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Add` / `Multiply`                | Required `LHS`, hybrid `RHS`; combine fields without intermediate arrays.                                                                     |
+| `Subtract` / `Divide` / `Modulus` | Both operands are hybrids. Avoid zero divisors for divide and modulus.                                                                        |
+| `Min` / `Max`                     | Required `LHS`, hybrid `RHS`; hard union/intersection-like combinations.                                                                      |
+| `MinSmooth` / `MaxSmooth`         | Smooth min/max with hybrid `Smoothness`; useful for soft field transitions.                                                                   |
+| `PowFloat`                        | Hybrid value and exponent. FastNoise2 powers the absolute value, so it does not preserve the input sign.                                      |
+| `PowInt`                          | Required value and integer exponent of at least 2; faster than `PowFloat`.                                                                    |
+| `Fade`                            | Required A/B sources, hybrid fade signal/range, and Linear/Hermite/Quintic easing. A zero fade range resolves to the midpoint.                |
+| `Abs`                             | Absolute value of required `Source`.                                                                                                          |
+| `SignedSquareRoot`                | Square root of absolute source magnitude while preserving sign.                                                                               |
+| `PingPong`                        | Reflects a scaled source between extremes to create flowing contour-like patterns.                                                            |
+| `Remap`                           | Maps a source from one hybrid range to another, optionally clamping output. Avoid a zero source range.                                        |
+| `Terrace`                         | Quantizes a source by `Step Count`; hybrid `Smoothness` softens transitions. Use a positive, nonzero step count.                              |
+| `SeedOffset`                      | Changes the seed passed to a required child graph.                                                                                            |
+| `ConvertRGBA8`                    | Packs clamped grayscale RGBA8 bits into each output float. Reinterpret bits; the numeric float value and reported min/max are not meaningful. |
+| `GeneratorCache`                  | Thread-local cache for repeated evaluation of the same child at identical position and seed within a graph. It is not a field or chunk cache. |
 
 ### Domain modifiers
 
-| Node | Use and configuration |
-| --- | --- |
-| `DomainScale` | Uniformly scales coordinates before the required source. This changes apparent frequency, not output amplitude. |
-| `DomainAxisScale` | Per-axis X/Y/Z/W coordinate scale for stretching or compressing features. |
-| `DomainOffset` | Per-axis hybrid coordinate offsets without changing dimensionality. |
-| `DomainRotate` | Roll rotates X, pitch Y, and yaw Z, in radians. In 2D, yaw alone rotates; 4D passes through unrotated. |
+| Node                | Use and configuration                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `DomainScale`       | Uniformly scales coordinates before the required source. This changes apparent frequency, not output amplitude. |
+| `DomainAxisScale`   | Per-axis X/Y/Z/W coordinate scale for stretching or compressing features.                                       |
+| `DomainOffset`      | Per-axis hybrid coordinate offsets without changing dimensionality.                                             |
+| `DomainRotate`      | Roll rotates X, pitch Y, and yaw Z, in radians. In 2D, yaw alone rotates; 4D passes through unrotated.          |
 | `DomainRotatePlane` | Faster preset rotation for improving XY or XZ plane quality in 3D. A 2D call is promoted to a rotated 3D plane. |
-| `AddDimension` | Appends a hybrid coordinate to 2D or 3D input; 4D input remains 4D. Useful for slices and time parameters. |
-| `RemoveDimension` | Drops a selected axis from 3D/4D input; a 2D call remains 2D. |
+| `AddDimension`      | Appends a hybrid coordinate to 2D or 3D input; 4D input remains 4D. Useful for slices and time parameters.      |
+| `RemoveDimension`   | Drops a selected axis from 3D/4D input; a 2D call remains 2D.                                                   |
 
 ## Generation Surface
 
-| API | Use |
-| --- | --- |
-| `GenUniformGrid2D` | Row-major textures and height fields; X is the inner loop. |
-| `GenUniformGrid3D` | Volumes and voxels; X, then Y, then Z. Use Y or Z count 1 for a slice rather than X count 1. |
-| `GenUniformGrid4D` | 4D fields and animated 3D slices; X, Y, Z, then W. |
+| API                        | Use                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `GenUniformGrid2D`         | Row-major textures and height fields; X is the inner loop.                                                                               |
+| `GenUniformGrid3D`         | Volumes and voxels; X, then Y, then Z. Use Y or Z count 1 for a slice rather than X count 1.                                             |
+| `GenUniformGrid4D`         | 4D fields and animated 3D slices; X, Y, Z, then W.                                                                                       |
 | `GenPositionArray2D/3D/4D` | Arbitrary or reusable caller-owned positions. For repeated grids, cached position arrays can be faster than rebuilding grid coordinates. |
-| `GenTileable2D` | Seamless 2D output by mapping the domain onto a 4D hypertorus. The root graph must behave correctly for 4D evaluation. |
-| `GenSingle2D/3D/4D` | A genuinely isolated sample only. Per sample, these are much slower because SIMD lanes are underused. |
+| `GenTileable2D`            | Seamless 2D output by mapping the domain onto a 4D hypertorus. The root graph must behave correctly for 4D evaluation.                   |
+| `GenSingle2D/3D/4D`        | A genuinely isolated sample only. Per sample, these are much slower because SIMD lanes are underused.                                    |
 
 Batch methods can fill a two-float min/max span. The pinned native build computes
 that range on every batch call; omitting the span avoids only copying the two

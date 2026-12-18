@@ -1,5 +1,9 @@
 <Project>
 
+    <PropertyGroup>
+        <SatelliteResourceLanguages Condition="'$(SatelliteResourceLanguages)' == ''">en</SatelliteResourceLanguages>
+    </PropertyGroup>
+
     <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
         <IncludeNativeLibrariesForSelfExtract Condition="'$(IncludeNativeLibrariesForSelfExtract)' == ''">true</IncludeNativeLibrariesForSelfExtract>
         <EnableCompressionInSingleFile Condition="'$(EnableCompressionInSingleFile)' == ''">true</EnableCompressionInSingleFile>

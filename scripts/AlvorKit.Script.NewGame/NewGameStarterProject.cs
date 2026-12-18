@@ -87,7 +87,8 @@ internal sealed class NewGameStarterProject
     /// <summary>Filters local build and tooling output from a buildable starter project tree.</summary>
     private static bool IsSourceFile((string Path, string RelativePath) file) =>
         !file.RelativePath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase) &&
-        file.RelativePath.Split('/').All(segment => segment is not "bin" and not "obj" and not "out" and not ".git" and not ".vs");
+        file.RelativePath.Split('/').All(
+            segment => segment is not "bin" and not "obj" and not "out" and not "dist" and not "tmp" and not ".git" and not ".vs");
 
     /// <summary>Returns whether the source file should be interpreted as UTF-8 text.</summary>
     private static bool IsTextFile(string relativePath)

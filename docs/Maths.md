@@ -49,16 +49,16 @@ nothing.
 
 A type name is `<family><dimension><scalar suffix>`. The scalar suffixes are:
 
-| Suffix | Scalar | Suffix | Scalar |
-| --- | --- | --- | --- |
-| *(none)* | `float` | `i16` | `short` |
-| `d` | `double` | `u16` | `ushort` |
-| `h` | `Half` | `i` | `int` |
-| `b` | `bool` | `u` | `uint` |
-| `i8` | `sbyte` | `i64` | `long` |
-| `u8` | `byte` | `u64` | `ulong` |
-| | | `i128` | `Int128` |
-| | | `u128` | `UInt128` |
+| Suffix   | Scalar   | Suffix | Scalar    |
+| -------- | -------- | ------ | --------- |
+| _(none)_ | `float`  | `i16`  | `short`   |
+| `d`      | `double` | `u16`  | `ushort`  |
+| `h`      | `Half`   | `i`    | `int`     |
+| `b`      | `bool`   | `u`    | `uint`    |
+| `i8`     | `sbyte`  | `i64`  | `long`    |
+| `u8`     | `byte`   | `u64`  | `ulong`   |
+|          |          | `i128` | `Int128`  |
+|          |          | `u128` | `UInt128` |
 
 So `Vec3` is the float 3-vector, `Vec3i` the `int` 3-vector, `Vec2u` the
 `uint` 2-vector, `Mat4d` the double 4x4 matrix, `Box3i` the integer 3D box.
@@ -73,22 +73,22 @@ column-major.
 
 Vectors — 42 partial structs, 14 scalar families times dimensions 2, 3, 4:
 
-| Family | 2D | 3D | 4D |
-| --- | --- | --- | --- |
-| `float` | `Vec2` | `Vec3` | `Vec4` |
-| `double` | `Vec2d` | `Vec3d` | `Vec4d` |
-| `Half` | `Vec2h` | `Vec3h` | `Vec4h` |
-| `bool` mask | `Vec2b` | `Vec3b` | `Vec4b` |
-| `sbyte` | `Vec2i8` | `Vec3i8` | `Vec4i8` |
-| `byte` | `Vec2u8` | `Vec3u8` | `Vec4u8` |
-| `short` | `Vec2i16` | `Vec3i16` | `Vec4i16` |
-| `ushort` | `Vec2u16` | `Vec3u16` | `Vec4u16` |
-| `int` | `Vec2i` | `Vec3i` | `Vec4i` |
-| `uint` | `Vec2u` | `Vec3u` | `Vec4u` |
-| `long` | `Vec2i64` | `Vec3i64` | `Vec4i64` |
-| `ulong` | `Vec2u64` | `Vec3u64` | `Vec4u64` |
-| `Int128` | `Vec2i128` | `Vec3i128` | `Vec4i128` |
-| `UInt128` | `Vec2u128` | `Vec3u128` | `Vec4u128` |
+| Family      | 2D         | 3D         | 4D         |
+| ----------- | ---------- | ---------- | ---------- |
+| `float`     | `Vec2`     | `Vec3`     | `Vec4`     |
+| `double`    | `Vec2d`    | `Vec3d`    | `Vec4d`    |
+| `Half`      | `Vec2h`    | `Vec3h`    | `Vec4h`    |
+| `bool` mask | `Vec2b`    | `Vec3b`    | `Vec4b`    |
+| `sbyte`     | `Vec2i8`   | `Vec3i8`   | `Vec4i8`   |
+| `byte`      | `Vec2u8`   | `Vec3u8`   | `Vec4u8`   |
+| `short`     | `Vec2i16`  | `Vec3i16`  | `Vec4i16`  |
+| `ushort`    | `Vec2u16`  | `Vec3u16`  | `Vec4u16`  |
+| `int`       | `Vec2i`    | `Vec3i`    | `Vec4i`    |
+| `uint`      | `Vec2u`    | `Vec3u`    | `Vec4u`    |
+| `long`      | `Vec2i64`  | `Vec3i64`  | `Vec4i64`  |
+| `ulong`     | `Vec2u64`  | `Vec3u64`  | `Vec4u64`  |
+| `Int128`    | `Vec2i128` | `Vec3i128` | `Vec4i128` |
+| `UInt128`   | `Vec2u128` | `Vec3u128` | `Vec4u128` |
 
 Matrices — 18 structs, nine column-by-row shapes for `float` and `double`:
 `Mat2`, `Mat2x3`, `Mat2x4`, `Mat3x2`, `Mat3`, `Mat3x4`, `Mat4x2`, `Mat4x3`,
@@ -136,7 +136,7 @@ components, protocols, and tests.
   bounds, or range structs. If the exact shape exists (`Vec3i`, `Vec2u`,
   `Box2i`, `Intervalf`), use it; a genuinely domain-specific type wraps or
   exposes maths types rather than re-declaring their components. (Tuple
-  *literals* remain the preferred construction syntax for a maths-typed
+  _literals_ remain the preferred construction syntax for a maths-typed
   target — the ban is on tuples as the declared type.)
 - Never re-implement maths the surface already provides. Use the vector and
   matrix functions for maths types. In concrete scalar code, use `Math`,

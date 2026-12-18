@@ -188,11 +188,11 @@ with the interactive overlay:
 Keep presentation settings cleanly separated from game-owned rendering quality
 settings:
 
-| Owner | Persisted In | Examples |
-| :--- | :--- | :--- |
-| AlvorKit (`WindowConfigSetup`) | `Documents/My Games/<Game>/Window.toml` (release only) | Window mode, monitor, normalized bounds, `VSyncMode`, `MaxFps`, `BackgroundMaxFps` |
-| AlvorKit (`InputConfigSetup`) | `Documents/My Games/<Game>/Controls.toml` (release only) | All action bindings, Hold/Toggle modes, presets, mouse/gamepad sensitivity, deadzones, glyph style |
-| Game (`AppUserSettings` / profile store) | `Documents/My Games/<Game>/Settings.toml` | Internal `RenderScale` (25..200%), FOV, gamma/brightness, renderer mode, audio levels |
+| Owner                                    | Persisted In                                             | Examples                                                                                           |
+| :--------------------------------------- | :------------------------------------------------------- | :------------------------------------------------------------------------------------------------- |
+| AlvorKit (`WindowConfigSetup`)           | `Documents/My Games/<Game>/Window.toml` (release only)   | Window mode, monitor, normalized bounds, `VSyncMode`, `MaxFps`, `BackgroundMaxFps`                 |
+| AlvorKit (`InputConfigSetup`)            | `Documents/My Games/<Game>/Controls.toml` (release only) | All action bindings, Hold/Toggle modes, presets, mouse/gamepad sensitivity, deadzones, glyph style |
+| Game (`AppUserSettings` / profile store) | `Documents/My Games/<Game>/Settings.toml`                | Internal `RenderScale` (25..200%), FOV, gamma/brightness, renderer mode, audio levels              |
 
 Rendering quality guidelines:
 

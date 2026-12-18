@@ -15,7 +15,9 @@ public class NewGameGeneratorTest
         var result = new NewGameGenerator().Generate(options);
 
         Assert.AreEqual(output, result.OutputPath);
-        Assert.AreEqual(27, result.FileCount);
+        Assert.AreEqual(28, result.FileCount);
+        AssertFile(output, ".gitattributes");
+        StringAssert.Contains(Read(output, ".github/workflows/ci.yml"), "persist-credentials: false");
         using var sdk = JsonDocument.Parse(Read(output, "global.json"));
         Assert.AreEqual("11.0.100", sdk.RootElement.GetProperty("sdk").GetProperty("version").GetString());
         AssertFile(output, "AGENTS.md");
@@ -60,7 +62,9 @@ public class NewGameGeneratorTest
         new NewGameGenerator().Generate(options);
 
         var files = Directory.GetFiles(output, "*", SearchOption.AllDirectories);
-        Assert.IsFalse(files.Select(File.ReadAllText).Any(text => text.Contains("{{", StringComparison.Ordinal)));
+        Assert.IsFalse(
+            files.Select(File.ReadAllText).Any(
+                text => text.Replace("${{", string.Empty, StringComparison.Ordinal).Contains("{{", StringComparison.Ordinal)));
         Assert.IsFalse(files.Select(File.ReadAllText).Any(text => text.Contains("AlvorStarter", StringComparison.Ordinal)));
         StringAssert.Contains(Read(output, "src/SampleGame.App.Frontend/AppGlTriangle.cs"), "gl.DrawArrays");
         StringAssert.Contains(Read(output, "src/SampleGame.App.Frontend/AppSpriteScene.cs"), "sprites.Batch.Draw");
@@ -167,7 +171,7 @@ public class NewGameGeneratorTest
         Assert.IsFalse(Directory.Exists(Path(output, "obj")));
         StringAssert.Contains(Read(output, ".gitignore"), "tmp/");
         StringAssert.Contains(Read(output, ".gitignore"), ".vscode/");
-        Assert.AreEqual(27, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.AreEqual(28, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
     }
 
     /// <summary>Rejects names that cannot become a C# namespace and project name.</summary>

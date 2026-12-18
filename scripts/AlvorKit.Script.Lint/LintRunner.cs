@@ -78,6 +78,15 @@ internal sealed class LintRunner(
             return 1;
         }
 
+        var repoStandardViolations = RepositoryPolicy.FindGameRepositoryStandardViolations(repoRoot);
+        if (repoStandardViolations.Count > 0)
+        {
+            WriteProgress("[lint:fail] game repository standardization violations found");
+            foreach (var violation in repoStandardViolations)
+                WriteProgress(violation);
+            return 1;
+        }
+
         var actionlintTask = LintPlan.RequiresActionlint(scope) ? ResolveActionlintAsync(repoRoot) : null;
         var preActionlintCommands = scope is null
             ? LintPlan.CommandsBeforeActionlint(repoRoot, options.Fix)

@@ -35,7 +35,7 @@ jobs:
     name: check slang native version
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Ensure push releases use a new version
         if: github.event_name == 'push'
         shell: bash
@@ -66,8 +66,8 @@ jobs:
           - { runner: macos-26-intel, rid: osx-x64 }
     runs-on: ${{ matrix.target.runner }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: 11.0.x
 
@@ -86,7 +86,7 @@ jobs:
       - name: Build native Slang runtime
         run: dotnet run --project scripts/AlvorKit.Script.NativeBuild -- build slang --rid ${{ matrix.target.rid }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slang-${{ matrix.target.rid }}
           path: native/slang/runtimes
@@ -98,12 +98,12 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: 11.0.x
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: slang-*
           path: native/slang/runtimes
@@ -112,7 +112,7 @@ jobs:
       - name: Pack AlvorKit.Slang.Native
         run: dotnet build -c Release native/slang/AlvorKit.Slang.Native.csproj
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slang-native-nupkg
           path: bin/AlvorKit.Slang.Native/Release/*.nupkg

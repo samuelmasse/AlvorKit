@@ -95,6 +95,7 @@ requirements but must not relax them.
           Visit(y, z);
   }
   ```
+
 - Keep each mathematical computation and boolean expression on one physical
   line whenever it remains readable within the hard line-length limit. Prefer
   that single-line form even when it exceeds the preferred wrapping point. If
@@ -306,7 +307,7 @@ requirements but must not relax them.
   and `is not null`. Pattern matching remains appropriate for type or property
   matches and null checks that must bypass overloaded equality operators.
 - When only dictionary values are needed, prefer `foreach (var value in
-  dictionary.Values)` over discarding the key through deconstruction or
+dictionary.Values)` over discarding the key through deconstruction or
   repeatedly accessing `entry.Value`. Evaluate any first-access wrapper
   allocation using the actual execution path and the cold-path guidance in
   [RuntimePerformance.md](RuntimePerformance.md).

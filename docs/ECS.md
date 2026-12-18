@@ -201,13 +201,13 @@ rocket.Dispose();
 
 Use the narrowest handle that expresses ownership:
 
-| Handle | Meaning |
-|---|---|
-| `EntPtr` | Owning base handle; can mutate and individually dispose the Ent. |
-| `EntMut` | Non-owning mutable base handle. |
-| `Ent` | Non-owning read handle. |
+| Handle      | Meaning                                                                      |
+| ----------- | ---------------------------------------------------------------------------- |
+| `EntPtr`    | Owning base handle; can mutate and individually dispose the Ent.             |
+| `EntMut`    | Non-owning mutable base handle.                                              |
+| `Ent`       | Non-owning read handle.                                                      |
 | `EntPtrIdx` | Owning Indexed handle; mutations and disposal run the context hook pipeline. |
-| `EntMutIdx` | Non-owning mutable Indexed handle stored in bags and passed to hooks. |
+| `EntMutIdx` | Non-owning mutable Indexed handle stored in bags and passed to hooks.        |
 
 Handles are generational. After individual or arena disposal, old handles are
 dead and cannot refer to a later Ent that reuses the same slot. Keep the

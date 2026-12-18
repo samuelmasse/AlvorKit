@@ -45,8 +45,8 @@ jobs:
           - { runner: macos-26, rid: osx-arm64 }
           - { runner: macos-26-intel, rid: osx-x64 }
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: 11.0.x
       - name: Ensure Ninja and MSYS2 tools on Windows
@@ -70,7 +70,7 @@ jobs:
           fi
       - name: Build native runtime
         run: dotnet run --project scripts/AlvorKit.Script.NativeBuild -- build ffmpeg --rid ${{ matrix.rid }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ffmpeg-native-${{ matrix.rid }}
           path: native/ffmpeg/runtimes
@@ -81,11 +81,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: 11.0.x
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ffmpeg-native-*
           path: native/ffmpeg/runtimes
@@ -114,7 +114,7 @@ jobs:
           dotnet pack out/bindgen/AlvorKit.FFmpeg/AlvorKit.FFmpeg.csproj -c Release -o out/ffmpeg-packages
           dotnet pack out/bindgen/AlvorKit.FFmpeg.Backend/AlvorKit.FFmpeg.Backend.csproj -c Release \
             -p:RestoreSources="https://api.nuget.org/v3/index.json;$PWD/out/ffmpeg-packages" -o out/ffmpeg-packages
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ffmpeg-candidate-packages
           path: out/ffmpeg-packages/*.nupkg

@@ -116,4 +116,3 @@ For generated public docs, sample each category:
 If any category cannot name a native symbol naturally, name the closest native
 surface honestly, such as the native library or header. Do not invent a C symbol
 that does not exist.
-

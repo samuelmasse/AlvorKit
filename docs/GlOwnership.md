@@ -27,7 +27,7 @@ state behave differently:
 
 - **Context state is shared by the whole tree.** Binds, single-assignment state, enable caps, and
   memory accounting model the one underlying GL context. Binding through `LevelGl` and unbinding
-  through `RootGl` is one coherent story to the strict validation, any node may *use* any object,
+  through `RootGl` is one coherent story to the strict validation, any node may _use_ any object,
   and calls cost the same at every depth — a node calls the backend directly, not through its
   parents.
 - **Ownership is per node.** `Gen*`/`Create*` calls record the new object on the node they were
@@ -72,13 +72,13 @@ its parent's `Children`.
 
 Explicit `Delete*` calls remain correct for exactly one situation: an object that dies **mid**
 scope — a streamed texture being replaced, a buffer regenerated while the level stays loaded. An
-object that dies *with* its scope makes explicit deletion redundant at best and a double-delete
+object that dies _with_ its scope makes explicit deletion redundant at best and a double-delete
 hazard at worst.
 
 ## Choosing The Owner
 
 Inject the facade of the scope that matches the objects' lifetime; that one constructor parameter
-*is* the lifetime management.
+_is_ the lifetime management.
 
 - A texture atlas that outlives every world belongs on the game node.
 - Per-world geometry pools belong on the world or level node.

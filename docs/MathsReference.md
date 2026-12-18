@@ -65,11 +65,11 @@ direction.
 Components are public mutable **fields** with alias fields overlaid at the
 same offsets, so writing `R` writes `X`:
 
-| Set | 2D | 3D | 4D |
-| --- | --- | --- | --- |
+| Set        | 2D       | 3D            | 4D                 |
+| ---------- | -------- | ------------- | ------------------ |
 | Positional | `X`, `Y` | `X`, `Y`, `Z` | `X`, `Y`, `Z`, `W` |
-| Color | `R`, `G` | `R`, `G`, `B` | `R`, `G`, `B`, `A` |
-| Texture | `S`, `T` | `S`, `T`, `P` | `S`, `T`, `P`, `Q` |
+| Color      | `R`, `G` | `R`, `G`, `B` | `R`, `G`, `B`, `A` |
+| Texture    | `S`, `T` | `S`, `T`, `P` | `S`, `T`, `P`, `Q` |
 
 ### Construction
 
@@ -84,8 +84,7 @@ same offsets, so writing `R` writes `X`:
 
 ### Constants
 
-- All numeric families: `Zero`, `One`, `UnitX`, `UnitY` (+`UnitZ`,
-  +`UnitW` by dimension).
+- All numeric families: `Zero`, `One`, `UnitX`, `UnitY` (+`UnitZ`, +`UnitW` by dimension).
 - Float family adds `PositiveInfinity`, `NegativeInfinity`, `NaN`,
   `Epsilon`.
 - Bool masks use `False` / `True` instead of `Zero` / `One` and have no
@@ -250,7 +249,7 @@ single-argument indexer returns a column. `Mat4` and `Mat3x2` overlay
 - Settable `Translation` (`Vec3`); factories `CreateTranslation`,
   `CreateScale` (vector/scalar, with optional center),
   `CreateRotationX/Y/Z` (optional center), `CreateRotation(radians, axis
-  [, center])`, `CreateShear`, `CreateScaleBias`,
+[, center])`, `CreateShear`, `CreateScaleBias`,
   `CreateReflection(Plane3)`, `CreateShadow(lightDirection, Plane3)`,
   `CreateWorld(position, forward, up)`, `MatrixCross3`/`MatrixCross4`.
 - Post-multiply appliers mirroring each factory: `Translate`, `Scale`,
@@ -267,12 +266,12 @@ single-argument indexer returns a column. `Mat4` and `Mat3x2` overlay
   `CreateTweakedInfinitePerspective` (the tweaked form only implements
   right-handed `NegativeOneToOne` and throws for other combinations).
 - Viewport and picking: `CreateViewport(Vec4 viewport [, minDepth,
-  maxDepth [, depthRange]])`, `PickMatrix`, and `Project` / `UnProject`
+maxDepth [, depthRange]])`, `PickMatrix`, and `Project` / `UnProject`
   (`viewport` is `(x, y, width, height)`).
 - `TransformPoint` (w-divide), `TransformVector` (no translation),
   `ExtractScale()`, `WithoutTranslation()`.
 - Quaternion rotation: `CreateRotation(Quat [, center])`, `Rotate(value,
-  Quat)`; extraction is on `Quat.CreateFromRotationMatrix`.
+Quat)`; extraction is on `Quat.CreateFromRotationMatrix`.
 - Explicit conversions with `System.Numerics.Matrix4x4` (float only).
 
 ### `Mat3` — 2D-affine 3x3
@@ -502,7 +501,7 @@ and `Depth` (`Intervalf`, defaulting to 0..1); derived `Size` and
 - `ToViewportVector()` — the `(x, y, width, height)` `Vec4` used by
   `Mat4` viewport/projection helpers.
 - `CreateTransform([depthRange])`, `Project(source, clipFromSource
-  [, depthRange])`, `UnProject(screen, sourceFromClip [, depthRange])`,
+[, depthRange])`, `UnProject(screen, sourceFromClip [, depthRange])`,
   `CreatePickRay(screen, worldFromClip [, depthRange])`,
   `CreatePickMatrix(Box2 selection)`. Overloads without a
   `ProjectionDepthRange` default to `NegativeOneToOne` (OpenGL).
