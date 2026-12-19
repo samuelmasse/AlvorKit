@@ -144,18 +144,19 @@ internal class AgentWindowCommandProtocol(
 
     internal void StopReading() => ContinueReading = false;
 
-    /// <summary>Writes deterministic time, frame counts, and synthetic pointer position.</summary>
+    /// <summary>Writes deterministic time, frame counts, synthetic pointer position, and cursor mode.</summary>
     internal void WriteState()
     {
         var mouse = host.Agent.MousePosition;
         output.WriteLine(string.Format(
             CultureInfo.InvariantCulture,
-            "time={0:0.########} updates={1} renders={2} mouse=<{3:0.###} {4:0.###}>",
+            "time={0:0.########} updates={1} renders={2} mouse=<{3:0.###} {4:0.###}> cursor={5}",
             host.Time,
             host.UpdateCount,
             host.RenderCount,
             mouse.X,
-            mouse.Y));
+            mouse.Y,
+            host.CursorMode));
     }
 
     /// <summary>Writes synthetic focus, pointer, held input, and pending text state.</summary>

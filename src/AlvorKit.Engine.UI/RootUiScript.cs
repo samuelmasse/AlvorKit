@@ -4,6 +4,7 @@ namespace AlvorKit;
 [Root]
 public class RootUiScript(
     RootUi ui,
+    RootUiCursor cursor,
     RootScripts scripts,
     UiTooltipHost tooltipHost,
     UiTooltipMenu tooltipMenu) : Script
@@ -32,7 +33,11 @@ public class RootUiScript(
         RebuildTooltip();
     }
 
-    public override void Update(double delta) => ui.Update(delta);
+    public override void Update(double delta)
+    {
+        cursor.Update(delta);
+        ui.Update(delta);
+    }
 
     public override void Draw() => ui.Draw(ui.Default);
 
@@ -49,6 +54,7 @@ public class RootUiScript(
             scripts.Remove(pass);
 
         passes.Clear();
+        cursor.Release();
         ui.Mouse.Release();
         ui.Tooltip.Hide();
     }

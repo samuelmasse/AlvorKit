@@ -31,6 +31,11 @@ public class AgentWindowCommandRunnerTest
         Assert.AreEqual(1, host.RenderCount);
         Assert.AreEqual("hello", host.Clipboard);
         StringAssert.Contains(output.ToString(), "updates=3");
+        StringAssert.Contains(output.ToString(), "cursor=Normal");
+
+        host.CursorMode = CursorMode.Hidden;
+        runner.Execute("state");
+        StringAssert.Contains(output.ToString(), "cursor=Hidden");
     }
 
     /// <summary>Verifies that the drop command raises FilesDropped with the requested path.</summary>

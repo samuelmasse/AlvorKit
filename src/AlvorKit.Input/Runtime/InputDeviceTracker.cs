@@ -7,19 +7,25 @@ public class InputDeviceTracker(Keyboard keyboard, Mouse mouse, Gamepads gamepad
     private const float StickActivityThreshold = 0.35f;
     private const float TriggerActivityThreshold = 0.25f;
 
-    private InputDeviceKind activeDevice = InputDeviceKind.KeyboardMouse;
-    private int activeGamepadSlot = -1;
-    private Vec2 lastPointerPosition;
-    private bool initializedPointer;
+    private TrackerState state = new() { ActiveGamepadSlot = -1 };
 
     /// <summary>Raised whenever <see cref="ActiveDevice"/> changes between keyboard/mouse and gamepad.</summary>
     public event Action<InputDeviceKind>? ActiveDeviceChanged;
 
     /// <summary>Gets the most recently active device category.</summary>
-    public InputDeviceKind ActiveDevice => activeDevice;
+    public InputDeviceKind ActiveDevice => state.ActiveDevice;
 
     /// <summary>Gets the zero-based slot index of the most recently active connected gamepad, or -1 if none.</summary>
-    public int ActiveGamepadSlot => activeGamepadSlot;
+    public int ActiveGamepadSlot => state.ActiveGamepadSlot;
+
+    /// <summary>Gets whether any connected gamepad produced button, stick, or trigger activity on the current tick.</summary>
+    public bool HasGamepadActivity => state.HasGamepadActivity;
+
+    /// <summary>Gets whether pointer movement, mouse button press, or wheel activity occurred on the current tick.</summary>
+    public bool HasPointerActivity => state.HasPointerActivity;
+
+    /// <summary>Gets whether any keyboard key transitioned down on the current tick.</summary>
+    public bool HasKeyboardActivity => state.HasKeyboardActivity;
 
     /// <summary>Returns the effective controller glyph family honoring <paramref name="preference"/>.</summary>
     public GamepadGlyphStyle ResolveGlyphStyle(InputGlyphPreference preference)
@@ -40,45 +46,57 @@ public class InputDeviceTracker(Keyboard keyboard, Mouse mouse, Gamepads gamepad
     /// <summary>Samples current-tick keyboard, mouse, and gamepad activity without allocating.</summary>
     public void Update()
     {
-        if (activeGamepadSlot >= 0 && !gamepads.IsConnected(activeGamepadSlot))
-            activeGamepadSlot = FindFirstConnectedSlot();
+        state.HasGamepadActivity = false;
+        state.HasPointerActivity = false;
+        state.HasKeyboardActivity = false;
 
-        if (!initializedPointer)
+        if (state.ActiveGamepadSlot >= 0 && !gamepads.IsConnected(state.ActiveGamepadSlot))
+            state.ActiveGamepadSlot = FindFirstConnectedSlot();
+
+        if (!state.InitializedPointer)
         {
-            lastPointerPosition = mouse.Position;
-            initializedPointer = true;
+            state.LastPointerPosition = mouse.Position;
+            state.InitializedPointer = true;
         }
 
         if (DetectGamepadActivity(out var padSlot))
         {
-            activeGamepadSlot = padSlot;
+            state.HasGamepadActivity = true;
+            state.ActiveGamepadSlot = padSlot;
             SetActiveDevice(InputDeviceKind.Gamepad);
-            lastPointerPosition = mouse.Position;
+            state.LastPointerPosition = mouse.Position;
             return;
         }
 
-        if (DetectKeyboardMouseActivity())
+        var pointer = DetectPointerActivity();
+        var keys = !keyboard.PressedKeys.IsEmpty;
+        state.HasPointerActivity = pointer;
+        state.HasKeyboardActivity = keys;
+
+        if (pointer || keys)
         {
             SetActiveDevice(InputDeviceKind.KeyboardMouse);
-            lastPointerPosition = mouse.Position;
+
+            if (pointer)
+                state.LastPointerPosition = mouse.Position;
         }
     }
 
     /// <summary>Explicitly sets the active device category (for example when keyboard-only navigation activates).</summary>
     public void SetActiveDevice(InputDeviceKind kind)
     {
-        if (activeDevice == kind)
+        if (state.ActiveDevice == kind)
             return;
 
-        activeDevice = kind;
+        state.ActiveDevice = kind;
         ActiveDeviceChanged?.Invoke(kind);
     }
 
     /// <summary>Returns the active connected gamepad slot, or the first connected slot, or -1 when none are connected.</summary>
     public int ResolveConnectedSlot()
     {
-        if (activeGamepadSlot >= 0 && gamepads.IsConnected(activeGamepadSlot))
-            return activeGamepadSlot;
+        if (state.ActiveGamepadSlot >= 0 && gamepads.IsConnected(state.ActiveGamepadSlot))
+            return state.ActiveGamepadSlot;
 
         return FindFirstConnectedSlot();
     }
@@ -105,15 +123,15 @@ public class InputDeviceTracker(Keyboard keyboard, Mouse mouse, Gamepads gamepad
         return -1;
     }
 
-    private bool DetectKeyboardMouseActivity()
+    private bool DetectPointerActivity()
     {
-        if (!keyboard.PressedKeys.IsEmpty || !mouse.PressedButtons.IsEmpty || mouse.Wheel != Vec2.Zero)
+        if (!mouse.PressedButtons.IsEmpty || mouse.Wheel != Vec2.Zero)
             return true;
 
         if (mouse.Track && mouse.Delta.LengthSquared >= PointerWakeDistanceSq)
             return true;
 
-        return (mouse.Position - lastPointerPosition).LengthSquared >= PointerWakeDistanceSq;
+        return (mouse.Position - state.LastPointerPosition).LengthSquared >= PointerWakeDistanceSq;
     }
 
     private bool DetectGamepadActivity(out int activeSlot)
@@ -123,13 +141,11 @@ public class InputDeviceTracker(Keyboard keyboard, Mouse mouse, Gamepads gamepad
             if (!gamepads.IsConnected(i))
                 continue;
 
-            var state = gamepads.State(i);
+            var pad = gamepads.State(i);
+            var sticks = pad.LeftStick.Length >= StickActivityThreshold || pad.RightStick.Length >= StickActivityThreshold;
+            var triggers = pad.LeftTrigger >= TriggerActivityThreshold || pad.RightTrigger >= TriggerActivityThreshold;
 
-            if (state.Buttons != GamepadButtons.None
-                || state.LeftStick.Length >= StickActivityThreshold
-                || state.RightStick.Length >= StickActivityThreshold
-                || state.LeftTrigger >= TriggerActivityThreshold
-                || state.RightTrigger >= TriggerActivityThreshold)
+            if (pad.Buttons != GamepadButtons.None || sticks || triggers)
             {
                 activeSlot = i;
                 return true;
@@ -149,5 +165,16 @@ public class InputDeviceTracker(Keyboard keyboard, Mouse mouse, Gamepads gamepad
         }
 
         return -1;
+    }
+
+    private struct TrackerState
+    {
+        public InputDeviceKind ActiveDevice;
+        public int ActiveGamepadSlot;
+        public Vec2 LastPointerPosition;
+        public bool InitializedPointer;
+        public bool HasGamepadActivity;
+        public bool HasPointerActivity;
+        public bool HasKeyboardActivity;
     }
 }

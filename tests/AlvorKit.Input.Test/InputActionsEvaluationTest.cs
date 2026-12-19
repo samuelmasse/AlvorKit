@@ -760,4 +760,72 @@ public class InputActionsEvaluationTest
         Assert.AreEqual(new Vec2(0f, -1f), observedMove);
         Assert.AreEqual(InputDeviceKind.Gamepad, actions.Devices.ActiveDevice);
     }
+
+    /// <summary>Device tracker separates per-tick gamepad, pointer, and keyboard activity without letting keyboard presses fake pointer motion.</summary>
+    [TestMethod]
+    public void DeviceTracker_SeparatesGamepadPointerAndKeyboardActivity()
+    {
+        var host = new InputTestWindowHost { MousePosition = (100f, 100f) };
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var sawGamepad = false;
+        var sawPointer = false;
+        var sawKeyboard = false;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+            sawGamepad = actions.Devices.HasGamepadActivity;
+            sawPointer = actions.Devices.HasPointerActivity;
+            sawKeyboard = actions.Devices.HasKeyboardActivity;
+        };
+
+        host.RaiseUpdate();
+        Assert.IsFalse(sawGamepad);
+        Assert.IsFalse(sawPointer);
+        Assert.IsFalse(sawKeyboard);
+
+        host.Gamepads[0] = new(GamepadButtons.DPadDown, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        Assert.IsTrue(sawGamepad);
+        Assert.IsFalse(sawPointer);
+        Assert.IsFalse(sawKeyboard);
+        Assert.AreEqual(InputDeviceKind.Gamepad, actions.Devices.ActiveDevice);
+
+        // Releasing gamepad and adding 2px optical mouse jitter must not register pointer activity.
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseMouseMove((102f, 100f));
+        host.RaiseUpdate();
+        Assert.IsFalse(sawGamepad);
+        Assert.IsFalse(sawPointer);
+        Assert.IsFalse(sawKeyboard);
+        Assert.AreEqual(InputDeviceKind.Gamepad, actions.Devices.ActiveDevice);
+
+        // Bare keyboard press updates ActiveDevice without falsely reporting pointer activity.
+        host.RaiseKeyDown(Keys.F11);
+        host.RaiseUpdate();
+        Assert.IsFalse(sawGamepad);
+        Assert.IsFalse(sawPointer);
+        Assert.IsTrue(sawKeyboard);
+        Assert.AreEqual(InputDeviceKind.KeyboardMouse, actions.Devices.ActiveDevice);
+        host.RaiseKeyUp(Keys.F11);
+
+        // Moving 2px more from (102, 100) reaches 4px from original anchor (100, 100) and wakes pointer.
+        host.RaiseMouseMove((104f, 100f));
+        host.RaiseUpdate();
+        Assert.IsFalse(sawGamepad);
+        Assert.IsTrue(sawPointer);
+        Assert.IsFalse(sawKeyboard);
+
+        // Mouse button press and scroll wheel each register pointer activity without motion.
+        host.RaiseMouseDown(MouseButton.Left);
+        host.RaiseUpdate();
+        Assert.IsTrue(sawPointer);
+        host.RaiseMouseUp(MouseButton.Left);
+        host.RaiseUpdate();
+        Assert.IsFalse(sawPointer);
+
+        host.RaiseMouseWheel((0f, 1f));
+        host.RaiseUpdate();
+        Assert.IsTrue(sawPointer);
+    }
 }
