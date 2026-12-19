@@ -12,6 +12,7 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     private nint windowFocusCallback;
     private nint windowPosCallback;
     private nint windowMaximizeCallback;
+    private nint mouseButtonCallback;
     private bool isVisible = initialIsVisible;
     private GlfwMonitor attachedMonitor;
 
@@ -179,7 +180,9 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     public override nint SetMouseButtonCallback(GlfwWindow window, nint callback)
     {
         CallbackRegistrationCount++;
-        return base.SetMouseButtonCallback(window, callback);
+        var previous = mouseButtonCallback;
+        mouseButtonCallback = callback;
+        return previous;
     }
 
     public override nint SetKeyCallback(GlfwWindow window, nint callback)
@@ -220,6 +223,12 @@ internal class WindowingTestGlfw(Vec2u initialClientSize, bool initialIsVisible 
     {
         if (windowMaximizeCallback != 0)
             Marshal.GetDelegateForFunctionPointer<GlfwWindowMaximizeDelegate>(windowMaximizeCallback)(Window, maximized ? 1 : 0);
+    }
+
+    public void RaiseMouseButton(GlfwMouseButton button, GlfwInputAction action)
+    {
+        if (mouseButtonCallback != 0)
+            Marshal.GetDelegateForFunctionPointer<GlfwMouseButtonDelegate>(mouseButtonCallback)(Window, button, action, default);
     }
 
     public override int GetWindowAttrib(GlfwWindow window, int attrib) =>

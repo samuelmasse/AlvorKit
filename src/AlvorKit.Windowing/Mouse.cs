@@ -15,8 +15,11 @@ public class Mouse(WindowLoop window, MouseButton main, MouseButton secondary)
     /// <summary>Gets the secondary mouse button used by convenience methods.</summary>
     public MouseButton Secondary => secondary;
 
-    /// <summary>Gets the cursor capture and visibility mode.</summary>
+    /// <summary>Gets the requested cursor capture and visibility mode.</summary>
     public CursorMode CursorMode => window.Mouse.CursorMode;
+
+    /// <summary>Gets whether pointer capture is actively engaged on the host window.</summary>
+    public bool IsCursorCaptured => window.Mouse.IsCursorCaptured;
 
     /// <summary>Gets the cursor position in window coordinates.</summary>
     public Vec2 Position => window.MousePosition.Position;

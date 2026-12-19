@@ -164,6 +164,15 @@ dev (`scripts/<Game>.Dev`) launchers:
 
 #### Input, Focus, And Cursor Capture Coordination
 
+`WindowLoop` automatically releases active pointer capture (`CursorMode.Disabled`
+/ `CursorMode.Captured`) whenever the window loses focus and keeps the cursor
+unlocked when focus returns (such as Alt-Tabbing back or clicking/dragging the
+title bar or resize border) until the user explicitly clicks inside the client
+area or presses a non-system gameplay key. The re-capturing mouse click is
+absorbed so returning to an FPS or 3D viewport does not fire a weapon or trigger
+a world action, `Mouse.Delta` stays zero while capture is deferred, and
+`Mouse.IsCursorCaptured` reports whether capture is actively engaged.
+
 Games with captured mouse look or global key handlers must coordinate cleanly
 with the interactive overlay:
 

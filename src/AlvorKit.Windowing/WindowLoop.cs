@@ -4,6 +4,7 @@ namespace AlvorKit;
 public class WindowLoop
 {
     private readonly IWindowHost host;
+    private readonly WindowCursorCapture cursorCapture;
     private readonly WindowMouse mouse;
     private readonly WindowMousePosition mousePosition;
     private readonly WindowKeyboard keyboard;
@@ -45,6 +46,9 @@ public class WindowLoop
     /// <summary>Gets mouse button and wheel state.</summary>
     internal WindowMouse Mouse => mouse;
 
+    /// <summary>Gets focus-aware cursor capture coordination state.</summary>
+    internal WindowCursorCapture CursorCapture => cursorCapture;
+
     /// <summary>Gets cursor position and delta state.</summary>
     internal WindowMousePosition MousePosition => mousePosition;
 
@@ -74,9 +78,10 @@ public class WindowLoop
     {
         this.host = host;
         physical = new(host, DrawResizeFrame);
-        mouse = new(host);
-        mousePosition = new(host, physical);
-        keyboard = new(host);
+        cursorCapture = new(host, OnCaptureChanged);
+        mouse = new(host, cursorCapture);
+        mousePosition = new(host, physical, cursorCapture);
+        keyboard = new(host, cursorCapture);
         toggle = new(host);
         text = new(host);
         state = new()
@@ -102,14 +107,19 @@ public class WindowLoop
     /// <summary>Clears held and transitional keyboard, mouse, text, and gamepad state.</summary>
     internal void ResetInput()
     {
+        cursorCapture.ResetTransient();
         keyboard.Reset();
         mouse.Reset();
         text.Tick();
         state.Gamepads.Reset();
     }
 
+    private void OnCaptureChanged() => mousePosition?.OnCaptureChanged();
+
     private void OnFocusChanged(bool focused)
     {
+        cursorCapture.OnFocusChanged(focused);
+
         if (!focused)
         {
             keyboard.ReleaseHeld();

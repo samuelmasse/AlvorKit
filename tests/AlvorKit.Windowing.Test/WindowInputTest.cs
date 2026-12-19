@@ -8,6 +8,7 @@ public class WindowInputTest
     public void WindowInput_WritableState_ForwardsToLoopState()
     {
         var (host, loop) = WindowingTestFactory.Create();
+        host.IsFocused = true;
         var input = new WindowInput(loop);
         var mouse = new Mouse(loop);
 

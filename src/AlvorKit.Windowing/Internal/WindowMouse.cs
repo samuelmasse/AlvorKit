@@ -9,6 +9,7 @@ internal class WindowMouse
     private const byte TransientMask = PressedBit | ReleasedBit;
 
     private readonly IWindowHost window;
+    private readonly WindowCursorCapture cursorCapture;
     private readonly byte[] states;
     private readonly MouseButton[] pressedButtons;
     private readonly MouseButton[] releasedButtons;
@@ -28,9 +29,12 @@ internal class WindowMouse
     /// <summary>Gets or sets the cursor capture and visibility mode.</summary>
     internal CursorMode CursorMode
     {
-        get => window.CursorMode;
-        set => window.CursorMode = value;
+        get => cursorCapture.Mode;
+        set => cursorCapture.Mode = value;
     }
+
+    /// <summary>Gets whether pointer capture is actively engaged on the host window.</summary>
+    internal bool IsCursorCaptured => cursorCapture.IsCursorCaptured;
 
     /// <summary>Gets or sets the requested visual cursor shape.</summary>
     internal CursorShape CursorShape
@@ -40,9 +44,10 @@ internal class WindowMouse
     }
 
     /// <summary>Creates a mouse tracker from host mouse events.</summary>
-    internal WindowMouse(IWindowHost window)
+    internal WindowMouse(IWindowHost window, WindowCursorCapture cursorCapture)
     {
         this.window = window;
+        this.cursorCapture = cursorCapture;
         var count = (int)MouseButton.Last + 1;
         states = new byte[count];
         pressedButtons = new MouseButton[count];
@@ -97,6 +102,9 @@ internal class WindowMouse
 
     private void OnMouseDown(WindowMouseButtonEvent e)
     {
+        if (cursorCapture.TryConsumeMouseDown(e.Button))
+            return;
+
         ref var state = ref State(e.Button);
 
         if ((state & DownBit) == 0)
@@ -112,6 +120,9 @@ internal class WindowMouse
 
     private void OnMouseUp(WindowMouseButtonEvent e)
     {
+        if (cursorCapture.TryConsumeMouseUp(e.Button))
+            return;
+
         ref var state = ref State(e.Button);
 
         if ((state & DownBit) != 0)
@@ -126,7 +137,13 @@ internal class WindowMouse
     }
 
     /// <summary>Preserves every wheel delta until the update consumes the current tick.</summary>
-    private void OnMouseWheel(WindowMouseWheelEvent e) => wheel += e.Offset;
+    private void OnMouseWheel(WindowMouseWheelEvent e)
+    {
+        if (cursorCapture.IsCaptureSuspended)
+            return;
+
+        wheel += e.Offset;
+    }
 
     private ref byte State(MouseButton button)
     {

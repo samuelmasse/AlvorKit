@@ -12,6 +12,7 @@ internal class WindowKeyboard
     private const KeyModifiers LockModifierMask = KeyModifiers.CapsLock | KeyModifiers.NumLock;
 
     private readonly IWindowHost window;
+    private readonly WindowCursorCapture cursorCapture;
     private readonly byte[] states;
     private readonly Keys[] pressedKeys;
     private readonly Keys[] releasedKeys;
@@ -49,9 +50,10 @@ internal class WindowKeyboard
     }
 
     /// <summary>Creates a keyboard tracker from host key events.</summary>
-    internal WindowKeyboard(IWindowHost window)
+    internal WindowKeyboard(IWindowHost window, WindowCursorCapture cursorCapture)
     {
         this.window = window;
+        this.cursorCapture = cursorCapture;
         var count = (int)Keys.Last + 1;
         states = new byte[count];
         pressedKeys = new Keys[count];
@@ -140,6 +142,7 @@ internal class WindowKeyboard
         if (e.Key == Keys.Unknown)
             return;
 
+        cursorCapture.OnKeyDown(e, Modifiers);
         lockModifiers = e.Modifiers & LockModifierMask;
         ref var state = ref State(e.Key);
 

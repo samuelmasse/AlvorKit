@@ -7,6 +7,7 @@ public class MouseTest
     public void Mouse_EmptyState_HasCorrectValues()
     {
         var (host, loop) = WindowingTestFactory.Create();
+        host.IsFocused = true;
         var mouse = new Mouse(loop);
         var input = new WindowInput(loop);
 
