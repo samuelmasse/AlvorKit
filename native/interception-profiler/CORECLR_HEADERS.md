@@ -52,8 +52,8 @@ are not copied into this package; build agents cache the pinned checkout.
 
 ## clangd
 
-Run `scripts/Refresh-ClangdCompilationDatabase.ps1` to locate `clang-cl`,
-resolve this same pinned CoreCLR tree, and write
+Run `dotnet run --project scripts/AlvorKit.Script.NativeBuild -- clangd-db` to
+locate `clang-cl`, resolve this same pinned CoreCLR tree, and write
 `out/clangd/compile_commands.json` without configuring or building native code.
 
 If the pinned headers are not already under `out/upstream`, set

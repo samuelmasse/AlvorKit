@@ -164,11 +164,13 @@ jobs:
           --rid ${{ matrix.rid }}
 
       - name: Verify profiler artifact
-        shell: pwsh
-        run: |
-          & native/interception-profiler/verify/Verify-ProfilerArtifact.ps1 `
-              -LibraryPath "${{ matrix.library }}" `
-              -RuntimeIdentifier "${{ matrix.rid }}"
+        run: >
+          dotnet run
+          --project scripts/AlvorKit.Script.NativeBuild
+          --
+          verify-profiler
+          --library "${{ matrix.library }}"
+          --rid "${{ matrix.rid }}"
 
       - name: Pack current native profiler for managed verification
         run: >

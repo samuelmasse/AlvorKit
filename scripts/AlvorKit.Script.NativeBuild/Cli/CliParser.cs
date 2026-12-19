@@ -29,6 +29,8 @@ internal static class CliParser
         root.Subcommands.Add(CreateVersionCommand(execute));
         root.Subcommands.Add(CreateBuildCommand(execute));
         root.Subcommands.Add(CreateVerifyCommand(execute));
+        root.Subcommands.Add(CreateVerifyProfilerCommand(execute));
+        root.Subcommands.Add(CreateClangdDbCommand(execute));
         return root;
     }
 
@@ -36,7 +38,7 @@ internal static class CliParser
     private static Command CreateListCommand(Func<CliRequest, Task<int>> execute)
     {
         var command = new Command("list", "List libraries with native build manifests.");
-        command.SetAction(_ => execute(new(CliCommand.List, Selection: null, Rid: null)));
+        command.SetAction(_ => execute(new(CliCommand.List, null, null, null)));
         return command;
     }
 
@@ -49,7 +51,8 @@ internal static class CliParser
         command.SetAction(parse => execute(new(
             CliCommand.Version,
             parse.GetRequiredValue(library),
-            Rid: null)));
+            null,
+            null)));
         return command;
     }
 
@@ -64,7 +67,8 @@ internal static class CliParser
         command.SetAction(parse => execute(new(
             CliCommand.Build,
             parse.GetRequiredValue(selection),
-            parse.GetValue(rid))));
+            parse.GetValue(rid),
+            null)));
         return command;
     }
 
@@ -79,7 +83,32 @@ internal static class CliParser
         command.SetAction(parse => execute(new(
             CliCommand.Verify,
             parse.GetRequiredValue(library),
-            parse.GetRequiredValue(rid))));
+            parse.GetRequiredValue(rid),
+            null)));
+        return command;
+    }
+
+    /// <summary>Creates the interception-profiler artifact verification command.</summary>
+    private static Command CreateVerifyProfilerCommand(Func<CliRequest, Task<int>> execute)
+    {
+        var libraryPath = new Option<string>("--library") { Description = "Path to the built profiler library.", Required = true };
+        var rid = new Option<string>("--rid") { Description = "Target runtime identifier.", Required = true };
+        var command = new Command("verify-profiler", "Verify exports, dependencies, architecture, and ABI of the profiler artifact.");
+        command.Options.Add(libraryPath);
+        command.Options.Add(rid);
+        command.SetAction(parse => execute(new(
+            CliCommand.VerifyProfiler,
+            null,
+            parse.GetRequiredValue(rid),
+            parse.GetRequiredValue(libraryPath))));
+        return command;
+    }
+
+    /// <summary>Creates the clangd compilation database refresh command.</summary>
+    private static Command CreateClangdDbCommand(Func<CliRequest, Task<int>> execute)
+    {
+        var command = new Command("clangd-db", "Generate out/clangd/compile_commands.json for native C and C++ sources.");
+        command.SetAction(_ => execute(new(CliCommand.ClangdDb, null, null, null)));
         return command;
     }
 

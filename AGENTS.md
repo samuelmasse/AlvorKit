@@ -139,6 +139,8 @@ Read these policies when any listed trigger matches:
   or reorganized projects, package references, launchable projects, DI scopes,
   ECS, GL ownership, maths, or menus.
 - `docs/AgentRules/Documentation.md`: public or generated documentation.
+- `docs/AgentRules/Web.md`: web UIs, TypeScript, React, Vite, CSS, or embedded
+  browser pages.
 - `docs/AgentRules/GameCodeDesign.md`: game/runtime design in a game repository.
 - `docs/AgentRules/Facades.md`: a `FACADE.md` project, its paired debug project,
   its consumers, tests, or benchmarks; also any proposed new facade.

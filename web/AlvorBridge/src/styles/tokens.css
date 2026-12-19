@@ -1,0 +1,137 @@
+:root {
+  --bg: #ffffff;
+  --surface: #f6f8fa;
+  --surface-2: #eef2f6;
+  --card: #ffffff;
+  --border: #d0d7de;
+  --border-soft: #e6ebf1;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --hover: #eef2f6;
+  --selected: #ddf4ff;
+  --selected-border: #54aeff;
+  --primary: #0969da;
+  --primary-fg: #ffffff;
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --err: #cf222e;
+  --ecs: #0969da;
+  --bag: #1a7f37;
+  --gpu: #8250df;
+  --audio: #bf8700;
+  --axis-x: #cf222e;
+  --axis-y: #1a7f37;
+  --axis-z: #0969da;
+  --axis-w: #8250df;
+  --cat-player: #b58105;
+  --cat-enemy: #cf222e;
+  --cat-ally: #0969da;
+  --cat-actor: #c25e00;
+  --cat-vehicle: #8250df;
+  --cat-item: #9a6700;
+  --cat-machine: #0d9488;
+  --cat-light: #a16207;
+  --cat-ui: #7c3aed;
+  --cat-prop: #656d76;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1c2128;
+    --card: #0d1117;
+    --border: #30363d;
+    --border-soft: #21262d;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --hover: #21262d;
+    --selected: #172a45;
+    --selected-border: #388bfd;
+    --primary: #2f81f7;
+    --primary-fg: #ffffff;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --err: #f85149;
+    --ecs: #58a6ff;
+    --bag: #3fb950;
+    --gpu: #bc8cff;
+    --audio: #e3b341;
+    --axis-x: #f85149;
+    --axis-y: #3fb950;
+    --axis-z: #58a6ff;
+    --axis-w: #bc8cff;
+    --cat-player: #f2c94c;
+    --cat-enemy: #ff6b6b;
+    --cat-ally: #58a6ff;
+    --cat-actor: #ffa657;
+    --cat-vehicle: #bc8cff;
+    --cat-item: #e3b341;
+    --cat-machine: #39d3b8;
+    --cat-light: #fde047;
+    --cat-ui: #c4b5fd;
+    --cat-prop: #8b949e;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    13px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.xs {
+  font-size: 11px;
+}
+
+.trunc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.flex-col-fill {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}

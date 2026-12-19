@@ -1,0 +1,137 @@
+.tree {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 5px;
+  padding: 5px 7px;
+}
+
+.node:hover {
+  background: var(--hover);
+}
+
+.node.selected {
+  background: var(--selected);
+  border-color: var(--selected-border);
+}
+
+.node.ended {
+  opacity: 0.55;
+}
+
+.ndot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--muted);
+}
+
+.ndot.Active {
+  background: var(--ok);
+}
+
+.ndot.Ending {
+  background: var(--warn);
+}
+
+.scope-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  width: 100%;
+}
+
+.scope-meta strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.bag-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 1px;
+  scrollbar-width: thin;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table tbody tr {
+  height: 32px;
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+}
+
+.data-table tbody tr:hover {
+  background: var(--hover);
+}
+
+.data-table tbody tr.selected {
+  background: var(--selected);
+}
+
+.data-table tbody tr.player-row {
+  box-shadow: inset 3px 0 0 var(--cat-player);
+  background: rgba(242, 201, 76, 0.06);
+}
+
+.data-table tbody tr.player-row.selected {
+  background: var(--selected);
+}
+
+.data-table td {
+  height: 32px;
+  padding: 0 10px;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ent-title {
+  font-weight: 600;
+  color: var(--fg);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ent-sub {
+  font-size: 11px;
+  color: var(--muted);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

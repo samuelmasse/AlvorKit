@@ -13,6 +13,7 @@
         <Using Include="System.CommandLine" />
         <Using Include="System.CommandLine.Parsing" />
         <Using Include="System.ComponentModel" />
+        <Using Include="System.Text.Json.Serialization" />
     </ItemGroup>
 
 </Project>

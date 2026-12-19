@@ -9,6 +9,11 @@ internal static class ToolExecutable
         FindOnPath(OperatingSystem.IsWindows() ? "npx.cmd" : "npx")
         ?? (OperatingSystem.IsWindows() ? "npx.cmd" : "npx");
 
+    /// <summary>Returns the npm command name for the current operating system.</summary>
+    public static string Npm() =>
+        FindOnPath(OperatingSystem.IsWindows() ? "npm.cmd" : "npm")
+        ?? (OperatingSystem.IsWindows() ? "npm.cmd" : "npm");
+
     /// <summary>Finds a tool executable on PATH and returns its absolute path.</summary>
     private static string? FindOnPath(string executableName)
     {

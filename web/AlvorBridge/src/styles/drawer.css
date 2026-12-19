@@ -1,0 +1,154 @@
+.dock {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.dock-bar {
+  height: 30px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dock-bar:hover {
+  background: var(--hover);
+}
+
+.dock-body {
+  height: 190px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ev-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+.ev-row:hover {
+  background: var(--hover);
+}
+
+.badge {
+  display: inline-block;
+  min-width: 60px;
+  text-align: center;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.badge.Created,
+.badge.Completed,
+.badge.Applied {
+  color: var(--ok);
+}
+.badge.Labeled {
+  color: var(--primary);
+}
+.badge.Ending,
+.badge.AppliedWithHandlerWarnings,
+.badge.GameRunning {
+  color: var(--warn);
+}
+.badge.Ended {
+  color: var(--muted);
+}
+.badge.Resolved {
+  color: var(--bag);
+}
+.badge.Failed,
+.badge.Rejected,
+.badge.RestartRequired,
+.badge.InvalidCommand {
+  color: var(--err);
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.log-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lvl-Fatal,
+.lvl-Error {
+  color: var(--err);
+  border-color: var(--err);
+}
+.lvl-Warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.lvl-Info {
+  color: var(--ecs);
+}
+.lvl-Debug,
+.lvl-Trace {
+  color: var(--muted);
+}
+
+.json-group-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.json-deck {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.json-pre {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}

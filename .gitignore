@@ -2,6 +2,8 @@
 .vscode
 BenchmarkDotNet.Artifacts
 bin
+dist
+node_modules
 obj
 out
 runtimes

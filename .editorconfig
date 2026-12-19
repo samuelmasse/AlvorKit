@@ -19,9 +19,12 @@ max_line_length = off
 indent_style = space
 indent_size = 4
 
-[*.{json,yml,yaml}]
+[*.{json,yml,yaml,ts,tsx,css}]
 indent_style = space
 indent_size = 2
+
+[*.{ts,tsx,css}]
+max_line_length = 170
 
 [*.cs]
 csharp_style_namespace_declarations=file_scoped:warning

@@ -1,0 +1,134 @@
+.topbar {
+  flex: 0 0 40px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bar-left,
+.bar-right,
+.row-flex,
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pills {
+  flex-wrap: wrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex: 0 0 auto;
+}
+
+.dot.live {
+  background: var(--ok);
+}
+
+.dot.down {
+  background: var(--err);
+}
+
+.deck {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.pane-scopes {
+  flex: 0 0 250px;
+  background: var(--surface);
+}
+
+.pane-explorer {
+  flex: 1 1 50%;
+  min-width: 340px;
+}
+
+.pane-explorer.full-width {
+  flex: 1 1 auto !important;
+}
+
+.pane-inspector {
+  flex: 1 1 38%;
+  min-width: 320px;
+  background: var(--bg);
+}
+
+.splitter {
+  flex: 0 0 4px;
+  background: var(--border-soft);
+  border-left: 1px solid var(--border);
+  cursor: col-resize;
+  transition: background 0.12s;
+}
+
+.splitter:hover,
+.splitter.dragging {
+  background: var(--primary);
+}
+
+.pane-head {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.pane-subbar {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pane-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.pane-foot {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}

@@ -1,0 +1,122 @@
+.tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11px;
+  flex: 0 0 auto;
+  line-height: 1.35;
+}
+
+.tag.ent {
+  color: var(--ecs);
+}
+
+.tag.bag {
+  color: var(--bag);
+}
+
+.tag.arch {
+  color: var(--gpu);
+}
+
+.tag.kind {
+  color: var(--primary);
+  background: var(--selected);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.cat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: inline-block;
+}
+
+.cat-player {
+  color: var(--cat-player);
+  border-color: var(--cat-player);
+}
+.cat-enemy {
+  color: var(--cat-enemy);
+  border-color: var(--cat-enemy);
+}
+.cat-ally {
+  color: var(--cat-ally);
+  border-color: var(--cat-ally);
+}
+.cat-actor {
+  color: var(--cat-actor);
+  border-color: var(--cat-actor);
+}
+.cat-vehicle {
+  color: var(--cat-vehicle);
+  border-color: var(--cat-vehicle);
+}
+.cat-item {
+  color: var(--cat-item);
+  border-color: var(--cat-item);
+}
+.cat-machine {
+  color: var(--cat-machine);
+  border-color: var(--cat-machine);
+}
+.cat-light {
+  color: var(--cat-light);
+  border-color: var(--cat-light);
+}
+.cat-ui {
+  color: var(--cat-ui);
+  border-color: var(--cat-ui);
+}
+.cat-prop {
+  color: var(--cat-prop);
+}
+.role-ECS-Arena,
+.role-ECS-Context {
+  color: var(--ecs);
+}
+.role-ECS-Bag {
+  color: var(--bag);
+}
+.role-GPU {
+  color: var(--gpu);
+}
+.role-Audio {
+  color: var(--audio);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.status-pill.ok {
+  color: var(--ok);
+  border-color: rgba(63, 185, 80, 0.45);
+  background: rgba(63, 185, 80, 0.1);
+}
+
+.status-pill.warn {
+  color: var(--warn);
+  border-color: rgba(210, 153, 34, 0.55);
+  background: rgba(210, 153, 34, 0.14);
+}
+
+.status-pill.err {
+  color: var(--err);
+  border-color: rgba(248, 81, 73, 0.55);
+  background: rgba(248, 81, 73, 0.14);
+}

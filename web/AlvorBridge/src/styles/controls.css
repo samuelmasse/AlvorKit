@@ -1,0 +1,131 @@
+button {
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 3px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover {
+  background: var(--hover);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.seg button {
+  border: 0;
+  border-radius: 0;
+  padding: 3px 10px;
+}
+
+.seg button.active,
+button.pill.active {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}
+
+button.pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+button.primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}
+
+button.player-btn {
+  border-color: var(--cat-player);
+  color: var(--cat-player);
+  font-weight: 600;
+}
+
+button.player-btn:hover {
+  background: rgba(242, 201, 76, 0.14);
+}
+
+button.link-chip {
+  padding: 1px 7px;
+  border-radius: 4px;
+  color: var(--primary);
+  border-color: var(--border);
+  background: var(--surface);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+button.link-chip:hover {
+  background: var(--selected);
+  border-color: var(--selected-border);
+}
+
+input[type="text"],
+select {
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  padding: 3px 8px;
+  border-radius: 5px;
+  outline: none;
+}
+
+input[type="text"]:focus,
+select:focus {
+  border-color: var(--primary);
+}
+
+input[type="range"] {
+  width: 68px;
+  accent-color: var(--primary);
+}
+
+label.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.clock-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 0;
+  border-right: 1px solid var(--border);
+}
+
+.clock-bar button.paused {
+  background: var(--warn);
+  color: #0d1117;
+  border-color: var(--warn);
+  font-weight: 600;
+}

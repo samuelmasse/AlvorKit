@@ -4,4 +4,5 @@ namespace AlvorKit;
 /// <param name="Command">Command selected by the user.</param>
 /// <param name="Selection">Library name or all selection used by commands that need a library.</param>
 /// <param name="Rid">Optional runtime identifier supplied to target-specific commands.</param>
-internal sealed record CliRequest(CliCommand Command, string? Selection, string? Rid);
+/// <param name="LibraryPath">Optional artifact path supplied to artifact verification commands.</param>
+internal record CliRequest(CliCommand Command, string? Selection, string? Rid, string? LibraryPath);

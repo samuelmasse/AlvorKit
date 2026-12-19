@@ -288,6 +288,61 @@ public class RepositoryPolicyTest
         Assert.IsEmpty(RepositoryPolicy.FindGameRepositoryStandardViolations(workspace.Root));
     }
 
+    /// <summary>Rejects disallowed shell and Python scripts while permitting AlvorKit's FFmpeg build script and templates.</summary>
+    [TestMethod]
+    public void FindDisallowedScriptFilesEnforcesScriptPolicy()
+    {
+        using var workspace = TempWorkspace.Create();
+        workspace.Write("AlvorKit.Packages.props", "<Project />");
+        workspace.Write("native/ffmpeg/build-ffmpeg.sh", "#!/usr/bin/env bash\n");
+        workspace.Write("res/templates/native-build/windows/cmake.ps1.tmpl", "# template\n");
+        workspace.Write("scripts/bad.ps1", "Write-Host hi\n");
+        workspace.Write("tools/helper.py", "print('hi')\n");
+        workspace.Write("scripts/launch.vbs", "WScript.Echo 1\n");
+
+        var violations = RepositoryPolicy.FindDisallowedScriptFiles(workspace.Root);
+
+        CollectionAssert.AreEqual(
+            new[] { "scripts/bad.ps1", "scripts/launch.vbs", "tools/helper.py" },
+            violations.ToArray());
+    }
+
+    /// <summary>Accepts a compliant React 19 + strict TypeScript + Vite web project and flags missing strictness or oversized files.</summary>
+    [TestMethod]
+    public void FindWebProjectViolationsValidatesWebStandard()
+    {
+        using var workspace = TempWorkspace.Create();
+        workspace.Write(
+            "web/Bridge/package.json",
+            """
+            {
+              "name": "bridge-ui",
+              "scripts": {
+                "typecheck": "tsc --noEmit",
+                "build": "vite build",
+                "format:check": "prettier --check src",
+                "check": "npm run typecheck && npm run build && npm run format:check"
+              },
+              "dependencies": { "react": "^19.0.0" },
+              "devDependencies": { "vite": "^6.0.0", "typescript": "^5.8.0", "prettier": "^3.5.0" }
+            }
+            """);
+        workspace.Write(
+            "web/Bridge/tsconfig.json",
+            """{ "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true } }""");
+        workspace.Write("web/Bridge/src/App.tsx", "export function App() { return null; }\n");
+
+        Assert.IsEmpty(RepositoryPolicy.FindWebProjectViolations(workspace.Root));
+
+        workspace.Write("web/Bridge/tsconfig.json", """{ "compilerOptions": { "strict": true } }""");
+        workspace.Write("web/Bridge/src/Big.tsx", string.Join('\n', Enumerable.Repeat("// line", 260)));
+
+        var violations = RepositoryPolicy.FindWebProjectViolations(workspace.Root);
+
+        Assert.IsTrue(violations.Any(v => v.Contains("noUncheckedIndexedAccess", StringComparison.Ordinal)));
+        Assert.IsTrue(violations.Any(v => v.Contains("exceeds the 250-line", StringComparison.Ordinal)));
+    }
+
     private static void WriteMinimalDesktopGame(TempWorkspace workspace) =>
         workspace.Write(
             "src/DemoGame/DemoGame.csproj",

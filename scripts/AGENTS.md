@@ -14,6 +14,11 @@ domain.
 
 ## Command-Line Tools
 
+- Write all repository-owned scripts and automation tools in C# (.NET 11) under
+  `scripts/`. Do not add `.ps1`, `.vbs`, `.bat`, `.cmd`, `.py`, or `.sh`
+  scripts anywhere in AlvorKit or inheriting game repositories. The only
+  allowlisted exception is `native/ffmpeg/build-ffmpeg.sh` for FFmpeg's POSIX
+  `configure`/`make` build.
 - Build script command-line surfaces with `System.CommandLine`.
 - Let `System.CommandLine` own generated help, version output, command routing,
   parse errors, option aliases, arity, and subcommand structure.

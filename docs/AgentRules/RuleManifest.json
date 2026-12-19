@@ -86,6 +86,12 @@
       "path": "docs/AgentRules/Documentation.md",
       "strength": "scoped-default",
       "triggers": ["public documentation", "generated documentation", "binding documentation"]
+    },
+    {
+      "id": "WEB",
+      "path": "docs/AgentRules/Web.md",
+      "strength": "invariant",
+      "triggers": ["web", "TypeScript", "React", "Vite", "HTML", "CSS", "AlvorBridge UI"]
     }
   ],
   "overrides": [

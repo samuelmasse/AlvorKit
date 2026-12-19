@@ -1,0 +1,31 @@
+{
+  "name": "alvor-bridge-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" package.json tsconfig.json .prettierrc.json vite.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" package.json tsconfig.json .prettierrc.json vite.config.ts",
+    "check": "npm run typecheck && npm run build && npm run format:check"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-singlefile": "^2.2.0"
+  }
+}

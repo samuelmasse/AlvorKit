@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Tests for native build command-line parsing.</summary>
 [TestClass]
-public sealed class CliParserTest
+public class CliParserTest
 {
     /// <summary>Parse-only requests require a concrete command.</summary>
     [TestMethod]
@@ -76,6 +76,31 @@ public sealed class CliParserTest
         Assert.ThrowsExactly<ArgumentException>(() => CliParser.Parse(["build"]));
         Assert.ThrowsExactly<ArgumentException>(() => CliParser.Parse(["build", "fastnoise2", "--rid"]));
         Assert.ThrowsExactly<ArgumentException>(() => CliParser.Parse(["verify", "fastnoise2"]));
+        Assert.ThrowsExactly<ArgumentException>(() => CliParser.Parse(["verify-profiler", "--rid", "win-x64"]));
+        Assert.ThrowsExactly<ArgumentException>(() => CliParser.Parse(["verify-profiler", "--library", "a.dll"]));
         Assert.ThrowsExactly<ArgumentException>(() => CliParser.Parse(["publish"]));
+    }
+
+    /// <summary>Verify-profiler parses required library path and runtime identifier options.</summary>
+    [TestMethod]
+    public void Parse_VerifyProfiler_ReturnsRequest()
+    {
+        var request = CliParser.Parse(["verify-profiler", "--library", "out/profiler.dll", "--rid", "win-x64"]);
+
+        Assert.AreEqual(CliCommand.VerifyProfiler, request.Command);
+        Assert.AreEqual("out/profiler.dll", request.LibraryPath);
+        Assert.AreEqual("win-x64", request.Rid);
+    }
+
+    /// <summary>Clangd-db parses with no required arguments.</summary>
+    [TestMethod]
+    public void Parse_ClangdDb_ReturnsRequest()
+    {
+        var request = CliParser.Parse(["clangd-db"]);
+
+        Assert.AreEqual(CliCommand.ClangdDb, request.Command);
+        Assert.IsNull(request.Selection);
+        Assert.IsNull(request.Rid);
+        Assert.IsNull(request.LibraryPath);
     }
 }

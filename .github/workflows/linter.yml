@@ -28,6 +28,16 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/AlvorBridge/package-lock.json
+
+      - name: Install AlvorBridge UI dependencies
+        run: npm --prefix web/AlvorBridge ci
+
       - name: Generate maths primitives
         run: dotnet run --project scripts/AlvorKit.Script.MathsGen -- --setup-local
 

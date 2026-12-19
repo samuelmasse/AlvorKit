@@ -13,5 +13,11 @@ internal enum CliCommand
     Build,
 
     /// <summary>Verifies one native runtime binary with a native smoke test.</summary>
-    Verify
+    Verify,
+
+    /// <summary>Verifies a built interception-profiler shared library artifact.</summary>
+    VerifyProfiler,
+
+    /// <summary>Refreshes <c>out/clangd/compile_commands.json</c> for native C and C++ sources.</summary>
+    ClangdDb
 }

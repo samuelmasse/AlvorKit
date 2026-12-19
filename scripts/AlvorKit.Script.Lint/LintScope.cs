@@ -108,6 +108,7 @@ internal sealed record LintScope(
         return !StringComparer.OrdinalIgnoreCase.Equals(name, ".git")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "bin")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "dist")
+            && !StringComparer.OrdinalIgnoreCase.Equals(name, "node_modules")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "obj")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "out")
             && !StringComparer.OrdinalIgnoreCase.Equals(name, "tmp");

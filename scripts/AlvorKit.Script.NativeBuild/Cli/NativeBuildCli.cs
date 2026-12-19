@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Coordinates parsed command-line requests with repository metadata and build services.</summary>
 [ExcludeFromCodeCoverage]
-internal sealed class NativeBuildCli
+internal class NativeBuildCli
 {
     /// <summary>Runs the requested command and converts handled exceptions into exit code 1.</summary>
     public async Task<int> RunAsync(string[] args)
@@ -23,6 +23,7 @@ internal sealed class NativeBuildCli
     private static async Task<int> RunParsedAsync(CliRequest request)
     {
         var repository = RepositoryLayout.FindFrom(AppContext.BaseDirectory);
+
         switch (request.Command)
         {
             case CliCommand.List:
@@ -35,7 +36,8 @@ internal sealed class NativeBuildCli
                 return 0;
 
             case CliCommand.Build:
-                var target = request.Rid is null ? TargetRid.Current() : TargetRid.Parse(request.Rid);
+                var target = request.Rid == null ? TargetRid.Current() : TargetRid.Parse(request.Rid);
+
                 foreach (var library in SelectedLibraries(repository, request.Selection!))
                     await new NativeBuildRunner(LibraryBuildContext.Load(repository, library), target).BuildAsync();
                 return 0;
@@ -44,6 +46,17 @@ internal sealed class NativeBuildCli
                 await new NativeVerifyRunner(
                     LibraryBuildContext.Load(repository, request.Selection!),
                     TargetRid.Parse(request.Rid!)).VerifyAsync();
+                return 0;
+
+            case CliCommand.VerifyProfiler:
+                await new ProfilerArtifactVerifier(new ProcessRunner()).VerifyAsync(
+                    request.LibraryPath!,
+                    request.Rid!,
+                    repository.Root);
+                return 0;
+
+            case CliCommand.ClangdDb:
+                await new ClangdDatabaseGenerator(new ProcessRunner()).GenerateAsync(repository.Root);
                 return 0;
 
             default:

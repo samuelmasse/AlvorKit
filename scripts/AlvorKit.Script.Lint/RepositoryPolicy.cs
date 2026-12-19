@@ -72,6 +72,31 @@ internal static class RepositoryPolicy
     public static IReadOnlyList<string> FindGameRepositoryStandardViolations(string repoRoot) =>
         GameRepositoryStandardPolicy.FindViolations(repoRoot);
 
+    /// <summary>Returns repository-relative paths of disallowed shell and ad-hoc script files.</summary>
+    public static IReadOnlyList<string> FindDisallowedScriptFiles(string repoRoot, LintScope? scope)
+    {
+        var root = Path.GetFullPath(repoRoot);
+        var files = scope == null ? EnumerateFiles(root) : scope.AllFiles;
+
+        return ScriptLanguagePolicy.FindDisallowedScripts(root, files);
+    }
+
+    /// <summary>Returns repository-relative paths of disallowed shell and ad-hoc script files across the full repository.</summary>
+    public static IReadOnlyList<string> FindDisallowedScriptFiles(string repoRoot) =>
+        FindDisallowedScriptFiles(repoRoot, null);
+
+    /// <summary>Returns discovered web UI project directories under <paramref name="repoRoot"/>.</summary>
+    public static IReadOnlyList<string> FindWebProjectDirs(string repoRoot) =>
+        WebProjectPolicy.FindWebProjectDirs(EnumerateFiles(Path.GetFullPath(repoRoot)).ToArray());
+
+    /// <summary>Returns policy violations across all React + TypeScript + Vite web UI projects in <paramref name="repoRoot"/>.</summary>
+    public static IReadOnlyList<string> FindWebProjectViolations(string repoRoot)
+    {
+        var root = Path.GetFullPath(repoRoot);
+
+        return WebProjectPolicy.FindViolations(root, EnumerateFiles(root).ToArray());
+    }
+
     /// <summary>Returns uses of the prohibited keyword in one repository-relative source file.</summary>
     private static IEnumerable<RepositoryKeywordUsage> FindCheckedKeywordUsages(string repoRoot, string file)
     {

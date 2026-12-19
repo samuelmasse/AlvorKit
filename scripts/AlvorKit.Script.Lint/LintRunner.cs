@@ -5,20 +5,25 @@ namespace AlvorKit;
 /// <param name="processRunner">Process runner used to execute external tools.</param>
 /// <param name="actionlintTool">Installer and resolver for the actionlint executable.</param>
 /// <param name="requestedMaxParallelCommands">Optional process concurrency override. Zero uses the repository default.</param>
-internal sealed class LintRunner(
+internal class LintRunner(
     LintOptions options,
     IProcessRunner processRunner,
     IActionlintTool actionlintTool,
-    int requestedMaxParallelCommands = 0)
+    int requestedMaxParallelCommands)
 {
+    /// <summary>Synchronizes progress output from parallel lint tasks.</summary>
+    private readonly Lock consoleLock = new();
+    /// <summary>Maximum number of external lint commands allowed to run concurrently.</summary>
+    private readonly int maxParallelCommands = ResolveMaxParallelCommands(requestedMaxParallelCommands);
+
     /// <summary>Default maximum number of external lint commands to run at once.</summary>
     private static int DefaultMaxParallelCommands => Math.Min(4, Math.Max(1, Environment.ProcessorCount));
 
-    /// <summary>Synchronizes progress output from parallel lint tasks.</summary>
-    private readonly Lock consoleLock = new();
-
-    /// <summary>Maximum number of external lint commands allowed to run concurrently.</summary>
-    private readonly int maxParallelCommands = ResolveMaxParallelCommands(requestedMaxParallelCommands);
+    /// <summary>Initializes a lint runner using the repository default parallelism.</summary>
+    public LintRunner(LintOptions options, IProcessRunner processRunner, IActionlintTool actionlintTool)
+        : this(options, processRunner, actionlintTool, 0)
+    {
+    }
 
     /// <summary>Runs every configured lint command concurrently and returns the first non-zero exit code.</summary>
     public async Task<int> RunAsync()
@@ -85,6 +90,32 @@ internal sealed class LintRunner(
             foreach (var violation in repoStandardViolations)
                 WriteProgress(violation);
             return 1;
+        }
+
+        var disallowedScripts = RepositoryPolicy.FindDisallowedScriptFiles(repoRoot, scope);
+        if (disallowedScripts.Count > 0)
+        {
+            WriteProgress("[lint:fail] disallowed shell or ad-hoc script files found (use C# System.CommandLine tools under scripts/)");
+            foreach (var file in disallowedScripts)
+                WriteProgress(file);
+            return 1;
+        }
+
+        var webViolations = RepositoryPolicy.FindWebProjectViolations(repoRoot);
+        if (webViolations.Count > 0)
+        {
+            WriteProgress("[lint:fail] web UI policy violations found");
+            foreach (var violation in webViolations)
+                WriteProgress(violation);
+            return 1;
+        }
+
+        var webDirs = RepositoryPolicy.FindWebProjectDirs(repoRoot);
+        if (webDirs.Count > 0)
+        {
+            var webExit = await new WebProjectRunner(processRunner, WriteProgress).RunAsync(repoRoot, options.Fix, scope, webDirs);
+            if (webExit != 0)
+                return webExit;
         }
 
         var actionlintTask = LintPlan.RequiresActionlint(scope) ? ResolveActionlintAsync(repoRoot) : null;

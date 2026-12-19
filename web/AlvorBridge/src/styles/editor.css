@@ -1,0 +1,88 @@
+.edit-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.edit-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  min-width: 0;
+  width: 100%;
+  max-width: 240px;
+}
+
+.edit-input:focus {
+  border-color: var(--primary);
+  outline: none;
+}
+
+.edit-num {
+  width: 64px;
+  max-width: 64px;
+  padding: 1px 4px;
+  text-align: right;
+}
+
+.edit-bool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.edit-unset {
+  opacity: 0;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+  flex: 0 0 auto;
+}
+
+.comp-row:hover .edit-unset,
+.edit-unset:focus {
+  opacity: 1;
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.edit-unset:hover {
+  color: var(--err);
+  border-color: var(--err);
+}
+
+button.danger {
+  color: var(--err);
+  border-color: var(--err);
+}
+
+button.danger.armed {
+  background: var(--err);
+  color: #ffffff;
+  border-color: var(--err);
+  font-weight: 600;
+}
+
+.insp-toast {
+  padding: 4px 12px;
+  font-size: 11px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(248, 81, 73, 0.12);
+  color: var(--err);
+}
+
+.insp-toast.ok {
+  background: rgba(63, 185, 80, 0.12);
+  color: var(--ok);
+}
