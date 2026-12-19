@@ -10,6 +10,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
 
     private readonly VkLayer layer;
     private readonly VulkanImmediateSubmitter submitter;
+    private readonly VulkanTextureStaging staging;
     private readonly IVulkanRenderTargetProvider renderTarget;
     private readonly VulkanTextureBackend fallbackTexture;
     private readonly PipelineResources pipeline;
@@ -30,9 +31,10 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
     {
         layer = new(parentLayer);
         this.submitter = submitter;
+        staging = new(layer);
         this.renderTarget = renderTarget;
 
-        fallbackTexture = new(layer, submitter, (1u, 1u));
+        fallbackTexture = new(layer, submitter, staging, (1u, 1u));
         ReadOnlySpan<byte> white = [255, 255, 255, 255];
         fallbackTexture.Upload(white, generateMipmaps: false);
 
@@ -55,7 +57,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
     }
 
     /// <inheritdoc />
-    public ITextureBackend CreateTexture(Vec2u size) => new VulkanTextureBackend(layer, submitter, size);
+    public ITextureBackend CreateTexture(Vec2u size) => new VulkanTextureBackend(layer, submitter, staging, size);
 
     /// <inheritdoc />
     public void CopyTextureRegions(ITextureBackend source, ITextureBackend destination, ReadOnlySpan<TextureCopyRegion> regions)
@@ -252,6 +254,7 @@ public unsafe class VulkanGraphics2DBackend : IGraphics2DBackend
 
         disposed = true;
         fallbackTexture.Dispose();
+        staging.Dispose();
         layer.Dispose();
     }
 

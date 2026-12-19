@@ -5,6 +5,7 @@ public unsafe class VulkanTextureBackend : ITextureBackend
 {
     private readonly VkLayer layer;
     private readonly VulkanImmediateSubmitter submitter;
+    private readonly VulkanTextureStaging staging;
     private readonly Vec2u size;
     private VulkanImage image;
     private VkImageView imageView;
@@ -31,10 +32,11 @@ public unsafe class VulkanTextureBackend : ITextureBackend
     public TextureOrigin Origin => TextureOrigin.TopLeft;
 
     /// <summary>Allocates an empty RGBA8 Vulkan 2D texture cleared to transparent black in shader-read layout.</summary>
-    public VulkanTextureBackend(VkLayer layer, VulkanImmediateSubmitter submitter, Vec2u size)
+    internal VulkanTextureBackend(VkLayer layer, VulkanImmediateSubmitter submitter, VulkanTextureStaging staging, Vec2u size)
     {
         this.layer = layer;
         this.submitter = submitter;
+        this.staging = staging;
         this.size = size;
         sampling = new(TextureFilter.Linear, TextureFilter.Linear, TextureWrap.ClampToEdge, TextureWrap.ClampToEdge, 1u);
 
@@ -80,59 +82,51 @@ public unsafe class VulkanTextureBackend : ITextureBackend
             return;
         }
 
-        var staging = CreateStagingBuffer(rgbaBytes);
+        var vk = layer.Vk;
+        var img = image.Image;
+        var mipCount = sampling.MipLevels;
+        var extent = size;
 
-        try
+        staging.CopyAndSubmit(rgbaBytes, submitter, (cmd, stagingBuffer) =>
         {
-            var vk = layer.Vk;
-            var img = image.Image;
-            var mipCount = sampling.MipLevels;
+            VulkanImmediateSubmitter.TransitionImageLayout(
+                vk,
+                cmd,
+                img,
+                VkImageLayout.Undefined,
+                VkImageLayout.TransferDstOptimal,
+                mipCount,
+                VkImageAspectFlags.Color);
 
-            submitter.Submit(cmd =>
+            var copy = new VkBufferImageCopy
             {
+                BufferOffset = 0,
+                BufferRowLength = 0,
+                BufferImageHeight = 0,
+                ImageSubresource = new()
+                {
+                    AspectMask = VkImageAspectFlags.Color,
+                    MipLevel = 0,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1,
+                },
+                ImageOffset = default,
+                ImageExtent = new() { Width = extent.X, Height = extent.Y, Depth = 1 },
+            };
+            vk.CmdCopyBufferToImage(cmd, stagingBuffer, img, VkImageLayout.TransferDstOptimal, 1, &copy);
+
+            if (mipCount > 1)
+                GenerateMipmaps(vk, cmd, img, extent, mipCount);
+            else
                 VulkanImmediateSubmitter.TransitionImageLayout(
                     vk,
                     cmd,
                     img,
-                    VkImageLayout.Undefined,
                     VkImageLayout.TransferDstOptimal,
-                    mipCount,
+                    VkImageLayout.ShaderReadOnlyOptimal,
+                    1,
                     VkImageAspectFlags.Color);
-
-                var copy = new VkBufferImageCopy
-                {
-                    BufferOffset = 0,
-                    BufferRowLength = 0,
-                    BufferImageHeight = 0,
-                    ImageSubresource = new()
-                    {
-                        AspectMask = VkImageAspectFlags.Color,
-                        MipLevel = 0,
-                        BaseArrayLayer = 0,
-                        LayerCount = 1,
-                    },
-                    ImageOffset = default,
-                    ImageExtent = new() { Width = size.X, Height = size.Y, Depth = 1 },
-                };
-                vk.CmdCopyBufferToImage(cmd, staging.Buffer, img, VkImageLayout.TransferDstOptimal, 1, &copy);
-
-                if (mipCount > 1)
-                    GenerateMipmaps(vk, cmd, img, size, mipCount);
-                else
-                    VulkanImmediateSubmitter.TransitionImageLayout(
-                        vk,
-                        cmd,
-                        img,
-                        VkImageLayout.TransferDstOptimal,
-                        VkImageLayout.ShaderReadOnlyOptimal,
-                        1,
-                        VkImageAspectFlags.Color);
-            });
-        }
-        finally
-        {
-            DestroyStagingBufferNow(staging);
-        }
+        });
     }
 
     /// <inheritdoc />
@@ -143,57 +137,48 @@ public unsafe class VulkanTextureBackend : ITextureBackend
         if (regionSize.X == 0 || regionSize.Y == 0)
             return;
 
-        var staging = CreateStagingBuffer(rgbaBytes);
+        var vk = layer.Vk;
+        var img = image.Image;
 
-        try
+        staging.CopyAndSubmit(rgbaBytes, submitter, (cmd, stagingBuffer) =>
         {
-            var vk = layer.Vk;
-            var img = image.Image;
+            VulkanImmediateSubmitter.TransitionImageLayoutRange(
+                vk,
+                cmd,
+                img,
+                VkImageLayout.ShaderReadOnlyOptimal,
+                VkImageLayout.TransferDstOptimal,
+                0,
+                1,
+                VkImageAspectFlags.Color);
 
-            submitter.Submit(cmd =>
+            var copy = new VkBufferImageCopy
             {
-                VulkanImmediateSubmitter.TransitionImageLayoutRange(
-                    vk,
-                    cmd,
-                    img,
-                    VkImageLayout.ShaderReadOnlyOptimal,
-                    VkImageLayout.TransferDstOptimal,
-                    0,
-                    1,
-                    VkImageAspectFlags.Color);
-
-                var copy = new VkBufferImageCopy
+                BufferOffset = 0,
+                BufferRowLength = 0,
+                BufferImageHeight = 0,
+                ImageSubresource = new()
                 {
-                    BufferOffset = 0,
-                    BufferRowLength = 0,
-                    BufferImageHeight = 0,
-                    ImageSubresource = new()
-                    {
-                        AspectMask = VkImageAspectFlags.Color,
-                        MipLevel = 0,
-                        BaseArrayLayer = 0,
-                        LayerCount = 1,
-                    },
-                    ImageOffset = new() { X = (int)origin.X, Y = (int)origin.Y, Z = 0 },
-                    ImageExtent = new() { Width = regionSize.X, Height = regionSize.Y, Depth = 1 },
-                };
-                vk.CmdCopyBufferToImage(cmd, staging.Buffer, img, VkImageLayout.TransferDstOptimal, 1, &copy);
+                    AspectMask = VkImageAspectFlags.Color,
+                    MipLevel = 0,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1,
+                },
+                ImageOffset = new() { X = (int)origin.X, Y = (int)origin.Y, Z = 0 },
+                ImageExtent = new() { Width = regionSize.X, Height = regionSize.Y, Depth = 1 },
+            };
+            vk.CmdCopyBufferToImage(cmd, stagingBuffer, img, VkImageLayout.TransferDstOptimal, 1, &copy);
 
-                VulkanImmediateSubmitter.TransitionImageLayoutRange(
-                    vk,
-                    cmd,
-                    img,
-                    VkImageLayout.TransferDstOptimal,
-                    VkImageLayout.ShaderReadOnlyOptimal,
-                    0,
-                    1,
-                    VkImageAspectFlags.Color);
-            });
-        }
-        finally
-        {
-            DestroyStagingBufferNow(staging);
-        }
+            VulkanImmediateSubmitter.TransitionImageLayoutRange(
+                vk,
+                cmd,
+                img,
+                VkImageLayout.TransferDstOptimal,
+                VkImageLayout.ShaderReadOnlyOptimal,
+                0,
+                1,
+                VkImageAspectFlags.Color);
+        });
     }
 
     /// <inheritdoc />
@@ -296,32 +281,6 @@ public unsafe class VulkanTextureBackend : ITextureBackend
             BorderColor = VkBorderColor.FloatTransparentBlack,
         };
         return layer.CreateSampler(in info);
-    }
-
-    private VulkanBuffer CreateStagingBuffer(ReadOnlySpan<byte> data)
-    {
-        var info = new VkBufferCreateInfo
-        {
-            Size = (ulong)data.Length,
-            Usage = VkBufferUsageFlags.TransferSrc,
-            SharingMode = VkSharingMode.Exclusive,
-        };
-        VkBuffer handle = default;
-        layer.Vk.CreateBuffer(layer.Device, &info, null, &handle).EnsureSuccess("vkCreateBuffer");
-
-        VkMemoryRequirements req = default;
-        layer.Vk.GetBufferMemoryRequirements(layer.Device, handle, &req);
-        var allocation = layer.Allocator.Allocate(req, VulkanMemoryUsage.CpuToGpu, isOptimalImage: false);
-        layer.Vk.BindBufferMemory(layer.Device, handle, allocation.Memory, allocation.Offset).EnsureSuccess("vkBindBufferMemory");
-
-        data.CopyTo(new Span<byte>((void*)allocation.MappedPointer, data.Length));
-        return new(handle, allocation, (ulong)data.Length);
-    }
-
-    private void DestroyStagingBufferNow(VulkanBuffer staging)
-    {
-        layer.Vk.DestroyBuffer(layer.Device, staging.Buffer, null);
-        layer.Allocator.Free(staging.Allocation);
     }
 
     private static void GenerateMipmaps(Vk vk, VkCommandBuffer cmd, VkImage img, Vec2u baseSize, uint mipLevels)
