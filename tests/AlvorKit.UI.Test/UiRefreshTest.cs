@@ -407,4 +407,40 @@ public class UiRefreshTest
         Assert.AreEqual(1, refreshes);
         Assert.AreEqual(1, updates);
     }
+
+    /// <summary>Newly active horizontal-weighted containers size self-weighted children before distributing remaining weight on frame 1.</summary>
+    [TestMethod]
+    public void WeightedContainer_SizesSelfChildrenOnFirstFrame()
+    {
+        using var h = new UiTestHarness();
+        Node(h.Ui, out var row)
+            .SizeRelativeV((0, 0))
+            .SizeV((400, 40))
+            .InnerLayoutV(InnerLayout.HorizontalList)
+            .InnerSizingV(InnerSizing.HorizontalWeight)
+            .InnerSpacingV(10f);
+        Node(row, out var flex)
+            .SizeWeightV(1f)
+            .SizeRelativeV((0, 1));
+        Node(row, out var trailingGroup)
+            .SizeWeightTypeV(SizeWeightType.Self)
+            .SizeRelativeV((0, 1))
+            .SizeInnerSumRelativeV((1, 0))
+            .InnerLayoutV(InnerLayout.HorizontalList)
+            .InnerSpacingV(6f);
+        Node(trailingGroup, out var badgeA)
+            .SizeRelativeV((0, 0))
+            .SizeV((60, 40));
+        Node(trailingGroup, out var badgeB)
+            .SizeRelativeV((0, 0))
+            .SizeV((44, 40));
+
+        h.Draw();
+
+        Assert.AreEqual(110f, trailingGroup.SizeR.X);
+        Assert.AreEqual(280f, flex.SizeR.X);
+        Assert.AreEqual(290f, trailingGroup.PositionR.X);
+        Assert.AreEqual(290f, badgeA.PositionR.X);
+        Assert.AreEqual(356f, badgeB.PositionR.X);
+    }
 }

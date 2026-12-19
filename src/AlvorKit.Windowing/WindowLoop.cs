@@ -119,6 +119,7 @@ public class WindowLoop
     private void OnFocusChanged(bool focused)
     {
         cursorCapture.OnFocusChanged(focused);
+        state.Gamepads.OnFocusChanged(focused);
 
         if (!focused)
         {

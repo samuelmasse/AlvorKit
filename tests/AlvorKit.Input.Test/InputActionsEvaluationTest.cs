@@ -698,4 +698,66 @@ public class InputActionsEvaluationTest
         Assert.AreEqual(2, fsHits);
         Assert.AreEqual(1, attackHits);
     }
+
+    /// <summary>Unfocused windows ignore controller input for actions, active-device switching, and rebind capture.</summary>
+    [TestMethod]
+    public void UnfocusedWindow_IgnoresGamepadInputForActionsDeviceTrackingAndRebindCapture()
+    {
+        var host = new InputTestWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new InputActions(loop);
+        var jump = actions.DefineDigital("Gameplay", "Jump", "Jump", InputBinding.Gamepad(GamepadButtons.A));
+        var move = actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Stick(GamepadStick.Left));
+        var menu = new ControlsMenuState(actions);
+
+        var jumpPresses = 0;
+        var observedMove = Vec2.Zero;
+        loop.Update += dt =>
+        {
+            actions.Update(dt);
+
+            if (jump.WasPressed)
+                jumpPresses++;
+
+            observedMove = move.Value;
+            menu.Update();
+        };
+
+        // Start in keyboard/mouse mode, lose focus, and send controller presses/stick movement.
+        host.RaiseKeyDown(Keys.Space);
+        host.RaiseUpdate();
+        host.RaiseKeyUp(Keys.Space);
+        host.RaiseUpdate();
+        Assert.AreEqual(InputDeviceKind.KeyboardMouse, actions.Devices.ActiveDevice);
+
+        host.RaiseFocus(false);
+        host.Gamepads[0] = new(GamepadButtons.A, (1f, 0f), default, 0f, 1f);
+        host.RaiseUpdate();
+
+        Assert.AreEqual(0, jumpPresses);
+        Assert.IsFalse(jump.IsDown);
+        Assert.AreEqual(Vec2.Zero, observedMove);
+        Assert.AreEqual(InputDeviceKind.KeyboardMouse, actions.Devices.ActiveDevice);
+
+        // Even while rebind capture is armed, unfocused controller buttons are not captured.
+        menu.BeginRebind(jump.Id, 0, InputCaptureFilter.All);
+        host.RaiseUpdate();
+        host.Gamepads[0] = new(GamepadButtons.B, default, default, 0f, 0f);
+        host.RaiseUpdate();
+        Assert.IsTrue(menu.IsCapturing);
+        Assert.AreEqual(InputBinding.Gamepad(GamepadButtons.A), jump.Definition.Bindings[0]);
+        menu.CancelRebind();
+
+        // Regaining focus restores normal controller action evaluation.
+        host.Gamepads[0] = new(GamepadButtons.None, default, default, 0f, 0f);
+        host.RaiseFocus(true);
+        host.RaiseUpdate();
+        host.Gamepads[0] = new(GamepadButtons.A, (0f, -1f), default, 0f, 0f);
+        host.RaiseUpdate();
+
+        Assert.AreEqual(1, jumpPresses);
+        Assert.IsTrue(jump.IsDown);
+        Assert.AreEqual(new Vec2(0f, -1f), observedMove);
+        Assert.AreEqual(InputDeviceKind.Gamepad, actions.Devices.ActiveDevice);
+    }
 }

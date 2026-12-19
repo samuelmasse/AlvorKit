@@ -245,25 +245,31 @@ public class WindowLoopTest
         Assert.AreEqual(VSyncMode.Off, screen.VSyncMode);
     }
 
-    /// <summary>Losing window focus releases held keyboard and mouse state so Alt-Tab never leaves stuck inputs.</summary>
+    /// <summary>Losing window focus releases held keyboard, mouse, and gamepad state so Alt-Tab never leaves stuck inputs.</summary>
     [TestMethod]
     public void WindowLoop_FocusLoss_ReleasesHeldInputs()
     {
         var (host, loop) = WindowingTestFactory.Create();
         var keyboard = new Keyboard(loop);
         var mouse = new Mouse(loop);
+        var gamepads = new Gamepads(loop);
         host.IsFocused = true;
         host.RaiseKeyDown(Keys.W);
         host.RaiseMouseDown(MouseButton.Left);
+        host.GamepadStates[0] = new(GamepadButtons.A, (1f, 0f), default, 0f, 1f);
         host.RaiseUpdate();
 
         Assert.IsTrue(keyboard.IsKeyDown(Keys.W));
         Assert.IsTrue(mouse.IsMainDown());
+        Assert.IsTrue(gamepads.IsButtonDown(0, GamepadButtons.A));
+        Assert.AreEqual(1f, gamepads.Axis(0, GamepadAxis.LeftX));
 
         host.RaiseFocusChanged(false);
 
         Assert.IsFalse(keyboard.IsKeyDown(Keys.W));
         Assert.IsFalse(mouse.IsMainDown());
+        Assert.IsFalse(gamepads.IsButtonDown(0, GamepadButtons.A));
+        Assert.AreEqual(0f, gamepads.Axis(0, GamepadAxis.LeftX));
     }
 
     [TestMethod]

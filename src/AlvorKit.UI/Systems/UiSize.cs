@@ -7,18 +7,30 @@ internal class UiSize(SpriteBatchWriter sprites, UiScale scale)
         SizeNode(s, n);
         n.PaddingR = n.PaddingFV.Resolve();
 
+        var innerSpace = n.SizeR - n.PaddingR.Xy - n.PaddingR.Zw;
+        var innerSizing = n.InnerSizingFV.Resolve();
+
         foreach (var c in n.NodesR.Span)
         {
             var ce = c;
             ce.MarginR = c.MarginFV.Resolve();
+            ce.HorizontalWeightSizeR = null;
+            ce.VerticalWeightSizeR = null;
+
+            if (innerSizing != default && !c.IsFloatingFV.Resolve() && IsSelfWeight(c))
+                Size(innerSpace - ce.MarginR.Xy - ce.MarginR.Zw, ce);
         }
 
-        SizeInnerSizing(n);
+        if (innerSizing != default)
+            SizeInnerSizing(n, innerSizing);
 
-        var innerSpace = n.SizeR - n.PaddingR.Xy - n.PaddingR.Zw;
         foreach (var c in n.NodesR.Span)
         {
-            var childSpace = c.IsFloatingFV.Resolve() ? n.SizeR : innerSpace;
+            var floating = c.IsFloatingFV.Resolve();
+            if (innerSizing != default && !floating && IsSelfWeight(c))
+                continue;
+
+            var childSpace = floating ? n.SizeR : innerSpace;
             Size(childSpace - c.MarginR.Xy - c.MarginR.Zw, c);
         }
 
@@ -165,82 +177,53 @@ internal class UiSize(SpriteBatchWriter sprites, UiScale scale)
         }
     }
 
-    private void SizeInnerSizing(EntMut n)
+    private void SizeInnerSizing(EntMut n, InnerSizing innerSizing)
     {
-        var innerSizing = n.InnerSizingFV.Resolve();
-        if (innerSizing == default)
-            return;
-
         float totalWeight = 0;
         var layoutChildCount = 0;
+        var horizontal = innerSizing == InnerSizing.HorizontalWeight;
+        var vertical = innerSizing == InnerSizing.VerticalWeight;
+        if (!horizontal && !vertical)
+            return;
 
         foreach (var c in n.NodesR.Span)
         {
-            var ce = c;
-            ce.HorizontalWeightSizeR = null;
-            ce.VerticalWeightSizeR = null;
-
             if (c.IsFloatingFV.Resolve())
                 continue;
 
             layoutChildCount++;
-
-            if (IsSelfWeight(c))
-                continue;
-
-            totalWeight += c.SizeWeightFV.Resolve() ?? 1;
+            if (!IsSelfWeight(c))
+                totalWeight += c.SizeWeightFV.Resolve() ?? 1;
         }
 
         if (totalWeight <= 0)
             return;
 
-        var innerSpacing = n.InnerSpacingFV.Resolve();
-        var totalSpacing = innerSpacing * Math.Max(0, layoutChildCount - 1);
-        Vec2 useableSize = n.SizeR - n.PaddingR.Xy - n.PaddingR.Zw - (totalSpacing, totalSpacing);
+        var totalSpacing = n.InnerSpacingFV.Resolve() * Math.Max(0, layoutChildCount - 1);
+        var useable = horizontal
+            ? n.SizeR.X - n.PaddingR.X - n.PaddingR.Z - totalSpacing
+            : n.SizeR.Y - n.PaddingR.Y - n.PaddingR.W - totalSpacing;
 
-        if (innerSizing == InnerSizing.HorizontalWeight)
+        foreach (var c in n.NodesR.Span)
         {
-            foreach (var c in n.NodesR.Span)
-            {
-                if (c.IsFloatingFV.Resolve())
-                    continue;
+            if (c.IsFloatingFV.Resolve())
+                continue;
 
-                useableSize.X -= c.MarginR.X + c.MarginR.Z;
-
-                if (IsSelfWeight(c))
-                    useableSize.X -= c.SizeR.X;
-            }
-
-            foreach (var c in n.NodesR.Span)
-            {
-                if (c.IsFloatingFV.Resolve() || IsSelfWeight(c))
-                    continue;
-
-                var ce = c;
-                ce.HorizontalWeightSizeR = ((c.SizeWeightFV.Resolve() ?? 1) / totalWeight) * useableSize.X;
-            }
+            useable -= horizontal ? c.MarginR.X + c.MarginR.Z : c.MarginR.Y + c.MarginR.W;
+            if (IsSelfWeight(c))
+                useable -= horizontal ? c.SizeR.X : c.SizeR.Y;
         }
-        else if (innerSizing == InnerSizing.VerticalWeight)
+
+        foreach (var c in n.NodesR.Span)
         {
-            foreach (var c in n.NodesR.Span)
-            {
-                if (c.IsFloatingFV.Resolve())
-                    continue;
+            if (c.IsFloatingFV.Resolve() || IsSelfWeight(c))
+                continue;
 
-                useableSize.Y -= c.MarginR.Y + c.MarginR.W;
-
-                if (IsSelfWeight(c))
-                    useableSize.Y -= c.SizeR.Y;
-            }
-
-            foreach (var c in n.NodesR.Span)
-            {
-                if (c.IsFloatingFV.Resolve() || IsSelfWeight(c))
-                    continue;
-
-                var ce = c;
-                ce.VerticalWeightSizeR = ((c.SizeWeightFV.Resolve() ?? 1) / totalWeight) * useableSize.Y;
-            }
+            var ce = c;
+            var weightSize = ((c.SizeWeightFV.Resolve() ?? 1) / totalWeight) * useable;
+            if (horizontal)
+                ce.HorizontalWeightSizeR = weightSize;
+            else ce.VerticalWeightSizeR = weightSize;
         }
     }
 

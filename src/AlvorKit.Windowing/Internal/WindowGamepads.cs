@@ -60,6 +60,18 @@ internal class WindowGamepads
         }
     }
 
+    /// <summary>Releases held gamepad input on focus loss and invalidates cached tick samples across focus changes.</summary>
+    internal void OnFocusChanged(bool focused)
+    {
+        for (var i = 0; i < MaxSlots; i++)
+        {
+            if (!focused)
+                slots[i].Current = default;
+
+            slots[i].SampledTick = 0;
+        }
+    }
+
     /// <summary>Returns whether a mapped gamepad is connected at the slot.</summary>
     internal bool IsConnected(int index) => (uint)index < MaxSlots && Sample(index).Connected;
 
@@ -69,7 +81,7 @@ internal class WindowGamepads
     /// <summary>Returns whether the slot transitioned from connected to disconnected on this tick.</summary>
     internal bool WasDisconnected(int index) => (uint)index < MaxSlots && Sample(index).JustDisconnected;
 
-    /// <summary>Returns the current polled state for the slot, or default when disconnected.</summary>
+    /// <summary>Returns the current polled state for the slot, or default when disconnected or unfocused.</summary>
     internal GamepadState State(int index) => (uint)index < MaxSlots && Sample(index).Connected ? slots[index].Current : default;
 
     /// <summary>Returns the previous tick's polled state for the slot, or default when disconnected.</summary>
@@ -118,13 +130,13 @@ internal class WindowGamepads
         return (slot.Previous.Buttons & ~currentButtons & button) != 0;
     }
 
-    /// <summary>Returns the axis value for the gamepad slot, or 0 when disconnected.</summary>
+    /// <summary>Returns the axis value for the gamepad slot, or 0 when disconnected or unfocused.</summary>
     internal float Axis(int index, GamepadAxis axis) => State(index).Axis(axis);
 
     /// <summary>Returns the previous tick's axis value for the gamepad slot, or 0 when disconnected.</summary>
     internal float PreviousAxis(int index, GamepadAxis axis) => PreviousState(index).Axis(axis);
 
-    /// <summary>Reads raw unmapped joystick state into caller-provided spans.</summary>
+    /// <summary>Reads raw unmapped joystick state into caller-provided spans while the window is focused.</summary>
     internal bool TryGetRawJoystick(
         int index,
         Span<float> axes,
@@ -132,8 +144,18 @@ internal class WindowGamepads
         Span<byte> buttons,
         out int buttonCount,
         Span<byte> hats,
-        out int hatCount) =>
-        window.TryGetRawJoystick(index, axes, out axisCount, buttons, out buttonCount, hats, out hatCount);
+        out int hatCount)
+    {
+        if (!window.IsFocused)
+        {
+            axisCount = 0;
+            buttonCount = 0;
+            hatCount = 0;
+            return false;
+        }
+
+        return window.TryGetRawJoystick(index, axes, out axisCount, buttons, out buttonCount, hats, out hatCount);
+    }
 
     /// <summary>Applies SDL GameControllerDB-format mapping text to the host window.</summary>
     internal bool UpdateMappings(string mappings) => window.UpdateGamepadMappings(mappings);
@@ -145,7 +167,7 @@ internal class WindowGamepads
         if (slot.SampledTick != tick)
         {
             var connected = window.TryGetGamepad(index, out var current);
-            slot.Current = connected ? current : default;
+            slot.Current = connected && window.IsFocused ? current : default;
             slot.Connected = connected;
             slot.SampledTick = tick;
 
