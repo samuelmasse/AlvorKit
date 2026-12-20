@@ -5,7 +5,6 @@ public unsafe class VulkanTextureBackend : ITextureBackend
 {
     private readonly VkLayer layer;
     private readonly VulkanImmediateSubmitter submitter;
-    private readonly VulkanTextureStaging staging;
     private readonly Vec2u size;
     private VulkanImage image;
     private VkImageView imageView;
@@ -32,11 +31,10 @@ public unsafe class VulkanTextureBackend : ITextureBackend
     public TextureOrigin Origin => TextureOrigin.TopLeft;
 
     /// <summary>Allocates an empty RGBA8 Vulkan 2D texture cleared to transparent black in shader-read layout.</summary>
-    internal VulkanTextureBackend(VkLayer layer, VulkanImmediateSubmitter submitter, VulkanTextureStaging staging, Vec2u size)
+    public VulkanTextureBackend(VkLayer layer, VulkanImmediateSubmitter submitter, Vec2u size)
     {
         this.layer = layer;
         this.submitter = submitter;
-        this.staging = staging;
         this.size = size;
         sampling = new(TextureFilter.Linear, TextureFilter.Linear, TextureWrap.ClampToEdge, TextureWrap.ClampToEdge, 1u);
 
@@ -87,7 +85,7 @@ public unsafe class VulkanTextureBackend : ITextureBackend
         var mipCount = sampling.MipLevels;
         var extent = size;
 
-        staging.CopyAndSubmit(rgbaBytes, submitter, (cmd, stagingBuffer) =>
+        submitter.SubmitWithStaging(rgbaBytes, (cmd, stagingBuffer) =>
         {
             VulkanImmediateSubmitter.TransitionImageLayout(
                 vk,
@@ -140,7 +138,7 @@ public unsafe class VulkanTextureBackend : ITextureBackend
         var vk = layer.Vk;
         var img = image.Image;
 
-        staging.CopyAndSubmit(rgbaBytes, submitter, (cmd, stagingBuffer) =>
+        submitter.SubmitWithStaging(rgbaBytes, (cmd, stagingBuffer) =>
         {
             VulkanImmediateSubmitter.TransitionImageLayoutRange(
                 vk,

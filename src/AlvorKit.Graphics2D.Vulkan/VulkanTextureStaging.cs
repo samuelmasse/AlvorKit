@@ -1,42 +1,22 @@
 namespace AlvorKit;
 
-/// <summary>Reuses a single host-visible Vulkan staging buffer across synchronous texture uploads.</summary>
-internal unsafe class VulkanTextureStaging(VkLayer layer) : IDisposable
+/// <summary>Reuses a single host-visible Vulkan staging buffer across synchronous GPU uploads.</summary>
+internal unsafe class VulkanTextureStaging(Vk vk, VkDevice device, VulkanMemoryAllocator allocator) : IDisposable
 {
     private const ulong MinCapacity = 256 * 1024;
 
-    private readonly Lock sync = new();
     private VulkanBuffer buffer;
-    private bool disposed;
 
-    /// <summary>Copies <paramref name="data"/> into the staging buffer and executes <paramref name="record"/> synchronously.</summary>
-    internal void CopyAndSubmit(
-        ReadOnlySpan<byte> data,
-        VulkanImmediateSubmitter submitter,
-        Action<VkCommandBuffer, VkBuffer> record)
+    /// <summary>Copies <paramref name="data"/> into the staging buffer and returns its handle.</summary>
+    internal VkBuffer Copy(ReadOnlySpan<byte> data)
     {
-        lock (sync)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            EnsureCapacity((ulong)data.Length);
-            data.CopyTo(new Span<byte>((void*)buffer.Allocation.MappedPointer, data.Length));
-            var stagingBuffer = buffer.Buffer;
-            submitter.Submit(cmd => record(cmd, stagingBuffer));
-        }
+        EnsureCapacity((ulong)data.Length);
+        data.CopyTo(new Span<byte>((void*)buffer.Allocation.MappedPointer, data.Length));
+        return buffer.Buffer;
     }
 
     /// <summary>Destroys the cached staging buffer and frees its host-visible memory allocation.</summary>
-    public void Dispose()
-    {
-        lock (sync)
-        {
-            if (disposed)
-                return;
-
-            disposed = true;
-            DestroyBufferNow();
-        }
-    }
+    public void Dispose() => DestroyBufferNow();
 
     private void EnsureCapacity(ulong requiredBytes)
     {
@@ -53,12 +33,12 @@ internal unsafe class VulkanTextureStaging(VkLayer layer) : IDisposable
             SharingMode = VkSharingMode.Exclusive,
         };
         VkBuffer handle = default;
-        layer.Vk.CreateBuffer(layer.Device, &info, null, &handle).EnsureSuccess("vkCreateBuffer");
+        vk.CreateBuffer(device, &info, null, &handle).EnsureSuccess("vkCreateBuffer");
 
         VkMemoryRequirements req = default;
-        layer.Vk.GetBufferMemoryRequirements(layer.Device, handle, &req);
-        var allocation = layer.Allocator.Allocate(req, VulkanMemoryUsage.CpuToGpu, isOptimalImage: false);
-        layer.Vk.BindBufferMemory(layer.Device, handle, allocation.Memory, allocation.Offset).EnsureSuccess("vkBindBufferMemory");
+        vk.GetBufferMemoryRequirements(device, handle, &req);
+        var allocation = allocator.Allocate(req, VulkanMemoryUsage.CpuToGpu, isOptimalImage: false);
+        vk.BindBufferMemory(device, handle, allocation.Memory, allocation.Offset).EnsureSuccess("vkBindBufferMemory");
         buffer = new(handle, allocation, capacity);
     }
 
@@ -67,8 +47,8 @@ internal unsafe class VulkanTextureStaging(VkLayer layer) : IDisposable
         if (buffer.Buffer.IsNull)
             return;
 
-        layer.Vk.DestroyBuffer(layer.Device, buffer.Buffer, null);
-        layer.Allocator.Free(buffer.Allocation);
+        vk.DestroyBuffer(device, buffer.Buffer, null);
+        allocator.Free(buffer.Allocation);
         buffer = default;
     }
 

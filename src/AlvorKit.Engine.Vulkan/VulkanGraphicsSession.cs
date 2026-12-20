@@ -44,7 +44,8 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         var allocator = new VulkanMemoryAllocator(handles.Vk, handles.PhysicalDevice, handles.Device);
         var deletions = new VulkanDeferredDeletionQueue(handles.Vk, handles.Device, allocator, FramesInFlight);
         var rootVk = new RootVk(handles.Vk, handles.PhysicalDevice, handles.Device, allocator, deletions);
-        var immediate = new VulkanImmediateSubmitter(handles.Vk, handles.Device, handles.GraphicsQueue, handles.QueueFamilyIndex);
+        var immediate = new VulkanImmediateSubmitter(
+            handles.Vk, handles.Device, allocator, handles.GraphicsQueue, handles.QueueFamilyIndex);
         var swapchain = new VulkanSwapchain(
             handles.Vk,
             handles.PhysicalDevice,

@@ -6,18 +6,23 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
     private readonly Vk vk;
     private readonly VkDevice device;
     private readonly VkQueue queue;
-    private readonly VkCommandPool commandPool;
-    private readonly VkCommandBuffer commandBuffer;
-    private readonly VkFence fence;
+    private readonly TransferHandles handles;
+    private readonly VulkanTextureStaging staging;
     private readonly Lock sync = new();
     private bool disposed;
 
-    /// <summary>Creates a transient command pool, single command buffer, and fence bound to <paramref name="queueFamilyIndex"/>.</summary>
-    public VulkanImmediateSubmitter(Vk vk, VkDevice device, VkQueue queue, uint queueFamilyIndex)
+    /// <summary>Creates transfer handles and a reusable staging buffer on <paramref name="queueFamilyIndex"/>.</summary>
+    public VulkanImmediateSubmitter(
+        Vk vk,
+        VkDevice device,
+        VulkanMemoryAllocator allocator,
+        VkQueue queue,
+        uint queueFamilyIndex)
     {
         this.vk = vk;
         this.device = device;
         this.queue = queue;
+        staging = new(vk, device, allocator);
 
         var poolInfo = new VkCommandPoolCreateInfo
         {
@@ -26,22 +31,26 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         };
         VkCommandPool pool = default;
         vk.CreateCommandPool(device, &poolInfo, null, &pool).EnsureSuccess("vkCreateCommandPool");
-        commandPool = pool;
 
         var allocInfo = new VkCommandBufferAllocateInfo
         {
-            CommandPool = commandPool,
+            CommandPool = pool,
             Level = VkCommandBufferLevel.Primary,
             CommandBufferCount = 1,
         };
         VkCommandBuffer buffer = default;
         vk.AllocateCommandBuffers(device, &allocInfo, &buffer).EnsureSuccess("vkAllocateCommandBuffers");
-        commandBuffer = buffer;
 
         var fenceInfo = new VkFenceCreateInfo();
         VkFence createdFence = default;
         vk.CreateFence(device, &fenceInfo, null, &createdFence).EnsureSuccess("vkCreateFence");
-        fence = createdFence;
+
+        handles = new()
+        {
+            CommandPool = pool,
+            CommandBuffer = buffer,
+            Fence = createdFence,
+        };
     }
 
     /// <summary>Records, submits, and waits for a synchronous one-shot command buffer.</summary>
@@ -52,28 +61,24 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            vk.ResetCommandBuffer(commandBuffer, VkCommandBufferResetFlags.None).EnsureSuccess("vkResetCommandBuffer");
+            BeginCommandBuffer();
+            record(handles.CommandBuffer);
+            SubmitAndWait();
+        }
+    }
 
-            var beginInfo = new VkCommandBufferBeginInfo
-            {
-                Flags = VkCommandBufferUsageFlags.OneTimeSubmit,
-            };
-            vk.BeginCommandBuffer(commandBuffer, &beginInfo).EnsureSuccess("vkBeginCommandBuffer");
+    /// <summary>Copies <paramref name="data"/> into the reusable staging buffer, records, submits, and waits synchronously.</summary>
+    public void SubmitWithStaging(ReadOnlySpan<byte> data, Action<VkCommandBuffer, VkBuffer> record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
 
-            record(commandBuffer);
-
-            vk.EndCommandBuffer(commandBuffer).EnsureSuccess("vkEndCommandBuffer");
-
-            var cmdSubmit = new VkCommandBufferSubmitInfo { CommandBuffer = commandBuffer };
-            var submitInfo = new VkSubmitInfo2
-            {
-                CommandBufferInfoCount = 1,
-                PCommandBufferInfos = &cmdSubmit,
-            };
-            vk.QueueSubmit2(queue, 1, &submitInfo, fence).EnsureSuccess("vkQueueSubmit2");
-            var f = fence;
-            vk.WaitForFences(device, 1, &f, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
-            vk.ResetFences(device, 1, &f).EnsureSuccess("vkResetFences");
+        lock (sync)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            var stagingBuffer = staging.Copy(data);
+            BeginCommandBuffer();
+            record(handles.CommandBuffer, stagingBuffer);
+            SubmitAndWait();
         }
     }
 
@@ -150,7 +155,7 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         vk.CmdPipelineBarrier2(commandBuffer, &dependency);
     }
 
-    /// <summary>Destroys the immediate fence and transient command pool.</summary>
+    /// <summary>Destroys the reusable staging buffer, immediate fence, and transient command pool.</summary>
     public void Dispose()
     {
         lock (sync)
@@ -159,9 +164,37 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
                 return;
 
             disposed = true;
-            vk.DestroyFence(device, fence, null);
-            vk.DestroyCommandPool(device, commandPool, null);
+            staging.Dispose();
+            vk.DestroyFence(device, handles.Fence, null);
+            vk.DestroyCommandPool(device, handles.CommandPool, null);
         }
+    }
+
+    private void BeginCommandBuffer()
+    {
+        vk.ResetCommandBuffer(handles.CommandBuffer, VkCommandBufferResetFlags.None).EnsureSuccess("vkResetCommandBuffer");
+
+        var beginInfo = new VkCommandBufferBeginInfo
+        {
+            Flags = VkCommandBufferUsageFlags.OneTimeSubmit,
+        };
+        vk.BeginCommandBuffer(handles.CommandBuffer, &beginInfo).EnsureSuccess("vkBeginCommandBuffer");
+    }
+
+    private void SubmitAndWait()
+    {
+        vk.EndCommandBuffer(handles.CommandBuffer).EnsureSuccess("vkEndCommandBuffer");
+
+        var cmdSubmit = new VkCommandBufferSubmitInfo { CommandBuffer = handles.CommandBuffer };
+        var submitInfo = new VkSubmitInfo2
+        {
+            CommandBufferInfoCount = 1,
+            PCommandBufferInfos = &cmdSubmit,
+        };
+        vk.QueueSubmit2(queue, 1, &submitInfo, handles.Fence).EnsureSuccess("vkQueueSubmit2");
+        var f = handles.Fence;
+        vk.WaitForFences(device, 1, &f, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
+        vk.ResetFences(device, 1, &f).EnsureSuccess("vkResetFences");
     }
 
     private static (VkPipelineStageFlags2 Stage, VkAccessFlags2 Access) StageAndAccessFor(VkImageLayout layout) => layout switch
@@ -180,4 +213,11 @@ public unsafe class VulkanImmediateSubmitter : IDisposable
         VkImageLayout.PresentSrcKhr => (VkPipelineStageFlags2.BottomOfPipe, VkAccessFlags2.None),
         _ => (VkPipelineStageFlags2.AllCommands, VkAccessFlags2.MemoryRead | VkAccessFlags2.MemoryWrite),
     };
+
+    private struct TransferHandles
+    {
+        public VkCommandPool CommandPool;
+        public VkCommandBuffer CommandBuffer;
+        public VkFence Fence;
+    }
 }
