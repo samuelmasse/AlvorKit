@@ -7,6 +7,8 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
     /// <summary>Number of frames allowed concurrently in flight on the GPU.</summary>
     public const int FramesInFlight = 2;
 
+    private static readonly Vector128<byte> BgraToRgbaMask = Vector128.Create(
+        (byte)2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
     private readonly VulkanDeviceHandles handles;
     private readonly RuntimeServices services;
     private readonly FrameSync[] frameSync;
@@ -59,8 +61,9 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         var frameContext = new VulkanFrameContext(handles.Vk, immediate);
         frameContext.SetFormats(swapchain.ColorFormat, swapchain.DepthFormat);
         var graphics2D = new VulkanGraphics2DBackend(rootVk, immediate, frameContext, FramesInFlight);
+        var offscreen = new VulkanOffscreenTargets(handles.Vk, handles.Device, allocator, FramesInFlight);
 
-        services = new(allocator, deletions, rootVk, immediate, swapchain, frameContext, graphics2D);
+        services = new(allocator, deletions, rootVk, immediate, swapchain, frameContext, graphics2D, offscreen);
         frameSync = CreateFrameSync(handles.Vk, handles.Device, handles.QueueFamilyIndex);
         state = new() { VSyncMode = VSyncMode.Off };
     }
@@ -188,70 +191,210 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         return true;
     }
 
+    /// <summary>
+    /// Opens an offscreen Vulkan frame targeting a per-slot device-local image matched to the session formats,
+    /// bypassing WSI swapchain acquire and presentation for high-throughput headless capture.
+    /// </summary>
+    public bool BeginOffscreenFrame(Vec2u canvasSize)
+    {
+        if (disposed || canvasSize.X == 0 || canvasSize.Y == 0)
+            return false;
+
+        services.Offscreen.Ensure(canvasSize, services.Swapchain.ColorFormat, services.Swapchain.DepthFormat);
+
+        var slot = state.FrameIndex;
+        var sync = frameSync[slot];
+        var fence = sync.InFlightFence;
+        handles.Vk.WaitForFences(handles.Device, 1, &fence, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
+
+        services.Deletions.BeginFrameSlot(slot);
+        services.Graphics2D.BeginFrame(slot);
+
+        handles.Vk.ResetCommandPool(handles.Device, sync.CommandPool, VkCommandPoolResetFlags.None).EnsureSuccess("vkResetCommandPool");
+        var beginInfo = new VkCommandBufferBeginInfo { Flags = VkCommandBufferUsageFlags.OneTimeSubmit };
+        handles.Vk.BeginCommandBuffer(sync.CommandBuffer, &beginInfo).EnsureSuccess("vkBeginCommandBuffer");
+
+        state.FrameSubmitted = false;
+        services.FrameContext.Begin(
+            sync.CommandBuffer,
+            services.Offscreen.GetColorImage(slot),
+            services.Offscreen.GetColorView(slot),
+            services.Offscreen.GetColorLayout(slot),
+            services.Offscreen.GetDepthImage(slot),
+            services.Offscreen.GetDepthView(slot),
+            services.Offscreen.Extent,
+            slot);
+        return true;
+    }
+
+    /// <summary>
+    /// Enqueues a GPU-to-host readback copy for the active offscreen frame, submits asynchronously without waiting
+    /// on the GPU fence, advances the frame-in-flight slot, and returns the submitted slot index.
+    /// </summary>
+    public int SubmitOffscreenReadback()
+    {
+        var ctx = services.FrameContext;
+
+        if (!ctx.IsFrameActive || state.FrameSubmitted || !services.Offscreen.IsInitialized)
+            return -1;
+
+        var slot = state.FrameIndex;
+
+        if (!ctx.HasRenderedTarget)
+            Clear((0f, 0f, 0f, 1f));
+
+        var extent = services.Offscreen.Extent;
+        var readback = services.Offscreen.GetReadbackBuffer(slot);
+        ctx.TransitionColorLayout(VkImageLayout.TransferSrcOptimal);
+        services.Offscreen.SetColorLayout(slot, VkImageLayout.TransferSrcOptimal);
+
+        var copy = new VkBufferImageCopy
+        {
+            BufferOffset = 0,
+            BufferRowLength = 0,
+            BufferImageHeight = 0,
+            ImageSubresource = new()
+            {
+                AspectMask = VkImageAspectFlags.Color,
+                MipLevel = 0,
+                BaseArrayLayer = 0,
+                LayerCount = 1,
+            },
+            ImageOffset = default,
+            ImageExtent = new() { Width = extent.Width, Height = extent.Height, Depth = 1 },
+        };
+        handles.Vk.CmdCopyImageToBuffer(
+            ctx.CommandBuffer,
+            ctx.ColorImage,
+            VkImageLayout.TransferSrcOptimal,
+            readback.Buffer,
+            1,
+            &copy);
+
+        var sync = frameSync[slot];
+        handles.Vk.EndCommandBuffer(sync.CommandBuffer).EnsureSuccess("vkEndCommandBuffer");
+
+        var fence = sync.InFlightFence;
+        handles.Vk.ResetFences(handles.Device, 1, &fence).EnsureSuccess("vkResetFences");
+
+        var cmdInfo = new VkCommandBufferSubmitInfo { CommandBuffer = sync.CommandBuffer };
+        var submitInfo = new VkSubmitInfo2
+        {
+            CommandBufferInfoCount = 1,
+            PCommandBufferInfos = &cmdInfo,
+        };
+        handles.Vk.QueueSubmit2(handles.GraphicsQueue, 1, &submitInfo, fence).EnsureSuccess("vkQueueSubmit2");
+        state.FrameSubmitted = true;
+        ctx.End();
+        state.FrameIndex = (slot + 1) % FramesInFlight;
+        return slot;
+    }
+
+    /// <summary>
+    /// Waits for a previously submitted offscreen frame <paramref name="slot"/> to finish on the GPU and copies
+    /// its pixels into tightly packed top-down RGBA8 <paramref name="destination"/>.
+    /// </summary>
+    public bool CompleteOffscreenReadbackInto(int slot, Span<byte> destination)
+    {
+        if (disposed || !services.Offscreen.IsInitialized || slot < 0 || slot >= FramesInFlight)
+            return false;
+
+        var byteCount = services.Offscreen.ByteCount;
+
+        if (destination.Length < byteCount)
+            return false;
+
+        var fence = frameSync[slot].InFlightFence;
+        handles.Vk.WaitForFences(handles.Device, 1, &fence, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
+
+        var readback = services.Offscreen.GetReadbackBuffer(slot);
+        var src = new ReadOnlySpan<byte>((void*)readback.MappedPointer, byteCount);
+        var dst = destination[..byteCount];
+
+        if (IsBgraFormat(services.Swapchain.ColorFormat))
+            CopyBgraToRgba(src, dst);
+        else src.CopyTo(dst);
+
+        return true;
+    }
+
+    /// <summary>Waits until any submitted GPU work in offscreen <paramref name="slot"/> has completed.</summary>
+    public void WaitForOffscreenSlot(int slot)
+    {
+        if (disposed || slot < 0 || slot >= FramesInFlight)
+            return;
+
+        var fence = frameSync[slot].InFlightFence;
+        handles.Vk.WaitForFences(handles.Device, 1, &fence, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
+    }
+
     /// <inheritdoc />
     public byte[] CaptureRgba(Vec2u size)
+    {
+        var extent = services.Swapchain.Extent;
+        var width = (int)Math.Max(1u, extent.Width);
+        var height = (int)Math.Max(1u, extent.Height);
+        var pixels = new byte[width * height * 4];
+        CaptureRgbaInto(size, pixels);
+        return pixels;
+    }
+
+    /// <summary>
+    /// Reads the current drawable framebuffer into caller-owned tightly packed top-down RGBA8 storage,
+    /// reusing a persistent host-visible staging buffer across frames.
+    /// </summary>
+    public bool CaptureRgbaInto(Vec2u size, Span<byte> destination)
     {
         var ctx = services.FrameContext;
         var extent = services.Swapchain.Extent;
         var width = (int)Math.Max(1u, extent.Width);
         var height = (int)Math.Max(1u, extent.Height);
-        var byteCount = (ulong)(width * height * 4);
+        var byteCount = width * height * 4;
 
-        if (!ctx.IsFrameActive || state.FrameSubmitted)
-            return new byte[width * height * 4];
+        if (!ctx.IsFrameActive || state.FrameSubmitted || destination.Length < byteCount)
+            return false;
 
         if (!ctx.HasRenderedTarget)
             Clear((0f, 0f, 0f, 1f));
 
-        var readback = CreateReadbackBuffer(byteCount);
-
-        try
+        var readback = EnsureReadbackBuffer((ulong)byteCount);
+        ctx.TransitionColorLayout(VkImageLayout.TransferSrcOptimal);
+        var copy = new VkBufferImageCopy
         {
-            ctx.TransitionColorLayout(VkImageLayout.TransferSrcOptimal);
-            var copy = new VkBufferImageCopy
+            BufferOffset = 0,
+            BufferRowLength = 0,
+            BufferImageHeight = 0,
+            ImageSubresource = new()
             {
-                BufferOffset = 0,
-                BufferRowLength = 0,
-                BufferImageHeight = 0,
-                ImageSubresource = new()
-                {
-                    AspectMask = VkImageAspectFlags.Color,
-                    MipLevel = 0,
-                    BaseArrayLayer = 0,
-                    LayerCount = 1,
-                },
-                ImageOffset = default,
-                ImageExtent = new() { Width = (uint)width, Height = (uint)height, Depth = 1 },
-            };
-            handles.Vk.CmdCopyImageToBuffer(
-                ctx.CommandBuffer,
-                ctx.ColorImage,
-                VkImageLayout.TransferSrcOptimal,
-                readback.Buffer,
-                1,
-                &copy);
+                AspectMask = VkImageAspectFlags.Color,
+                MipLevel = 0,
+                BaseArrayLayer = 0,
+                LayerCount = 1,
+            },
+            ImageOffset = default,
+            ImageExtent = new() { Width = (uint)width, Height = (uint)height, Depth = 1 },
+        };
+        handles.Vk.CmdCopyImageToBuffer(
+            ctx.CommandBuffer,
+            ctx.ColorImage,
+            VkImageLayout.TransferSrcOptimal,
+            readback.Buffer,
+            1,
+            &copy);
 
-            SubmitCurrentFrame();
+        SubmitCurrentFrame();
 
-            var fence = frameSync[state.FrameIndex].InFlightFence;
-            handles.Vk.WaitForFences(handles.Device, 1, &fence, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
+        var fence = frameSync[state.FrameIndex].InFlightFence;
+        handles.Vk.WaitForFences(handles.Device, 1, &fence, VkBool32.True, ulong.MaxValue).EnsureSuccess("vkWaitForFences");
 
-            var pixels = new byte[width * height * 4];
-            new ReadOnlySpan<byte>((void*)readback.MappedPointer, pixels.Length).CopyTo(pixels);
+        var src = new ReadOnlySpan<byte>((void*)readback.MappedPointer, byteCount);
+        var dst = destination[..byteCount];
 
-            if (IsBgraFormat(ctx.ColorFormat))
-            {
-                for (var i = 0; i < pixels.Length; i += 4)
-                    (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-            }
+        if (IsBgraFormat(ctx.ColorFormat))
+            CopyBgraToRgba(src, dst);
+        else src.CopyTo(dst);
 
-            return pixels;
-        }
-        finally
-        {
-            handles.Vk.DestroyBuffer(handles.Device, readback.Buffer, null);
-            services.Allocator.Free(readback.Allocation);
-        }
+        return true;
     }
 
     /// <inheritdoc />
@@ -321,6 +464,8 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         }
 
         services.Deletions.DrainAll();
+        services.Offscreen.Dispose();
+        ReleaseReadbackBuffer();
         services.Allocator.Dispose();
         handles.Vk.DestroyDevice(handles.Device, null);
         handles.Vk.DestroySurfaceKHR(handles.Instance, handles.Surface, null);
@@ -372,6 +517,51 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         };
         handles.Vk.QueueSubmit2(handles.GraphicsQueue, 1, &submitInfo, fence).EnsureSuccess("vkQueueSubmit2");
         state.FrameSubmitted = true;
+    }
+
+    private VulkanBuffer EnsureReadbackBuffer(ulong size)
+    {
+        if (!state.ReadbackBuffer.IsNull && state.ReadbackBuffer.Size >= size)
+            return state.ReadbackBuffer;
+
+        ReleaseReadbackBuffer();
+        state.ReadbackBuffer = CreateReadbackBuffer(size);
+        return state.ReadbackBuffer;
+    }
+
+    private void ReleaseReadbackBuffer()
+    {
+        if (state.ReadbackBuffer.IsNull)
+            return;
+
+        handles.Vk.DestroyBuffer(handles.Device, state.ReadbackBuffer.Buffer, null);
+        services.Allocator.Free(state.ReadbackBuffer.Allocation);
+        state.ReadbackBuffer = default;
+    }
+
+    private static void CopyBgraToRgba(ReadOnlySpan<byte> src, Span<byte> dst)
+    {
+        var i = 0;
+
+        if (Vector128.IsHardwareAccelerated)
+        {
+            var limit = src.Length - 16;
+
+            for (; i <= limit; i += 16)
+            {
+                var v = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(src), (nuint)i);
+                var swapped = Vector128.Shuffle(v, BgraToRgbaMask);
+                swapped.StoreUnsafe(ref MemoryMarshal.GetReference(dst), (nuint)i);
+            }
+        }
+
+        for (; i < src.Length; i += 4)
+        {
+            dst[i] = src[i + 2];
+            dst[i + 1] = src[i + 1];
+            dst[i + 2] = src[i];
+            dst[i + 3] = src[i + 3];
+        }
     }
 
     private VulkanBuffer CreateReadbackBuffer(ulong size)
@@ -439,7 +629,8 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         VulkanImmediateSubmitter ImmediateSubmitter,
         VulkanSwapchain Swapchain,
         VulkanFrameContext FrameContext,
-        VulkanGraphics2DBackend Graphics2D);
+        VulkanGraphics2DBackend Graphics2D,
+        VulkanOffscreenTargets Offscreen);
 
     private readonly record struct FrameSync(
         VkCommandPool CommandPool,
@@ -454,5 +645,6 @@ public unsafe class VulkanGraphicsSession : IGraphicsSession
         internal VSyncMode VSyncMode;
         internal bool SwapchainDirty;
         internal bool FrameSubmitted;
+        internal VulkanBuffer ReadbackBuffer;
     }
 }

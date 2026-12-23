@@ -24,6 +24,7 @@
     <ItemGroup>
         <Using Include="System.Runtime.CompilerServices" />
         <Using Include="System.Runtime.InteropServices" />
+        <Using Include="System.Runtime.Intrinsics" />
         <Using Include="System.Text" />
     </ItemGroup>
 
