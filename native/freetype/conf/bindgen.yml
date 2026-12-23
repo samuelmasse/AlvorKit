@@ -335,4 +335,4 @@ enumOverloads:
         validation_flags:
           - "FtValidationFlags"
 skip: {}
-sourceUrl: "https://gitlab.freedesktop.org/freetype/freetype/-/archive/VER-{tagDashes}/freetype-VER-{tagDashes}.tar.gz"
+sourceUrl: "https://github.com/freetype/freetype/archive/refs/tags/VER-{tagDashes}.tar.gz"
