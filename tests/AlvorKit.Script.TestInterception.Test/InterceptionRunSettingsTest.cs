@@ -3,11 +3,16 @@ namespace AlvorKit;
 [TestClass]
 public class InterceptionRunSettingsTest
 {
+    private static readonly string TestProfilerPath = Path.Combine(
+        Path.GetTempPath(),
+        "native",
+        "interception.dll");
+
     /// <summary>Scopes the profiler path and module allowlist to one VSTest run.</summary>
     [TestMethod]
     public void CreateScopesProfilerVariablesToRunConfiguration()
     {
-        const string profiler = @"C:\native\interception.dll";
+        var profiler = TestProfilerPath;
 
         var settings = InterceptionRunSettings.Create(
             profiler,
@@ -56,7 +61,7 @@ public class InterceptionRunSettingsTest
     {
         Assert.ThrowsExactly<ArgumentException>(
             () => InterceptionRunSettings.Create(
-                @"C:\native\interception.dll",
+                TestProfilerPath,
                 [],
                 allocationProfiling: false));
     }

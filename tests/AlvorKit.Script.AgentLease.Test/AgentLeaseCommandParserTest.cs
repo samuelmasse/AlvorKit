@@ -4,6 +4,9 @@ namespace AlvorKit;
 [TestClass]
 public sealed class AgentLeaseCommandParserTest
 {
+    private static readonly string TestRepoRoot = Path.Combine(Path.GetTempPath(), "agent-lease-repo");
+    private static readonly string TestMissingRoot = Path.Combine(Path.GetTempPath(), "agent-lease-nowhere");
+
     /// <summary>Start commands parse task, paths, mode, notes, and timeout options.</summary>
     [TestMethod]
     public void Parse_StartCommand_ReturnsValues()
@@ -26,7 +29,7 @@ public sealed class AgentLeaseCommandParserTest
                 "--timeout-minutes",
                 "10"
             ],
-            "C:/repo");
+            TestRepoRoot);
 
         Assert.AreEqual(AgentLeaseCommandKind.Start, command.Kind);
         Assert.AreEqual("codex-a", command.Agent);
@@ -41,7 +44,7 @@ public sealed class AgentLeaseCommandParserTest
     [TestMethod]
     public void Parse_HelpCommand_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["help"], "C:/nowhere"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["help"], TestMissingRoot));
     }
 
     /// <summary>Public parse-only calls require executable commands.</summary>
@@ -84,20 +87,20 @@ public sealed class AgentLeaseCommandParserTest
     [TestMethod]
     public void Parse_CommandKinds_ReturnExpectedValues()
     {
-        Assert.AreEqual(AgentLeaseCommandKind.Touch, AgentLeaseCommandParser.Parse(["touch"], "C:/repo").Kind);
-        Assert.AreEqual(AgentLeaseCommandKind.List, AgentLeaseCommandParser.Parse(["list"], "C:/repo").Kind);
-        Assert.AreEqual(AgentLeaseCommandKind.Check, AgentLeaseCommandParser.Parse(["check", "--path", "src/**"], "C:/repo").Kind);
-        Assert.AreEqual(AgentLeaseCommandKind.Done, AgentLeaseCommandParser.Parse(["done"], "C:/repo").Kind);
+        Assert.AreEqual(AgentLeaseCommandKind.Touch, AgentLeaseCommandParser.Parse(["touch"], TestRepoRoot).Kind);
+        Assert.AreEqual(AgentLeaseCommandKind.List, AgentLeaseCommandParser.Parse(["list"], TestRepoRoot).Kind);
+        Assert.AreEqual(AgentLeaseCommandKind.Check, AgentLeaseCommandParser.Parse(["check", "--path", "src/**"], TestRepoRoot).Kind);
+        Assert.AreEqual(AgentLeaseCommandKind.Done, AgentLeaseCommandParser.Parse(["done"], TestRepoRoot).Kind);
         Assert.AreEqual(
             AgentLeaseCommandKind.Conflict,
-            AgentLeaseCommandParser.Parse(["conflict", "--path", "src/**", "--reason", "Need it"], "C:/repo").Kind);
+            AgentLeaseCommandParser.Parse(["conflict", "--path", "src/**", "--reason", "Need it"], TestRepoRoot).Kind);
     }
 
     /// <summary>List commands can request stale leases.</summary>
     [TestMethod]
     public void Parse_ListIncludeStale_ReturnsTrue()
     {
-        var command = AgentLeaseCommandParser.Parse(["list", "--include-stale"], "C:/repo");
+        var command = AgentLeaseCommandParser.Parse(["list", "--include-stale"], TestRepoRoot);
 
         Assert.IsTrue(command.IncludeStale);
     }
@@ -106,14 +109,14 @@ public sealed class AgentLeaseCommandParserTest
     [TestMethod]
     public void Parse_StartWithoutTask_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["start", "--path", "src/**"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["start", "--path", "src/**"], TestRepoRoot));
     }
 
     /// <summary>Path-oriented commands require at least one path claim.</summary>
     [TestMethod]
     public void Parse_CheckWithoutPath_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["check"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["check"], TestRepoRoot));
     }
 
     /// <summary>Unknown modes are rejected before a lease can be written.</summary>
@@ -121,49 +124,49 @@ public sealed class AgentLeaseCommandParserTest
     public void Parse_UnknownMode_Throws()
     {
         Assert.ThrowsExactly<ArgumentException>(
-            () => AgentLeaseCommandParser.Parse(["start", "--task", "T", "--path", "src/**", "--mode", "paint"], "C:/repo"));
+            () => AgentLeaseCommandParser.Parse(["start", "--task", "T", "--path", "src/**", "--mode", "paint"], TestRepoRoot));
     }
 
     /// <summary>Conflict notes require a reason so they stay useful later.</summary>
     [TestMethod]
     public void Parse_ConflictWithoutReason_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["conflict", "--path", "src/**"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["conflict", "--path", "src/**"], TestRepoRoot));
     }
 
     /// <summary>Blank path claims are rejected for commands that can update lease paths.</summary>
     [TestMethod]
     public void Parse_TouchWithBlankPath_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["touch", "--path", " "], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["touch", "--path", " "], TestRepoRoot));
     }
 
     /// <summary>Unknown commands are rejected.</summary>
     [TestMethod]
     public void Parse_UnknownCommand_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["paint"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["paint"], TestRepoRoot));
     }
 
     /// <summary>Unknown options are rejected.</summary>
     [TestMethod]
     public void Parse_UnknownOption_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["list", "--json"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["list", "--json"], TestRepoRoot));
     }
 
     /// <summary>Missing option values produce a targeted error.</summary>
     [TestMethod]
     public void Parse_MissingValue_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["start", "--task"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["start", "--task"], TestRepoRoot));
     }
 
     /// <summary>Inline help options after a command point callers to the help command.</summary>
     [TestMethod]
     public void Parse_CommandHelpOption_Throws()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["list", "--help"], "C:/repo"));
-        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["list", "-h"], "C:/repo"));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["list", "--help"], TestRepoRoot));
+        Assert.ThrowsExactly<ArgumentException>(() => AgentLeaseCommandParser.Parse(["list", "-h"], TestRepoRoot));
     }
 }

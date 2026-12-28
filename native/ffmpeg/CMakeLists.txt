@@ -37,7 +37,13 @@ set(ALVORKIT_FFMPEG_ARCH "x64" CACHE STRING "Target architecture: x64, x86, arm6
 
 if(WIN32)
     set(FFMPEG_OS "windows")
-    find_program(BASH_EXE NAMES bash PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)
+    set(MSYS2_BIN_HINTS "")
+    if(DEFINED ENV{MSYS2_ROOT} AND NOT "$ENV{MSYS2_ROOT}" STREQUAL "")
+        list(APPEND MSYS2_BIN_HINTS "$ENV{MSYS2_ROOT}/usr/bin")
+    endif()
+    # portable-path-allow: default MSYS2 installation root on Windows
+    list(APPEND MSYS2_BIN_HINTS "C:/msys64/usr/bin")
+    find_program(BASH_EXE NAMES bash PATHS ${MSYS2_BIN_HINTS} NO_DEFAULT_PATH REQUIRED)
     set(ENV{MSYS2_PATH_TYPE} "inherit")
 elseif(APPLE)
     set(FFMPEG_OS "macos")

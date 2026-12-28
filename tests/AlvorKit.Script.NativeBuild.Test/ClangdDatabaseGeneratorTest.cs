@@ -4,6 +4,9 @@ namespace AlvorKit;
 [TestClass]
 public class ClangdDatabaseGeneratorTest
 {
+    // portable-path-allow: synthetic Windows MSVC toolchain path fixture
+    private const string SyntheticVsRoot = @"C:\VS";
+
     /// <summary>Prefers an explicit ALVORKIT_CORECLR_SOURCE override and falls back to out/upstream tag folders.</summary>
     [TestMethod]
     public void FindCoreClrSourceResolvesOverrideAndDefaultLocations()
@@ -39,11 +42,11 @@ public class ClangdDatabaseGeneratorTest
 
         var winEntries = ClangdDatabaseGenerator.BuildEntries(
             workspace.Root,
-            @"C:\VS\VC\Tools\Llvm\x64\bin\clang-cl.exe",
+            SyntheticVsRoot + @"\VC\Tools\Llvm\x64\bin\clang-cl.exe",
             true,
             false,
             coreClr,
-            [@"C:\VS\VC\Tools\MSVC\14.44\include"]);
+            [SyntheticVsRoot + @"\VC\Tools\MSVC\14.44\include"]);
         var linuxEntries = ClangdDatabaseGenerator.BuildEntries(
             workspace.Root,
             "/usr/bin/clang++",
@@ -54,7 +57,8 @@ public class ClangdDatabaseGeneratorTest
 
         Assert.HasCount(3, winEntries);
         Assert.IsTrue(winEntries[0].Arguments.Contains("/std:c++20"));
-        Assert.IsTrue(winEntries[0].Arguments.Any(arg => arg.StartsWith("/imsvcC:\\VS\\VC\\Tools\\MSVC", StringComparison.Ordinal)));
+        Assert.IsTrue(winEntries[0].Arguments.Any(arg =>
+            arg.StartsWith("/imsvc" + SyntheticVsRoot + @"\VC\Tools\MSVC", StringComparison.Ordinal)));
         Assert.IsTrue(winEntries[2].Arguments.Any(arg => arg.Contains("miniaudio-0.11.22", StringComparison.Ordinal)));
 
         Assert.HasCount(3, linuxEntries);

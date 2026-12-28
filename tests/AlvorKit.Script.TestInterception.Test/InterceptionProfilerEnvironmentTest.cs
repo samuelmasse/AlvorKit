@@ -13,10 +13,10 @@ public sealed class InterceptionProfilerEnvironmentTest
             ["CORECLR_ENABLE_PROFILING"] = "0",
             ["CORECLR_PROFILER"] = string.Empty,
             ["COR_ENABLE_PROFILING"] = "true",
-            ["DOTNET_PROFILER_PATH_64"] = @"C:\native\profiler.dll",
+            ["DOTNET_PROFILER_PATH_64"] = Path.Combine(Path.GetTempPath(), "native", "profiler.dll"),
             ["DOTNET_EnableDiagnostics"] = "0",
             ["ALVORKIT_INTERCEPTION_PROFILER_PATH"] =
-                @"C:\native\interception.dll"
+                Path.Combine(Path.GetTempPath(), "native", "interception.dll")
         };
 
         CollectionAssert.AreEqual(

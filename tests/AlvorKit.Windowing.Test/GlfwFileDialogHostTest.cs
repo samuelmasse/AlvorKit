@@ -5,6 +5,7 @@ namespace AlvorKit;
 public sealed class GlfwFileDialogHostTest
 {
     private static readonly NfdWindowHandle Parent = new() { Type = (nuint)NfdWindowHandleType.Windows, Handle = 42 };
+    private static readonly string TestRoot = Path.Combine(Path.GetTempPath(), "nfd-test");
 
     /// <summary>Single-file selection marshals arguments, returns the copied path, and frees native ownership.</summary>
     [TestMethod]
@@ -12,12 +13,13 @@ public sealed class GlfwFileDialogHostTest
     {
         using var nfd = new WindowingTestNfd();
         using var host = new GlfwFileDialogHost(nfd, Parent);
+        var defaultPath = Path.Combine(TestRoot, "roms");
 
-        var path = host.OpenFile([new("NES ROM", "nes")], "C:/roms");
+        var path = host.OpenFile([new("NES ROM", "nes")], defaultPath);
 
-        Assert.AreEqual("C:/selected.rom", path);
+        Assert.AreEqual(nfd.SinglePath, path);
         Assert.AreEqual("open", nfd.LastOperation);
-        Assert.AreEqual("C:/roms", nfd.LastDefaultPath);
+        Assert.AreEqual(defaultPath, nfd.LastDefaultPath);
         CollectionAssert.AreEqual(new[] { new FileDialogFilter("NES ROM", "nes") }, nfd.LastFilters);
         Assert.AreEqual(Parent, nfd.LastParent);
         Assert.AreEqual((nuint)NfdEnum.InterfaceVersion, nfd.LastVersion);
@@ -69,11 +71,12 @@ public sealed class GlfwFileDialogHostTest
     {
         using var nfd = new WindowingTestNfd();
         using var host = new GlfwFileDialogHost(nfd, Parent);
+        var notesDir = Path.Combine(TestRoot, "notes");
 
-        host.SaveFile([new("Text", "txt")], "C:/notes", "draft.txt");
+        host.SaveFile([new("Text", "txt")], notesDir, "draft.txt");
 
         Assert.AreEqual("save", nfd.LastOperation);
-        Assert.AreEqual("C:/notes", nfd.LastDefaultPath);
+        Assert.AreEqual(notesDir, nfd.LastDefaultPath);
         Assert.AreEqual("draft.txt", nfd.LastDefaultName);
     }
 
@@ -84,9 +87,9 @@ public sealed class GlfwFileDialogHostTest
         using var nfd = new WindowingTestNfd();
         using var host = new GlfwFileDialogHost(nfd, Parent);
 
-        Assert.AreEqual("C:/selected.rom", host.PickFolder("C:/"));
+        Assert.AreEqual(nfd.SinglePath, host.PickFolder(TestRoot));
         Assert.AreEqual("folder", nfd.LastOperation);
-        CollectionAssert.AreEqual(nfd.Paths, host.PickFolders("C:/"));
+        CollectionAssert.AreEqual(nfd.Paths, host.PickFolders(TestRoot));
         Assert.AreEqual("folder-multiple", nfd.LastOperation);
     }
 
@@ -133,7 +136,7 @@ public sealed class GlfwFileDialogHostTest
         var path = host.OpenFile([]);
         host.Dispose();
 
-        Assert.AreEqual("C:/selected.rom", path);
+        Assert.AreEqual(nfd.SinglePath, path);
         Assert.AreNotEqual(callerThreadId, nfd.InitThreadId);
         Assert.AreEqual(nfd.InitThreadId, nfd.DialogThreadId);
         Assert.AreEqual(nfd.InitThreadId, nfd.QuitThreadId);

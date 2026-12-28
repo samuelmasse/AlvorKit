@@ -4,27 +4,33 @@ namespace AlvorKit;
 [TestClass]
 public class GamePackageTest
 {
+    // portable-path-allow: synthetic Windows environment path fixture
+    private const string SyntheticWinRoot = @"C:\";
+
     /// <summary>Scrubs dev, dotnet, AlvorKit, and game env vars while preserving essential OS baseline variables.</summary>
     [TestMethod]
     public void BuildCleanBaselineStripsDevAndGameVariables()
     {
+        const string systemPath = SyntheticWinRoot + @"Windows\System32";
+        const string userProfile = SyntheticWinRoot + @"Users\Player";
+        const string localAppData = SyntheticWinRoot + @"Users\Player\AppData\Local";
         var source = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["PATH"] = @"C:\Windows\System32",
-            ["USERPROFILE"] = @"C:\Users\Player",
-            ["LOCALAPPDATA"] = @"C:\Users\Player\AppData\Local",
-            ["DOTNET_ROOT"] = @"C:\dotnet",
+            ["PATH"] = systemPath,
+            ["USERPROFILE"] = userProfile,
+            ["LOCALAPPDATA"] = localAppData,
+            ["DOTNET_ROOT"] = SyntheticWinRoot + "dotnet",
             ["ALVORKIT_WINDOWING_AGENT"] = "1",
-            ["SOULSRE_DSR_PATH"] = @"D:\DSR",
-            ["MSBUILD_EXE_PATH"] = @"C:\msbuild",
+            ["SOULSRE_DSR_PATH"] = SyntheticWinRoot + "DSR",
+            ["MSBUILD_EXE_PATH"] = SyntheticWinRoot + "msbuild",
         };
 
         var clean = GamePackageEnvironment.BuildCleanBaseline(source, true);
 
         Assert.HasCount(3, clean);
-        Assert.AreEqual(@"C:\Windows\System32", clean["PATH"]);
-        Assert.AreEqual(@"C:\Users\Player", clean["USERPROFILE"]);
-        Assert.AreEqual(@"C:\Users\Player\AppData\Local", clean["LOCALAPPDATA"]);
+        Assert.AreEqual(systemPath, clean["PATH"]);
+        Assert.AreEqual(userProfile, clean["USERPROFILE"]);
+        Assert.AreEqual(localAppData, clean["LOCALAPPDATA"]);
         Assert.IsFalse(clean.ContainsKey("DOTNET_ROOT"));
         Assert.IsFalse(clean.ContainsKey("ALVORKIT_WINDOWING_AGENT"));
         Assert.IsFalse(clean.ContainsKey("SOULSRE_DSR_PATH"));

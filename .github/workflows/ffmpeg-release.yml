@@ -56,11 +56,14 @@ jobs:
           if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
             choco install ninja -y --no-progress
           }
-          if (-not (Test-Path C:\msys64\usr\bin\bash.exe)) {
-            choco install msys2 -y --no-progress --params "/InstallDir:C:\msys64 /NoUpdate"
+          # portable-path-allow: GitHub Actions Windows runner default MSYS2 installation root
+          $msysRoot = "C:\msys64"
+          $msysBash = Join-Path $msysRoot "usr\bin\bash.exe"
+          if (-not (Test-Path $msysBash)) {
+            choco install msys2 -y --no-progress --params "/InstallDir:$msysRoot /NoUpdate"
           }
           $pkgs = if ("${{ matrix.rid }}" -eq "win-arm64") { "make diffutils" } else { "make diffutils nasm" }
-          & C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm $pkgs"
+          & $msysBash -lc "pacman -Sy --noconfirm $pkgs"
       - name: Install Ninja and assembler on macOS
         if: runner.os == 'macOS'
         run: |

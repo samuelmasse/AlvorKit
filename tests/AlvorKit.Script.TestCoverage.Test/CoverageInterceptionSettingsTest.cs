@@ -4,6 +4,8 @@ namespace AlvorKit;
 [TestClass]
 public sealed class CoverageInterceptionSettingsTest
 {
+    private static readonly string TestRoot = Path.Combine(Path.GetTempPath(), "alvor-coverage-test");
+
     /// <summary>The default allowlist includes measured sources and selected test assemblies.</summary>
     [TestMethod]
     public void DefaultModules_IncludesMeasuredSourceAndTestModules()
@@ -25,7 +27,7 @@ public sealed class CoverageInterceptionSettingsTest
     public async Task RunTestAsync_WritesSettingsAndCleansTemporaryDirectory()
     {
         var settings = new CoverageInterceptionSettings(
-            @"C:\native\AlvorKit.Interception.Profiler.Native.dll",
+            Path.Combine(TestRoot, "native", "AlvorKit.Interception.Profiler.Native.dll"),
             ["Game", "Game.Test"]);
         string? capturedPath = null;
 
@@ -58,23 +60,28 @@ public sealed class CoverageInterceptionSettingsTest
     [TestMethod]
     public void TestProjectArguments_SettingsAppearOnlyOnTestCommand()
     {
+        var repoRoot = Path.Combine(TestRoot, "repo");
+        var projectPath = Path.Combine(repoRoot, "tests", "Game.Test.csproj");
+        var coverageDir = Path.Combine(TestRoot, "out", "coverage");
+        var outDir = Path.Combine(TestRoot, "out");
+        var settingsPath = Path.Combine(TestRoot, "temp", "interception.runsettings");
         var runner = new TestProjectRunner(
-            @"C:\repo",
+            repoRoot,
             CoverageOptions.Parse(["--interception"]),
             ["Game"]);
-        var build = runner.BuildBuildArguments(@"C:\repo\tests\Game.Test.csproj");
+        var build = runner.BuildBuildArguments(projectPath);
         var test = runner.BuildTestArguments(
-            @"C:\repo\tests\Game.Test.csproj",
-            @"C:\out\coverage",
-            @"C:\out",
+            projectPath,
+            coverageDir,
+            outDir,
             noBuild: false,
-            settingsPath: @"C:\temp\interception.runsettings");
+            settingsPath: settingsPath);
 
         CollectionAssert.DoesNotContain(build.ToArray(), "--settings");
         var settingsIndex = test.ToList().IndexOf("--settings");
         Assert.IsTrue(settingsIndex >= 0);
         Assert.AreEqual(
-            @"C:\temp\interception.runsettings",
+            settingsPath,
             test[settingsIndex + 1]);
     }
 }

@@ -4,6 +4,8 @@ namespace AlvorKit;
 [TestClass]
 public class AlvorSenseCommandLineTest
 {
+    private static readonly string TestWorkDir = Path.Combine(Path.GetTempPath(), "alvorsense-repo");
+
     /// <summary>Start commands parse required values, optional values, timeout, and repeated environment variables.</summary>
     [TestMethod]
     public void Parse_StartCommand_ReturnsValues()
@@ -16,7 +18,7 @@ public class AlvorSenseCommandLineTest
                 "--id",
                 "game-1",
                 "--workdir",
-                "C:/repo",
+                TestWorkDir,
                 "--env",
                 "A=B",
                 "--env=C=D",
@@ -30,7 +32,7 @@ public class AlvorSenseCommandLineTest
         Assert.AreEqual("game-1", command.Id);
         Assert.AreEqual("demos/Game/Game.csproj", command.Project);
         Assert.IsNull(command.Assembly);
-        Assert.AreEqual("C:/repo", command.WorkingDirectory);
+        Assert.AreEqual(TestWorkDir, command.WorkingDirectory);
         Assert.AreEqual(TimeSpan.FromSeconds(4.5), command.Timeout);
         Assert.AreEqual(3, command.Environment.Count);
         Assert.AreEqual("B", command.Environment["A"]);
@@ -459,7 +461,7 @@ public class AlvorSenseCommandLineTest
         var command = new AlvorSenseStartCommand(
             "game-1",
             "game.csproj",
-            "C:/repo",
+            TestWorkDir,
             new Dictionary<string, string> { ["A"] = "B" },
             TimeSpan.FromSeconds(5))
         {
@@ -473,7 +475,7 @@ public class AlvorSenseCommandLineTest
         Assert.AreEqual("game.csproj", manifest.Project);
         Assert.IsNull(manifest.Assembly);
         Assert.IsNull(manifest.EditableProject);
-        Assert.AreEqual("C:/repo", manifest.WorkingDirectory);
+        Assert.AreEqual(TestWorkDir, manifest.WorkingDirectory);
         Assert.AreEqual("B", manifest.Environment["A"]);
         CollectionAssert.AreEqual(new[] { "--flag", "value" }, manifest.Arguments);
         Assert.IsTrue(manifest.AllowAudio);

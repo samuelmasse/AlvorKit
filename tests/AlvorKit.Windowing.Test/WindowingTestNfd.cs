@@ -2,6 +2,7 @@ namespace AlvorKit;
 
 internal sealed class WindowingTestNfd : NfdNoop, IDisposable
 {
+    private static readonly string DefaultTestRoot = Path.Combine(Path.GetTempPath(), "nfd-test");
     private readonly nint error;
     private int pathIndex;
 
@@ -9,8 +10,12 @@ internal sealed class WindowingTestNfd : NfdNoop, IDisposable
 
     public NfdResult InitResult { get; set; } = NfdResult.Okay;
     public NfdResult DialogResult { get; set; } = NfdResult.Okay;
-    public string SinglePath { get; set; } = "C:/selected.rom";
-    public string[] Paths { get; set; } = ["C:/first.rom", "C:/second.rom"];
+    public string SinglePath { get; set; } = Path.Combine(DefaultTestRoot, "selected.rom");
+    public string[] Paths { get; set; } =
+    [
+        Path.Combine(DefaultTestRoot, "first.rom"),
+        Path.Combine(DefaultTestRoot, "second.rom"),
+    ];
     public string LastOperation { get; private set; } = string.Empty;
     public string? LastDefaultPath { get; private set; }
     public string? LastDefaultName { get; private set; }

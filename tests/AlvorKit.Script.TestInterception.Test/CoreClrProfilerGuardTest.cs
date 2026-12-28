@@ -77,7 +77,7 @@ public sealed class CoreClrProfilerGuardTest
                 Environment = new Dictionary<string, string?>
                 {
                     ["DOTNET_PROFILER"] = "{foreign}",
-                    ["CORECLR_PROFILER_PATH_64"] = @"C:\foreign\profiler.dll"
+                    ["CORECLR_PROFILER_PATH_64"] = Path.Combine(Path.GetTempPath(), "foreign", "profiler.dll")
                 }
             });
 

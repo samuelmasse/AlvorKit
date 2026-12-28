@@ -4,6 +4,8 @@ namespace AlvorKit;
 [TestClass]
 public class AlvorSenseProtocolTest
 {
+    private static readonly string TestWorkDir = Path.Combine(Path.GetTempPath(), "alvorsense-repo");
+
     /// <summary>Path helpers keep all session files underneath the shared session root.</summary>
     [TestMethod]
     public void Paths_ReturnExpectedSessionFiles()
@@ -335,7 +337,7 @@ public class AlvorSenseProtocolTest
         var manifest = new AlvorSenseSessionManifest(
             "game-1",
             "game.csproj",
-            "C:/repo",
+            TestWorkDir,
             new Dictionary<string, string> { ["CUSTOM"] = "1" })
         {
             Arguments = ["--fast-boot", "--seed", "7"],
@@ -357,7 +359,7 @@ public class AlvorSenseProtocolTest
         var manifest = new AlvorSenseSessionManifest(
             "game-1",
             "game.csproj",
-            "C:/repo",
+            TestWorkDir,
             new Dictionary<string, string>
             {
                 ["CUSTOM"] = "value",
@@ -387,7 +389,7 @@ public class AlvorSenseProtocolTest
         var manifest = new AlvorSenseSessionManifest(
             "game-1",
             null,
-            "C:/repo",
+            TestWorkDir,
             [])
         {
             Assembly = "bin/game.dll",

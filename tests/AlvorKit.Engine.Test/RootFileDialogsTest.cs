@@ -12,10 +12,11 @@ public sealed class RootFileDialogsTest
         var dialogs = new RootFileDialogs(host);
         var filter = new FileDialogFilter("NES ROM", "nes");
 
-        var result = dialogs.OpenFile([filter], "C:/roms");
+        var defaultPath = Path.Combine(Path.GetTempPath(), "roms");
+        var result = dialogs.OpenFile([filter], defaultPath);
 
         Assert.IsNull(result);
         CollectionAssert.AreEqual(new[] { filter }, host.Filters);
-        Assert.AreEqual("C:/roms", host.DefaultPath);
+        Assert.AreEqual(defaultPath, host.DefaultPath);
     }
 }

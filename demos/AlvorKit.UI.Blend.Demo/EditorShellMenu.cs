@@ -332,7 +332,7 @@ public class EditorShellMenu(RootBlendUi bl, EditorShellLayout layout)
                     .InnerSpacingV(metrics.StatusSpacing)
                     .PaddingV(metrics.StatusBarPadding);
 
-                TextLabel(status, "C:/Projects/AlvorKit/stress-scenes/sandbox", metrics.StatusBarHeight, false, false);
+                TextLabel(status, "stress-scenes/sandbox", metrics.StatusBarHeight, false, false);
                 TextLabel(status, "Selected: none", metrics.StatusBarHeight, false, false);
                 Spacer(status);
                 TextLabel(status, "Memory 418 MB", metrics.StatusBarHeight, false, false);

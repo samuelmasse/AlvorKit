@@ -3,13 +3,15 @@
     <PropertyGroup>
         <_AlvorRunSnapshotTargetsImported>true</_AlvorRunSnapshotTargetsImported>
         <_AlvorRunSnapshotKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_AlvorRunSnapshotKitRoot>
-        <_AlvorRunSnapshotProject>$([System.IO.Path]::GetFullPath('$(_AlvorRunSnapshotKitRoot)\scripts\AlvorKit.Script.RunSnapshot\AlvorKit.Script.RunSnapshot.csproj'))</_AlvorRunSnapshotProject>
+        <_AlvorRunSnapshotDir>$(_AlvorRunSnapshotKitRoot)\scripts\AlvorKit.Script.RunSnapshot</_AlvorRunSnapshotDir>
+        <_AlvorRunSnapshotProject>$([System.IO.Path]::GetFullPath('$(_AlvorRunSnapshotDir)\AlvorKit.Script.RunSnapshot.csproj'))</_AlvorRunSnapshotProject>
         <_AlvorRunSnapshotTrampolineDir>$([System.IO.Path]::GetFullPath('$(_AlvorRunSnapshotKitRoot)\build\trampoline'))</_AlvorRunSnapshotTrampolineDir>
 
         <_AlvorRunSnapshotIsWindows>$([MSBuild]::IsOSPlatform('Windows'))</_AlvorRunSnapshotIsWindows>
         <_AlvorRunSnapshotIsTest Condition="'$(IsTestProject)' == 'true'">true</_AlvorRunSnapshotIsTest>
         <_AlvorRunSnapshotIsTest Condition="'$(_AlvorRunSnapshotIsTest)' == ''">false</_AlvorRunSnapshotIsTest>
-        <_AlvorRunSnapshotIsExe Condition="'$(_AlvorRunSnapshotIsTest)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">true</_AlvorRunSnapshotIsExe>
+        <_AlvorRunSnapshotIsExe Condition="'$(_AlvorRunSnapshotIsTest)' != 'true'
+            and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">true</_AlvorRunSnapshotIsExe>
         <_AlvorRunSnapshotIsExe Condition="'$(_AlvorRunSnapshotIsExe)' == ''">false</_AlvorRunSnapshotIsExe>
 
         <_AlvorRunSnapshotEnabled Condition="'$(AlvorRunSnapshot)' != 'false'
@@ -53,9 +55,15 @@
         <PropertyGroup>
             <_AlvorRunSnapshotToolDll>@(_AlvorRunSnapshotTool)</_AlvorRunSnapshotToolDll>
             <_AlvorRunSnapshotOutDirTrimmed>$(TargetDir.TrimEnd('\'))</_AlvorRunSnapshotOutDirTrimmed>
+            <_AlvorSnapCmd>dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; snapshot --mode $(_AlvorRunSnapshotMode)</_AlvorSnapCmd>
+            <_AlvorSnapCmd>$(_AlvorSnapCmd) --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot;</_AlvorSnapCmd>
+            <_AlvorSnapCmd>$(_AlvorSnapCmd) --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot;</_AlvorSnapCmd>
+            <_AlvorSnapCmd>$(_AlvorSnapCmd) --output-type &quot;$(OutputType)&quot;</_AlvorSnapCmd>
+            <_AlvorSnapCmd>$(_AlvorSnapCmd) --apphost &quot;$(AppHostIntermediatePath)&quot;</_AlvorSnapCmd>
+            <_AlvorSnapCmd>$(_AlvorSnapCmd) --trampoline-dir &quot;$(_AlvorRunSnapshotTrampolineDir)&quot;</_AlvorSnapCmd>
         </PropertyGroup>
         <Exec Condition="'$(_AlvorRunSnapshotToolDll)' != ''"
-              Command="dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; snapshot --mode $(_AlvorRunSnapshotMode) --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot; --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot; --output-type &quot;$(OutputType)&quot; --apphost &quot;$(AppHostIntermediatePath)&quot; --trampoline-dir &quot;$(_AlvorRunSnapshotTrampolineDir)&quot;" />
+              Command="$(_AlvorSnapCmd)" />
     </Target>
 
     <Target Name="AlvorComputeRunCommand"
@@ -63,7 +71,8 @@
             Condition="'$(_AlvorRunSnapshotEnabled)' == 'true' and '$(_AlvorRunSnapshotIsExe)' == 'true' and Exists('$(TargetDir).current')">
         <PropertyGroup>
             <_AlvorCurrentSnapshotName>$([System.IO.File]::ReadAllText('$(TargetDir).current').Trim())</_AlvorCurrentSnapshotName>
-            <_AlvorCurrentSnapshotExe>$([System.IO.Path]::GetFullPath('$(TargetDir)..\$(_AlvorCurrentSnapshotName)\$(AssemblyName)$(_NativeExecutableExtension)'))</_AlvorCurrentSnapshotExe>
+            <_AlvorSnapExePath>$(TargetDir)..\$(_AlvorCurrentSnapshotName)\$(AssemblyName)$(_NativeExecutableExtension)</_AlvorSnapExePath>
+            <_AlvorCurrentSnapshotExe>$([System.IO.Path]::GetFullPath('$(_AlvorSnapExePath)'))</_AlvorCurrentSnapshotExe>
             <RunCommand Condition="'$(_AlvorCurrentSnapshotName)' != '' and Exists('$(_AlvorCurrentSnapshotExe)')">$(_AlvorCurrentSnapshotExe)</RunCommand>
         </PropertyGroup>
     </Target>
@@ -73,7 +82,8 @@
             Condition="'$(_AlvorRunSnapshotEnabled)' == 'true' and '$(_AlvorRunSnapshotIsTest)' == 'true' and Exists('$(TargetDir).current')">
         <PropertyGroup>
             <_AlvorCurrentTestSnapshotName>$([System.IO.File]::ReadAllText('$(TargetDir).current').Trim())</_AlvorCurrentTestSnapshotName>
-            <_AlvorCurrentTestSnapshotDll>$([System.IO.Path]::GetFullPath('$(TargetDir)..\$(_AlvorCurrentTestSnapshotName)\$(TargetFileName)'))</_AlvorCurrentTestSnapshotDll>
+            <_AlvorSnapTestPath>$(TargetDir)..\$(_AlvorCurrentTestSnapshotName)\$(TargetFileName)</_AlvorSnapTestPath>
+            <_AlvorCurrentTestSnapshotDll>$([System.IO.Path]::GetFullPath('$(_AlvorSnapTestPath)'))</_AlvorCurrentTestSnapshotDll>
             <TargetPath Condition="'$(_AlvorCurrentTestSnapshotName)' != '' and Exists('$(_AlvorCurrentTestSnapshotDll)')">$(_AlvorCurrentTestSnapshotDll)</TargetPath>
         </PropertyGroup>
     </Target>
@@ -84,9 +94,12 @@
         <PropertyGroup>
             <_AlvorRunSnapshotToolDll>@(_AlvorRunSnapshotTool)</_AlvorRunSnapshotToolDll>
             <_AlvorRunSnapshotOutDirTrimmed>$(TargetDir.TrimEnd('\'))</_AlvorRunSnapshotOutDirTrimmed>
+            <_AlvorCleanCmd>dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; clean</_AlvorCleanCmd>
+            <_AlvorCleanCmd>$(_AlvorCleanCmd) --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot;</_AlvorCleanCmd>
+            <_AlvorCleanCmd>$(_AlvorCleanCmd) --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot;</_AlvorCleanCmd>
         </PropertyGroup>
         <Exec Condition="'$(_AlvorRunSnapshotToolDll)' != '' and Exists('$(_AlvorRunSnapshotToolDll)')"
-              Command="dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; clean --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot; --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot;"
+              Command="$(_AlvorCleanCmd)"
               IgnoreExitCode="true" />
     </Target>
 

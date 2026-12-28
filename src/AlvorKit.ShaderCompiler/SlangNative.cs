@@ -311,11 +311,26 @@ internal static unsafe class SlangNative
         if (!string.IsNullOrWhiteSpace(vulkanSdk))
             yield return Path.Combine(vulkanSdk, "Bin");
 
-        if (Directory.Exists(@"C:\VulkanSDK"))
-        {
-            foreach (var sdkDir in Directory.GetDirectories(@"C:\VulkanSDK").OrderByDescending(static d => d, StringComparer.OrdinalIgnoreCase))
-                yield return Path.Combine(sdkDir, "Bin");
-        }
+        foreach (var binDir in EnumerateWindowsVulkanSdkBinDirs())
+            yield return binDir;
+    }
+
+    private static IEnumerable<string> EnumerateWindowsVulkanSdkBinDirs()
+    {
+        var systemRoot = Path.GetPathRoot(Environment.SystemDirectory);
+
+        if (string.IsNullOrEmpty(systemRoot))
+            yield break;
+
+        var sdkRoot = Path.Combine(systemRoot, "VulkanSDK");
+
+        if (!Directory.Exists(sdkRoot))
+            yield break;
+
+        var sdkDirs = Directory.GetDirectories(sdkRoot).OrderByDescending(static d => d, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var sdkDir in sdkDirs)
+            yield return Path.Combine(sdkDir, "Bin");
     }
 
     private static void PreloadSiblingLibraries(string loadedPath)
@@ -370,13 +385,13 @@ internal static unsafe class SlangNative
             }
         }
 
-        if (OperatingSystem.IsWindows() && Directory.Exists(@"C:\VulkanSDK"))
+        if (OperatingSystem.IsWindows())
         {
-            foreach (var sdkDir in Directory.GetDirectories(@"C:\VulkanSDK").OrderByDescending(static d => d, StringComparer.OrdinalIgnoreCase))
+            foreach (var binDir in EnumerateWindowsVulkanSdkBinDirs())
             {
                 foreach (var name in names)
                 {
-                    var path = Path.Combine(sdkDir, "Bin", name);
+                    var path = Path.Combine(binDir, name);
 
                     if (File.Exists(path))
                         yield return path;

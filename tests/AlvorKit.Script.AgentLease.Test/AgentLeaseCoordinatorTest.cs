@@ -6,6 +6,7 @@ public sealed class AgentLeaseCoordinatorTest
 {
     /// <summary>Shared starting timestamp for deterministic lease fixtures.</summary>
     private static readonly DateTimeOffset StartTime = new(2026, 6, 15, 18, 0, 0, TimeSpan.Zero);
+    private static readonly string TestRepoRoot = Path.Combine(Path.GetTempPath(), "agent-lease-repo");
 
     /// <summary>Start creates a lease JSON file with normalized paths and default expiration.</summary>
     [TestMethod]
@@ -63,7 +64,7 @@ public sealed class AgentLeaseCoordinatorTest
         var repository = new AgentLeaseRepository(workspace.Root);
         var command = new AgentLeaseCommand(
             AgentLeaseCommandKind.Start,
-            "C:/repo",
+            TestRepoRoot,
             "codex-a",
             "Run formatter",
             "format",
@@ -126,7 +127,7 @@ public sealed class AgentLeaseCoordinatorTest
 
         var command = new AgentLeaseCommand(
             AgentLeaseCommandKind.Touch,
-            "C:/repo",
+            TestRepoRoot,
             "codex-a",
             null,
             null,
@@ -363,7 +364,7 @@ public sealed class AgentLeaseCoordinatorTest
         IReadOnlyList<string>? paths = null,
         string? reason = null,
         bool includeStale = false) =>
-        new(kind, "C:/repo", agent, task, mode, paths ?? [], null, reason, AgentLeaseCommand.DefaultTimeout, includeStale);
+        new(kind, TestRepoRoot, agent, task, mode, paths ?? [], null, reason, AgentLeaseCommand.DefaultTimeout, includeStale);
 
     /// <summary>Builds a lease fixture with active defaults.</summary>
     private static AgentLease Lease(
