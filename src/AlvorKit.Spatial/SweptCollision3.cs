@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>Continuous swept sphere and capsule contact tests against convex 3D triangles.</summary>
+/// <summary>Continuous swept sphere and capsule contact and depenetration tests against 3D triangles.</summary>
 public static class SweptCollision3
 {
     private const int MaxIterations = 16;
@@ -37,9 +37,9 @@ public static class SweptCollision3
         {
             var offset = motion * fraction;
             var line = new Segment3(spine.Start + offset, spine.End + offset);
-            var separation = CapsuleTriangleSeparation(triangle, line);
+            var separation = TriangleDepenetration3.CapsuleTriangleSeparation(triangle, line);
             var length = separation.Length;
-            var normal = length > MinEpsilon ? separation / length : triangle.Normal;
+            var normal = ResolveNormal(triangle, separation, length, motion);
             var approach = -Vec3.Dot(motion, normal);
 
             if (approach <= MinEpsilon)
@@ -79,7 +79,7 @@ public static class SweptCollision3
             var current = center + (motion * fraction);
             var separation = current - triangle.ClosestPoint(current);
             var length = separation.Length;
-            var normal = length > MinEpsilon ? separation / length : triangle.Normal;
+            var normal = ResolveNormal(triangle, separation, length, motion);
             var approach = -Vec3.Dot(motion, normal);
 
             if (approach <= MinEpsilon)
@@ -103,25 +103,38 @@ public static class SweptCollision3
         return false;
     }
 
-    private static Vec3 CapsuleTriangleSeparation(Triangle3 triangle, Segment3 spine)
-    {
-        var nearest = spine.Start - triangle.ClosestPoint(spine.Start);
-        KeepShortest(ref nearest, spine.End - triangle.ClosestPoint(spine.End));
-        KeepSegmentEdge(spine, triangle.A, triangle.B, ref nearest);
-        KeepSegmentEdge(spine, triangle.B, triangle.C, ref nearest);
-        KeepSegmentEdge(spine, triangle.C, triangle.A, ref nearest);
-        return nearest;
-    }
+    /// <summary>Computes the shortest separation vector pushing an overlapping sphere out of <paramref name="triangle"/>.</summary>
+    public static bool TryDepenetrateSphere(Triangle3 triangle, Vec3 center, float radius, out Vec3 pushout) =>
+        TriangleDepenetration3.TryDepenetrateSphere(triangle, center, radius, out pushout);
 
-    private static void KeepSegmentEdge(Segment3 spine, Vec3 a, Vec3 b, ref Vec3 nearest)
-    {
-        var (onSpine, onEdge) = spine.ClosestPoints(new(a, b));
-        KeepShortest(ref nearest, onSpine - onEdge);
-    }
+    /// <summary>Computes a separation vector pushing an overlapping or piercing capsule out of <paramref name="triangle"/>.</summary>
+    public static bool TryDepenetrateCapsule(Triangle3 triangle, Segment3 spine, float radius, out Vec3 pushout) =>
+        TriangleDepenetration3.TryDepenetrateCapsule(triangle, spine, radius, out pushout);
 
-    private static void KeepShortest(ref Vec3 nearest, Vec3 candidate)
+    /// <summary>Iteratively resolves sphere overlap against <paramref name="triangles"/> using deepest-first projection.</summary>
+    public static bool DepenetrateSphere(
+        ReadOnlySpan<Triangle3> triangles,
+        Vec3 center,
+        float radius,
+        int maxIterations,
+        out Vec3 correction) =>
+        TriangleDepenetration3.DepenetrateSphere(triangles, center, radius, maxIterations, out correction);
+
+    /// <summary>Iteratively resolves capsule overlap against <paramref name="triangles"/> using deepest-first projection.</summary>
+    public static bool DepenetrateCapsule(
+        ReadOnlySpan<Triangle3> triangles,
+        Segment3 spine,
+        float radius,
+        int maxIterations,
+        out Vec3 correction) =>
+        TriangleDepenetration3.DepenetrateCapsule(triangles, spine, radius, maxIterations, out correction);
+
+    private static Vec3 ResolveNormal(Triangle3 triangle, Vec3 separation, float length, Vec3 motion)
     {
-        if (candidate.LengthSquared < nearest.LengthSquared)
-            nearest = candidate;
+        if (length > MinEpsilon)
+            return separation / length;
+
+        var normal = triangle.Normal;
+        return Vec3.Dot(motion, normal) > 0f ? -normal : normal;
     }
 }
