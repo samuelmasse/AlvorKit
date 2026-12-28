@@ -48,6 +48,13 @@ Do not assume another sibling game repository exists.
   support KBM and laptop trackpads; controllers are opt-in per genre. Display
   live bindings via `RootInputPrompts`. Read
   `../AlvorKit/docs/AgentRules/InputAndControls.md` before changing input.
+- **Config TOML style:** All user and runtime configuration TOML files
+  (`Window.toml`, `Controls.toml`, `Settings.toml`, and any game-specific config
+  TOMLs) use PascalCase filenames, section headers, and keys—never `snake_case`.
+  Match `WindowConfigStore` and `InputConfigTomlGuide`: include a plain-English
+  top header (how to edit, apply, and reset), inline `#` comments explaining
+  keys/groups, and a `# Reference:` section at the bottom. Generate missing
+  config TOMLs atomically on boot while keeping headless tests isolated.
 - **CORE-LANGUAGE-001:** Whenever repository-owned prose, identifiers, labels,
   or diagnostics use English, use American English exclusively. Preserve exact
   externally owned identifiers and verbatim quotations. The established

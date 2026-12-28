@@ -70,8 +70,10 @@ Route all player-facing gameplay, menu, camera, tool, debug, and opt-in engine
 actions through `AlvorKit.Input` (`RootInputActions`), not hardcoded raw
 `RootKeyboard`/`RootMouse` checks. Persist release game configs and saves under
 `Documents/My Games/<Game>/` via `GameUserPaths` (`WindowConfigSetup`,
-`InputConfigSetup`); keep `.Dev` launchers and demos defaults-only. Always
-support KBM and laptop trackpads; controllers are opt-in per genre. Read
+`InputConfigSetup`); keep `.Dev` launchers and demos defaults-only. User/runtime
+config TOMLs use PascalCase filenames, sections, and keys (never `snake_case`),
+header/key `#` comments + bottom `# Reference:`, and atomic boot generation.
+Always support KBM and laptop trackpads; controllers are opt-in per genre. Read
 `docs/AgentRules/InputAndControls.md` before changing input or bindings.
 
 ### CORE-LANGUAGE-001: American English
