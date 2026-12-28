@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-/// <summary>A reusable playback voice bound to an <see cref="AudioMixer"/> with streaming, 3D spatialization, and pan.</summary>
+/// <summary>A reusable playback voice bound to an <see cref="AudioMixer"/> with streaming, 3D spatialization, fades, and pan.</summary>
 public unsafe class AudioVoice : IDisposable
 {
     private readonly Ma ma;
@@ -45,7 +45,14 @@ public unsafe class AudioVoice : IDisposable
     {
         Stop();
         registeredName = files.Register(opener, extension);
-        return TryStartPath(registeredName, options, out error);
+
+        if (!AudioVoiceOptions.TryStartPath(ma, engine, files, registeredName, options, out sound, out error))
+        {
+            Stop();
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>Attempts to start streaming encoded audio bytes in memory (WAV, MP3, OGG, FLAC).</summary>
@@ -56,7 +63,7 @@ public unsafe class AudioVoice : IDisposable
     public bool TryPlayFile(string path, AudioPlayOptions options, out string error)
     {
         Stop();
-        return TryStartPath(path, options, out error);
+        return AudioVoiceOptions.TryStartPath(ma, engine, files, path, options, out sound, out error);
     }
 
     /// <summary>Pauses or resumes playback, throwing on backend failure.</summary>
@@ -154,6 +161,33 @@ public unsafe class AudioVoice : IDisposable
             ma.SoundSetRolloff(sound, rolloff);
     }
 
+    /// <summary>Sets the distance attenuation curve for 3D spatialization.</summary>
+    public void SetAttenuationModel(MaAttenuationModel model)
+    {
+        if (sound != null)
+            ma.SoundSetAttenuationModel(sound, model);
+    }
+
+    /// <summary>Gets the current playback cursor position in seconds, or 0 when stopped.</summary>
+    public float GetCursorSeconds() => AudioVoiceOptions.GetCursorSeconds(ma, sound);
+
+    /// <summary>Fades linear volume from <paramref name="startVolume"/> (-1 for current) over milliseconds.</summary>
+    public void SetFade(float startVolume, float endVolume, ulong durationMilliseconds)
+    {
+        if (sound != null)
+            ma.SoundSetFadeInMilliseconds(sound, startVolume, endVolume, durationMilliseconds);
+    }
+
+    /// <summary>Fades linear volume from the current level to <paramref name="endVolume"/> over milliseconds.</summary>
+    public void SetFade(float endVolume, ulong durationMilliseconds) => SetFade(-1f, endVolume, durationMilliseconds);
+
+    /// <summary>Fades linear volume from <paramref name="startVolume"/> (-1 for current) over PCM frames.</summary>
+    public void SetFadeFrames(float startVolume, float endVolume, ulong durationFrames)
+    {
+        if (sound != null)
+            ma.SoundSetFadeInPcmFrames(sound, startVolume, endVolume, durationFrames);
+    }
+
     /// <summary>Stops playback and releases the native sound handle and registered VFS entry.</summary>
     public void Stop()
     {
@@ -175,74 +209,4 @@ public unsafe class AudioVoice : IDisposable
 
     /// <summary>Stops the voice and frees its native handle idempotently.</summary>
     public void Dispose() => Stop();
-
-    private bool TryStartPath(string pathText, AudioPlayOptions options, out string error)
-    {
-        if (engine == null)
-        {
-            Stop();
-            error = "Audio mixer is not open.";
-            return false;
-        }
-
-        var config = ma.SoundConfigInit2(engine);
-        var flags = MaSoundFlags.SoundFlagStream;
-
-        if (!options.Spatialize)
-            flags |= MaSoundFlags.SoundFlagNoSpatialization;
-
-        if (options.Loop)
-            flags |= MaSoundFlags.SoundFlagLooping;
-
-        config.Flags = (uint)flags;
-
-        if (options.Bus != null && options.Bus.Handle != null)
-            config.PInitialAttachment = (nint)options.Bus.Handle;
-
-        if (options.Loop)
-        {
-            if (options.LoopStartFrame > 0)
-                config.LoopPointBegInPCMFrames = (ulong)options.LoopStartFrame;
-
-            if (options.RangeEndFrame > 0)
-                config.LoopPointEndInPCMFrames = (ulong)options.RangeEndFrame;
-        }
-        else if (options.RangeEndFrame > 0)
-            config.RangeEndInPCMFrames = (ulong)options.RangeEndFrame;
-
-        var path = Marshal.StringToCoTaskMemUTF8(pathText);
-        config.PFilePath = path;
-        var storage = (MaSound*)NativeMemory.AllocZeroed((nuint)sizeof(MaSound));
-        var result = ma.SoundInitEx(engine, &config, storage);
-        Marshal.FreeCoTaskMem(path);
-
-        if (result != MaResult.Success)
-        {
-            NativeMemory.Free(storage);
-            Stop();
-            error = files.Failure ?? AudioMixer.FormatError(result, "open audio stream");
-            return false;
-        }
-
-        sound = storage;
-        ma.SoundSetVolume(sound, options.Volume);
-
-        if (!options.Spatialize && options.Pan != 0f)
-            ma.SoundSetPan(sound, options.Pan);
-
-        if (options.Pitch != 1f)
-            ma.SoundSetPitch(sound, options.Pitch);
-
-        result = ma.SoundStart(sound);
-
-        if (result != MaResult.Success)
-        {
-            Stop();
-            error = AudioMixer.FormatError(result, "start audio stream");
-            return false;
-        }
-
-        error = "";
-        return true;
-    }
 }

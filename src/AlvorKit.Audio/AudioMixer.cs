@@ -18,16 +18,12 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
 
     /// <summary>Gets the configured output sample rate in Hz.</summary>
     public int SampleRate => sampleRate;
-
     /// <summary>Gets the configured output channel count.</summary>
     public int Channels => channels;
-
     /// <summary>Gets whether the mixer engine has been initialized.</summary>
     public bool IsOpen => engine != null;
-
     /// <summary>Gets whether the mixer is running without an audio output device.</summary>
     public bool Silent => engine != null && ma.EngineGetDevice(engine) == null;
-
     /// <summary>Gets the first background stream failure recorded, if any.</summary>
     public string? Failure => files.Failure;
 
@@ -104,6 +100,25 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
 
     /// <summary>Creates a voice bound to this mixer.</summary>
     public AudioVoice CreateVoice() => new(ma, engine, files);
+
+    /// <summary>Creates a live float32 PCM ring-buffered voice with default one-shot gain.</summary>
+    public AudioPcmVoice CreatePcmVoice(int sourceSampleRate, int sourceChannels, int capacityFrames) =>
+        CreatePcmVoice(sourceSampleRate, sourceChannels, capacityFrames, AudioPlayOptions.OneShot(1f));
+
+    /// <summary>Creates a live float32 PCM ring-buffered voice bound to this mixer, throwing on failure.</summary>
+    public AudioPcmVoice CreatePcmVoice(int sourceSampleRate, int sourceChannels, int capacityFrames, AudioPlayOptions options)
+    {
+        if (!TryCreatePcmVoice(sourceSampleRate, sourceChannels, capacityFrames, options, out var voice, out var error))
+            throw new InvalidDataException(error);
+
+        return voice;
+    }
+
+    /// <summary>Attempts to create a live float32 PCM ring-buffered voice bound to this mixer.</summary>
+    public bool TryCreatePcmVoice(
+        int sourceSampleRate, int sourceChannels, int capacityFrames, AudioPlayOptions options,
+        [NotNullWhen(true)] out AudioPcmVoice? voice, out string error) =>
+        AudioPcmVoice.TryCreate(ma, engine, sourceSampleRate, sourceChannels, capacityFrames, options, out voice, out error);
 
     /// <summary>Creates a top-level sub-mix bus, throwing on failure.</summary>
     public AudioBus CreateBus() => CreateBus(null);
