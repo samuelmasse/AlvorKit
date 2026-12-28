@@ -78,18 +78,23 @@ Always support KBM and laptop trackpads; controllers are opt-in per genre. Read
 
 ### CORE-LANGUAGE-001: American English
 
-Whenever repository-owned prose, identifiers, labels, or diagnostics use
-English, use American English exclusively. Preserve exact externally owned
-identifiers and verbatim quotations. The established `Maths` package, project,
-API, and documentation terminology is the sole repository-owned exception.
+Use American English in repository-owned prose, identifiers, labels, and
+diagnostics (preserving external identifiers and `Maths`).
+
+### CORE-PORTABLE-001: Machine portability and scoped config
+
+Never commit hardcoded absolute paths (drive paths, UNC paths, `/home/<user>`,
+`/Users/<user>`), raw `"My Games"` joins, or raw `Environment.GetEnvironmentVariable`
+reads in game `src/`. Use `GameUserPaths`, `SteamLibraryLocator`, and
+`AlvorKit.Config` (`ConfigBuilder`, `GameLauncher`, `TomlConfigStore<T>`). For
+concurrent agent builds, serialize via `scripts/AlvorKit.Script.Build`
+(`Local\AlvorBuildLock`). Read `docs/AgentRules/PortabilityAndConfig.md`.
 
 ### SOLUTION-GENERATED-001: Generated repository solutions
 
-Each repository, including AlvorKit, has one buildable, gitignored
-`<checkout-name>.slnx`. Generate it with `AlvorKit.Script.Solution`; never
-hand-edit or commit solutions.
-Edit project files and references to change membership, then regenerate before
-solution-based commands. Do not assume a watcher is running. See `docs/Solutions.md`.
+Each repository has one buildable, gitignored `<checkout-name>.slnx` generated
+by `AlvorKit.Script.Solution`; never hand-edit or commit solutions. See
+`docs/Solutions.md`.
 
 ## Approval And Authorization Gates
 
@@ -110,17 +115,11 @@ explicitly approves every gate's exact API and scope.
 
 ## Working Mode And Commit Mode
 
-Use **Working Mode** by default. Make the requested change or investigation;
-run targeted builds, tests, visual checks, or generated-output checks when they
-help the task. Do not create leases, run broad lint/coverage/test gates, stage,
-commit, push, open a PR, or call work commit-ready unless the user asks. Report
-normally expected Commit Mode checks that were skipped.
-
-Use **Commit Mode** only when the user explicitly asks for cleanup, final
-verification, staging, committing, pushing, a PR, or commit readiness. Inventory
-the intended scope and diffs, preserve concurrent work, stage only explicit
-paths, recheck the staged diff, and avoid broad commands such as `git add .`.
-Read `docs/AgentCoordination.md` when lease-backed coordination is requested.
+Use **Working Mode** by default: make requested changes and run targeted
+builds/tests/checks; skip leases, broad lint/coverage, staging, or commits
+unless asked, and report skipped Commit Mode checks. Use **Commit Mode** only
+when explicitly requested: audit diffs, preserve concurrent work, stage
+explicit paths, and read `docs/AgentCoordination.md` for leases.
 
 ## Policy Router
 
@@ -137,6 +136,8 @@ Read these policies when any listed trigger matches:
   cellular fields, fractals, domain warping, or noise sampling.
 - `docs/AgentRules/InputAndControls.md`: input actions, control bindings,
   `Controls.toml`, `GameUserPaths`, gamepads, hotkeys, or prompts.
+- `docs/AgentRules/PortabilityAndConfig.md`: paths, retail discovery,
+  `GameUserPaths`, env vars, CLI flags, `Config.toml`, or build isolation.
 - `docs/AgentRules/ProjectsAndDependencies.md`: solution generation, new
   or reorganized projects, package references, launchable projects, DI scopes,
   ECS, GL ownership, maths, or menus.
@@ -159,11 +160,7 @@ Read the closest scoped instructions under `src/`, `scripts/`, `demos/`,
 
 - Use `scripts/AlvorKit.Script.AlvorSense` and read `docs/AlvorSense.md` for
   engine-native visual automation.
-- Read `docs/AlvorBridge.md` and `docs/AgentLiveDevelopment.md` before using
-  AlvorBridge inspection, scoped C# eval, frozen inspection, or Debug hot
-  patching. Never expose capability tokens in logs or tracked files.
-- Read `docs/GeneratedOutputChecks.md` when generated-output review applies.
-- Read `docs/AgentVerification.md` for lint, timing, coverage, and artifacts.
-- Sibling game repositories route to `docs/GameRepositoryInstructions.md` and
-  keep game-specific invariants in their own root file. Do not assume another
-  sibling game exists.
+- Read `docs/AlvorBridge.md` and `docs/AgentLiveDevelopment.md` for AlvorBridge
+  live inspection/patching; never expose capability tokens.
+- Read `docs/GeneratedOutputChecks.md` and `docs/AgentVerification.md` for checks.
+- Sibling game repos route to `docs/GameRepositoryInstructions.md`.

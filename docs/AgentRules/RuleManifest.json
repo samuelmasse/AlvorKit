@@ -9,6 +9,7 @@
     "CORE-FALLBACK-001",
     "CORE-NOISE-001",
     "CORE-INPUT-001",
+    "CORE-PORTABLE-001",
     "SOLUTION-GENERATED-001",
     "FACADE-API-001",
     "HASH-EXTEND-001",
@@ -19,6 +20,7 @@
     { "id": "CORE-FALLBACK-001", "strength": "invariant", "owner": "AGENTS.md" },
     { "id": "CORE-NOISE-001", "strength": "invariant", "owner": "AGENTS.md" },
     { "id": "CORE-INPUT-001", "strength": "invariant", "owner": "docs/AgentRules/InputAndControls.md" },
+    { "id": "CORE-PORTABLE-001", "strength": "invariant", "owner": "docs/AgentRules/PortabilityAndConfig.md" },
     { "id": "SOLUTION-GENERATED-001", "strength": "invariant", "owner": "docs/AgentRules/ProjectsAndDependencies.md" },
     { "id": "FACADE-API-001", "strength": "approval-gate", "owner": "docs/AgentRules/Facades.md" },
     { "id": "HASH-EXTEND-001", "strength": "approval-gate", "owner": "docs/AgentRules/Hashing.md" },
@@ -68,6 +70,12 @@
       "path": "docs/AgentRules/InputAndControls.md",
       "strength": "invariant",
       "triggers": ["input", "controls", "keybinding", "gamepad", "controller", "Controls.toml", "hotkey", "rebind", "prompts", "trackpad"]
+    },
+    {
+      "id": "PORTABILITY",
+      "path": "docs/AgentRules/PortabilityAndConfig.md",
+      "strength": "invariant",
+      "triggers": ["paths", "GameUserPaths", "SteamLibraryLocator", "Config.toml", "CLI", "env vars", "build locks"]
     },
     {
       "id": "PROJECTS",

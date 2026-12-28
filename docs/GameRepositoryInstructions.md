@@ -30,35 +30,28 @@ Do not assume another sibling game repository exists.
 - **CORE-FALLBACK-001:** Implement one correct design for the supported
   contract. Do not add slower, legacy, approximate, reduced-fidelity,
   best-effort, default-result, retry, stale, or partial fallback paths.
-- **CORE-NOISE-001:** When coherent procedural noise is appropriate, use
-  AlvorKit's typed `FnGraph` capability. Game code must constructor-inject and
-  use `FnGraph` and `FnGraphNode`; never inject, receive, store, or call raw
-  `Fn`, manage raw `FnNode` handles, or own runtime metadata tables. Raw `Fn`
-  is restricted to AlvorKit's generated bindings and backends, graph-wrapper
-  implementation, and dedicated binding or parity verification. Do not replace
-  FastNoise2 with hand-written equations that imitate noise. If `FnGraph` is
-  insufficient, identify the concrete wrapper gap and ask. Read
-  `../AlvorKit/docs/AgentRules/FastNoise2.md` before choosing or configuring
-  noise nodes.
-- **CORE-INPUT-001:** Route all player-facing gameplay, menu, camera, tool,
-  debug, and opt-in engine actions through `AlvorKit.Input` (`RootInputActions`),
-  never raw `RootKeyboard`/`RootMouse` checks. Persist release game settings and
-  saves in `Documents/My Games/<Game>/` via `GameUserPaths` (`WindowConfigSetup`,
-  `InputConfigSetup`); omit both in `.Dev` so dev runs stay defaults-only. Always
-  support KBM and laptop trackpads; controllers are opt-in per genre. Display
-  live bindings via `RootInputPrompts`. Read
-  `../AlvorKit/docs/AgentRules/InputAndControls.md` before changing input.
-- **Config TOML style:** All user and runtime configuration TOML files
-  (`Window.toml`, `Controls.toml`, `Settings.toml`, and any game-specific config
-  TOMLs) use PascalCase filenames, section headers, and keys—never `snake_case`.
-  Match `WindowConfigStore` and `InputConfigTomlGuide`: include a plain-English
-  top header (how to edit, apply, and reset), inline `#` comments explaining
-  keys/groups, and a `# Reference:` section at the bottom. Generate missing
-  config TOMLs atomically on boot while keeping headless tests isolated.
-- **CORE-LANGUAGE-001:** Whenever repository-owned prose, identifiers, labels,
-  or diagnostics use English, use American English exclusively. Preserve exact
-  externally owned identifiers and verbatim quotations. The established
-  AlvorKit `Maths` terminology is the sole repository-owned exception.
+- **CORE-NOISE-001:** Use AlvorKit's typed `FnGraph` / `FnGraphNode` via
+  constructor injection for coherent procedural noise. Never inject, store, or
+  call raw `Fn` / `FnNode` in game code or imitate noise with hand-written
+  equations. Read `../AlvorKit/docs/AgentRules/FastNoise2.md` first.
+- **CORE-INPUT-001:** Route player-facing gameplay, menu, camera, tool, debug,
+  and engine actions through `AlvorKit.Input` (`RootInputActions`), never raw
+  `RootKeyboard`/`RootMouse`. Persist release settings/saves in
+  `Documents/My Games/<Game>/` via `GameUserPaths` (`WindowConfigSetup`,
+  `InputConfigSetup`), omitting both in `.Dev`. Support KBM and trackpads;
+  controllers are opt-in. Read `../AlvorKit/docs/AgentRules/InputAndControls.md`.
+- **Config TOML style:** All user/runtime TOML files (`Window.toml`,
+  `Controls.toml`, `Settings.toml`, etc.) use PascalCase filenames, sections,
+  and keys (never `snake_case`), plain-English top header, inline `#` comments,
+  bottom `# Reference:` section, and atomic boot generation (`TomlConfigStore<T>`).
+- **CORE-PORTABLE-001:** Never hardcode absolute paths, raw `"My Games"`
+  joins, or raw `Environment.GetEnvironmentVariable` reads in game `src/`. Use
+  injected `GameUserPaths`, `SteamLibraryLocator`, and `AlvorKit.Config`
+  (`ConfigBuilder`, `GameLauncher`, `TomlConfigStore<T>`). Serialize concurrent
+  builds via `../AlvorKit/scripts/AlvorKit.Script.Build` (`Local\AlvorBuildLock`).
+  Read `../AlvorKit/docs/AgentRules/PortabilityAndConfig.md`.
+- **CORE-LANGUAGE-001:** Use American English in repository-owned prose,
+  identifiers, labels, and diagnostics (preserving external names and `Maths`).
 - **SOLUTION-GENERATED-001:** Each repository has one buildable, gitignored
   `<checkout-name>.slnx`. Generate it with `AlvorKit.Script.Solution`; never
   hand-edit or commit solutions. Edit project files and references to change
@@ -132,6 +125,8 @@ Read all matching documents before design:
   graphs, terrain, cellular fields, fractals, domain warping, or sampling.
 - `../AlvorKit/docs/AgentRules/InputAndControls.md`: input actions, bindings,
   `Controls.toml`, `GameUserPaths`, gamepads, hotkeys, prompts, or trackpads.
+- `../AlvorKit/docs/AgentRules/PortabilityAndConfig.md`: paths, retail game
+  discovery, `GameUserPaths`, env vars, CLI options, `Config.toml`, or builds.
 - `../AlvorKit/docs/AgentRules/ProjectsAndDependencies.md`: solution generation,
   project creation or reorganization, references, package roles,
   scopes, ECS, GL, maths, and menus.

@@ -1,0 +1,93 @@
+<Project Condition="'$(_AlvorRunSnapshotTargetsImported)' != 'true'">
+
+    <PropertyGroup>
+        <_AlvorRunSnapshotTargetsImported>true</_AlvorRunSnapshotTargetsImported>
+        <_AlvorRunSnapshotKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_AlvorRunSnapshotKitRoot>
+        <_AlvorRunSnapshotProject>$([System.IO.Path]::GetFullPath('$(_AlvorRunSnapshotKitRoot)\scripts\AlvorKit.Script.RunSnapshot\AlvorKit.Script.RunSnapshot.csproj'))</_AlvorRunSnapshotProject>
+        <_AlvorRunSnapshotTrampolineDir>$([System.IO.Path]::GetFullPath('$(_AlvorRunSnapshotKitRoot)\build\trampoline'))</_AlvorRunSnapshotTrampolineDir>
+
+        <_AlvorRunSnapshotIsWindows>$([MSBuild]::IsOSPlatform('Windows'))</_AlvorRunSnapshotIsWindows>
+        <_AlvorRunSnapshotIsTest Condition="'$(IsTestProject)' == 'true'">true</_AlvorRunSnapshotIsTest>
+        <_AlvorRunSnapshotIsTest Condition="'$(_AlvorRunSnapshotIsTest)' == ''">false</_AlvorRunSnapshotIsTest>
+        <_AlvorRunSnapshotIsExe Condition="'$(_AlvorRunSnapshotIsTest)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">true</_AlvorRunSnapshotIsExe>
+        <_AlvorRunSnapshotIsExe Condition="'$(_AlvorRunSnapshotIsExe)' == ''">false</_AlvorRunSnapshotIsExe>
+
+        <_AlvorRunSnapshotEnabled Condition="'$(AlvorRunSnapshot)' != 'false'
+            and '$(_AlvorRunSnapshotIsWindows)' == 'true'
+            and '$(DesignTimeBuild)' != 'true'
+            and '$(DeployOnBuild)' != 'true'
+            and '$(PublishSingleFile)' != 'true'
+            and '$(SelfContained)' != 'true'
+            and '$(MSBuildProjectFullPath)' != '$(_AlvorRunSnapshotProject)'
+            and ('$(_AlvorRunSnapshotIsExe)' == 'true' or '$(_AlvorRunSnapshotIsTest)' == 'true')">true</_AlvorRunSnapshotEnabled>
+        <_AlvorRunSnapshotEnabled Condition="'$(_AlvorRunSnapshotEnabled)' == ''">false</_AlvorRunSnapshotEnabled>
+        <_AlvorRunSnapshotMode Condition="'$(_AlvorRunSnapshotIsTest)' == 'true'">test</_AlvorRunSnapshotMode>
+        <_AlvorRunSnapshotMode Condition="'$(_AlvorRunSnapshotMode)' == ''">exe</_AlvorRunSnapshotMode>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(_AlvorRunSnapshotEnabled)' == 'true'">
+        <ProjectReference Include="$(_AlvorRunSnapshotProject)"
+                          ReferenceOutputAssembly="false"
+                          OutputItemType="_AlvorRunSnapshotTool"
+                          Private="false"
+                          PrivateAssets="all"
+                          ExcludeAssets="all"
+                          SkipGetTargetFrameworkProperties="true"
+                          GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework" />
+    </ItemGroup>
+
+    <Target Name="AlvorSuppressAppHostOutDirCopy"
+            AfterTargets="_ComputeNETCoreBuildOutputFiles"
+            BeforeTargets="AssignTargetPaths"
+            Condition="'$(_AlvorRunSnapshotEnabled)' == 'true' and '$(_AlvorRunSnapshotIsExe)' == 'true' and '$(AppHostIntermediatePath)' != ''">
+        <ItemGroup>
+            <None Update="$(AppHostIntermediatePath)">
+                <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+            </None>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="AlvorCreateRunSnapshot"
+            AfterTargets="Build"
+            Condition="'$(_AlvorRunSnapshotEnabled)' == 'true'">
+        <PropertyGroup>
+            <_AlvorRunSnapshotToolDll>@(_AlvorRunSnapshotTool)</_AlvorRunSnapshotToolDll>
+            <_AlvorRunSnapshotOutDirTrimmed>$(TargetDir.TrimEnd('\'))</_AlvorRunSnapshotOutDirTrimmed>
+        </PropertyGroup>
+        <Exec Condition="'$(_AlvorRunSnapshotToolDll)' != ''"
+              Command="dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; snapshot --mode $(_AlvorRunSnapshotMode) --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot; --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot; --output-type &quot;$(OutputType)&quot; --apphost &quot;$(AppHostIntermediatePath)&quot; --trampoline-dir &quot;$(_AlvorRunSnapshotTrampolineDir)&quot;" />
+    </Target>
+
+    <Target Name="AlvorComputeRunCommand"
+            AfterTargets="ComputeRunArguments"
+            Condition="'$(_AlvorRunSnapshotEnabled)' == 'true' and '$(_AlvorRunSnapshotIsExe)' == 'true' and Exists('$(TargetDir).current')">
+        <PropertyGroup>
+            <_AlvorCurrentSnapshotName>$([System.IO.File]::ReadAllText('$(TargetDir).current').Trim())</_AlvorCurrentSnapshotName>
+            <_AlvorCurrentSnapshotExe>$([System.IO.Path]::GetFullPath('$(TargetDir)..\$(_AlvorCurrentSnapshotName)\$(AssemblyName)$(_NativeExecutableExtension)'))</_AlvorCurrentSnapshotExe>
+            <RunCommand Condition="'$(_AlvorCurrentSnapshotName)' != '' and Exists('$(_AlvorCurrentSnapshotExe)')">$(_AlvorCurrentSnapshotExe)</RunCommand>
+        </PropertyGroup>
+    </Target>
+
+    <Target Name="AlvorRedirectVSTestToSnapshot"
+            BeforeTargets="_TestRunStart;ShowCallOfVSTestTaskWithParameter"
+            Condition="'$(_AlvorRunSnapshotEnabled)' == 'true' and '$(_AlvorRunSnapshotIsTest)' == 'true' and Exists('$(TargetDir).current')">
+        <PropertyGroup>
+            <_AlvorCurrentTestSnapshotName>$([System.IO.File]::ReadAllText('$(TargetDir).current').Trim())</_AlvorCurrentTestSnapshotName>
+            <_AlvorCurrentTestSnapshotDll>$([System.IO.Path]::GetFullPath('$(TargetDir)..\$(_AlvorCurrentTestSnapshotName)\$(TargetFileName)'))</_AlvorCurrentTestSnapshotDll>
+            <TargetPath Condition="'$(_AlvorCurrentTestSnapshotName)' != '' and Exists('$(_AlvorCurrentTestSnapshotDll)')">$(_AlvorCurrentTestSnapshotDll)</TargetPath>
+        </PropertyGroup>
+    </Target>
+
+    <Target Name="AlvorCleanRunSnapshots"
+            AfterTargets="CoreClean"
+            Condition="'$(_AlvorRunSnapshotEnabled)' == 'true'">
+        <PropertyGroup>
+            <_AlvorRunSnapshotToolDll>@(_AlvorRunSnapshotTool)</_AlvorRunSnapshotToolDll>
+            <_AlvorRunSnapshotOutDirTrimmed>$(TargetDir.TrimEnd('\'))</_AlvorRunSnapshotOutDirTrimmed>
+        </PropertyGroup>
+        <Exec Condition="'$(_AlvorRunSnapshotToolDll)' != '' and Exists('$(_AlvorRunSnapshotToolDll)')"
+              Command="dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; clean --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot; --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot;"
+              IgnoreExitCode="true" />
+    </Target>
+
+</Project>

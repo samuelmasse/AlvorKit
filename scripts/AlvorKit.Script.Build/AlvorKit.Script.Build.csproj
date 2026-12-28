@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AlvorUseIcon>false</AlvorUseIcon>
+    </PropertyGroup>
+
+</Project>

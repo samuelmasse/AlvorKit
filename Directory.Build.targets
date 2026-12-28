@@ -1,5 +1,6 @@
 <Project>
 
     <Import Project="$(MSBuildThisFileDirectory)build\AlvorKit.Icon.targets" />
+    <Import Project="$(MSBuildThisFileDirectory)build\AlvorKit.RunSnapshot.targets" />
 
 </Project>

@@ -85,6 +85,18 @@ internal static class RepositoryPolicy
     public static IReadOnlyList<string> FindDisallowedScriptFiles(string repoRoot) =>
         FindDisallowedScriptFiles(repoRoot, null);
 
+    /// <summary>Returns hardcoded-path, raw My Games, and raw env-var portability violations.</summary>
+    public static IReadOnlyList<string> FindPortabilityViolations(string repoRoot, LintScope? scope)
+    {
+        var root = Path.GetFullPath(repoRoot);
+        var files = scope == null ? EnumerateFiles(root) : scope.AllFiles;
+        return PortabilityPolicy.FindViolations(root, files);
+    }
+
+    /// <summary>Returns hardcoded-path, raw My Games, and raw env-var portability violations across the full repository.</summary>
+    public static IReadOnlyList<string> FindPortabilityViolations(string repoRoot) =>
+        FindPortabilityViolations(repoRoot, null);
+
     /// <summary>Returns discovered web UI project directories under <paramref name="repoRoot"/>.</summary>
     public static IReadOnlyList<string> FindWebProjectDirs(string repoRoot) =>
         WebProjectPolicy.FindWebProjectDirs(EnumerateFiles(Path.GetFullPath(repoRoot)).ToArray());

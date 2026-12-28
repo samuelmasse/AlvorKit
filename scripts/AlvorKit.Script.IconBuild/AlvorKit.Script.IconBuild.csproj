@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <PropertyGroup>
+        <AlvorUseIcon>false</AlvorUseIcon>
+        <AlvorRunSnapshot>false</AlvorRunSnapshot>
+    </PropertyGroup>
+
     <ItemGroup>
         <InternalsVisibleTo Include="AlvorKit.Script.IconBuild.Test" />
         <PackageReference Include="BigGustave" Version="1.0.6" />

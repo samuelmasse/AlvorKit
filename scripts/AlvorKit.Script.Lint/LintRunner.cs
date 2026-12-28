@@ -101,6 +101,15 @@ internal class LintRunner(
             return 1;
         }
 
+        var portabilityViolations = RepositoryPolicy.FindPortabilityViolations(repoRoot, scope);
+        if (portabilityViolations.Count > 0)
+        {
+            WriteProgress("[lint:fail] machine-portability policy violations found");
+            foreach (var violation in portabilityViolations)
+                WriteProgress(violation);
+            return 1;
+        }
+
         var webViolations = RepositoryPolicy.FindWebProjectViolations(repoRoot);
         if (webViolations.Count > 0)
         {

@@ -55,7 +55,7 @@ jobs:
         run: dotnet test tests/AlvorKit.Script.MathsGen.Test/AlvorKit.Script.MathsGen.Test.csproj
 
       - name: Pack
-        run: dotnet build -c Release src/AlvorKit.Maths/AlvorKit.Maths.csproj
+        run: dotnet build -c Release -p:PackAlvorKit=true src/AlvorKit.Maths/AlvorKit.Maths.csproj
 
       - name: Test packed primitives
         run: |

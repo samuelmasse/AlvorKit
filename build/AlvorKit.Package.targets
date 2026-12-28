@@ -1,5 +1,7 @@
 <Project>
 
+    <Import Project="$(MSBuildThisFileDirectory)AlvorKit.RunSnapshot.targets" />
+
     <PropertyGroup>
         <SatelliteResourceLanguages Condition="'$(SatelliteResourceLanguages)' == ''">en</SatelliteResourceLanguages>
     </PropertyGroup>
