@@ -7,15 +7,24 @@ internal class EntAllocator(int allocatorIndex)
     // The alloc owner is the sole reader and writer of archetypal rows.
     private readonly List<EntArchGroupOps> archGroups = [];
 
-    private int nextIndex;
-    private int limitIndex;
+    /// <summary>Packed (limitIndex &lt;&lt; 32 | nextIndex) cursor published atomically across page rollovers.</summary>
+    private long pageCursor;
     private int generation;
 
     internal Span<int> Pages => CollectionsMarshal.AsSpan(pages);
     internal int Capacity => Pages.Length * EntReg.PageSize;
     internal int Free => BagFree + PageFree;
     internal int BagFree => free.Count;
-    internal int PageFree => limitIndex - nextIndex;
+
+    internal int PageFree
+    {
+        get
+        {
+            long cursor = Volatile.Read(ref pageCursor);
+            return (int)(cursor >> 32) - (int)cursor;
+        }
+    }
+
     internal ref int Generation => ref generation;
 
     internal int Next()
@@ -40,17 +49,17 @@ internal class EntAllocator(int allocatorIndex)
     private int AllocFromNewPage()
     {
         if (EntReg.FreePages.TryTake(out int nextPage))
-            EntReg.PageAllocators[nextPage] = allocatorIndex;
+        {
+            lock (EntReg.Lock)
+                Volatile.Write(ref EntReg.PageAllocators[nextPage], allocatorIndex);
+        }
         else nextPage = CreateNewPage();
 
         pages.Add(nextPage);
 
         int start = nextPage * EntReg.PageSize;
         int end = start + EntReg.PageSize;
-
-        nextIndex = start + 1;
-        limitIndex = end;
-
+        Volatile.Write(ref pageCursor, PackCursor(start + 1, end));
         return start;
     }
 
@@ -59,17 +68,26 @@ internal class EntAllocator(int allocatorIndex)
         lock (EntReg.Lock)
         {
             int nextPage = EntReg.NextPage++;
-            EntReg.PageAllocators.Add(allocatorIndex);
+
+            if (nextPage >= EntReg.PageAllocators.Length)
+            {
+                var grown = new int[EntReg.PageAllocators.Length * 2];
+                EntReg.PageAllocators.AsSpan().CopyTo(grown);
+                grown.AsSpan(EntReg.PageAllocators.Length).Fill(-1);
+                grown[nextPage] = allocatorIndex;
+                Volatile.Write(ref EntReg.PageAllocators, grown);
+            }
+            else Volatile.Write(ref EntReg.PageAllocators[nextPage], allocatorIndex);
 
             if (nextPage >= EntReg.PageGenerations.Length)
-                Array.Resize(ref EntReg.PageGenerations, EntReg.PageGenerations.Length * 2);
+                EntReg.Grow(ref EntReg.PageGenerations, EntReg.PageGenerations.Length * 2);
 
-            EntReg.PageGenerations[nextPage] = new int[EntReg.PageSize];
+            Volatile.Write(ref EntReg.PageGenerations[nextPage], new int[EntReg.PageSize]);
 
             if (nextPage >= EntReg.PageLiveBits.Length)
-                Array.Resize(ref EntReg.PageLiveBits, EntReg.PageLiveBits.Length * 2);
+                EntReg.Grow(ref EntReg.PageLiveBits, EntReg.PageLiveBits.Length * 2);
 
-            EntReg.PageLiveBits[nextPage] = new ulong[EntReg.PageLiveWords];
+            Volatile.Write(ref EntReg.PageLiveBits[nextPage], new ulong[EntReg.PageLiveWords]);
 
             foreach (var field in EntReg.Fields)
                 field.ExpandCapacity();
@@ -82,18 +100,20 @@ internal class EntAllocator(int allocatorIndex)
     {
         while (true)
         {
-            int current = Volatile.Read(ref nextIndex);
-            int limit = Volatile.Read(ref limitIndex);
+            long cursor = Volatile.Read(ref pageCursor);
+            int current = (int)cursor;
+            int limit = (int)(cursor >> 32);
 
             if (current >= limit)
                 return -1;
 
-            int next = current + 1;
-
-            if (Interlocked.CompareExchange(ref nextIndex, next, current) == current)
+            if (Interlocked.CompareExchange(ref pageCursor, cursor + 1, cursor) == cursor)
                 return current;
         }
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long PackCursor(int next, int limit) => ((long)(uint)limit << 32) | (uint)next;
 
     internal void Add(int index) => free.Add(index);
 
@@ -134,7 +154,6 @@ internal class EntAllocator(int allocatorIndex)
         pages.Clear();
         free.Clear();
         archGroups.Clear();
-        nextIndex = 0;
-        limitIndex = 0;
+        Volatile.Write(ref pageCursor, 0);
     }
 }

@@ -50,13 +50,22 @@ internal class EntField<T, N> : EntField
         !IsInternal && mutator.Mutate<TEnt, T, N>(ent);
 
     internal override void Reset(EntMut ent) => ent.Reset<T, N>();
-    internal override void ResetPage(int pageIndex) => EntStorage<T, N>.Sparse[pageIndex] = null;
+    /// <summary>Clears one released page slot under the storage lock so concurrent expansion cannot resurrect it.</summary>
+    internal override void ResetPage(int pageIndex)
+    {
+        lock (EntStorage<T, N>.Lock)
+            Volatile.Write(ref EntStorage<T, N>.Sparse[pageIndex], null);
+    }
+
+    /// <summary>Expands the sparse page table under the storage lock so concurrent page creation cannot be lost.</summary>
     internal override void ExpandCapacity()
     {
-        int size = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)EntReg.NextPage);
-        ref var sparse = ref EntStorage<T, N>.Sparse;
+        lock (EntStorage<T, N>.Lock)
+        {
+            int size = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)EntReg.NextPage);
 
-        if (sparse.Length < size)
-            Array.Resize(ref sparse, size);
+            if (EntStorage<T, N>.Sparse.Length < size)
+                EntReg.Grow(ref EntStorage<T, N>.Sparse, size);
+        }
     }
 }

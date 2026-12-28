@@ -1,44 +1,56 @@
 namespace AlvorKit;
 
+/// <summary>Tracks sparse fields present on each page using copy-on-write arrays for lock-free snapshot reads.</summary>
 internal class EntPageFieldMap
 {
-    private List<EntField>[] fields = new List<EntField>[4];
+    private readonly Lock gate = new();
 
-    internal Span<EntField> Fields(int pageIndex)
+    private EntField[]?[] fields = [];
+
+    /// <summary>Returns an immutable snapshot of fields registered on <paramref name="pageIndex"/>.</summary>
+    internal ReadOnlySpan<EntField> Fields(int pageIndex)
     {
-        if (pageIndex >= fields.Length)
+        var pages = Volatile.Read(ref fields);
+
+        if ((uint)pageIndex >= (uint)pages.Length)
             return [];
 
-        var list = fields[pageIndex];
-        if (list == null)
-            return [];
-
-        return CollectionsMarshal.AsSpan(list);
+        return Volatile.Read(ref pages[pageIndex]);
     }
 
+    /// <summary>Clears all registered fields for <paramref name="pageIndex"/>.</summary>
     internal void Clear(int pageIndex)
     {
-        lock (this)
+        lock (gate)
         {
-            if (pageIndex >= fields.Length)
+            if ((uint)pageIndex >= (uint)fields.Length)
                 return;
 
-            fields[pageIndex]?.Clear();
+            Volatile.Write(ref fields[pageIndex], null);
         }
     }
 
+    /// <summary>Appends <paramref name="field"/> to <paramref name="pageIndex"/> via copy-on-write publication.</summary>
     internal void Add(int pageIndex, EntField field)
     {
-        lock (this)
+        lock (gate)
         {
             if (pageIndex >= fields.Length)
+                EntReg.Grow(ref fields, (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)pageIndex + 1));
+
+            var current = fields[pageIndex];
+            EntField[] next;
+
+            if (current == null)
+                next = [field];
+            else
             {
-                int newSize = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)pageIndex + 1);
-                Array.Resize(ref fields, newSize);
+                next = new EntField[current.Length + 1];
+                current.AsSpan().CopyTo(next);
+                next[current.Length] = field;
             }
 
-            fields[pageIndex] ??= [];
-            fields[pageIndex].Add(field);
+            Volatile.Write(ref fields[pageIndex], next);
         }
     }
 }

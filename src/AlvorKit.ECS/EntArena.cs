@@ -30,10 +30,14 @@ public readonly struct EntArena : IEntMutableArena, IDisposable
     {
         if (!EntReg.FreeAllocators.TryTake(out index))
         {
-            lock (EntReg.Allocators)
+            lock (EntReg.Lock)
             {
-                index = EntReg.Allocators.Count;
-                EntReg.Allocators.Add(new(index));
+                index = EntReg.NextAllocator++;
+
+                if (index >= EntReg.Allocators.Length)
+                    EntReg.Grow(ref EntReg.Allocators, EntReg.Allocators.Length * 2);
+
+                Volatile.Write(ref EntReg.Allocators[index], new(index));
             }
         }
 
@@ -118,7 +122,9 @@ public readonly struct EntArena : IEntMutableArena, IDisposable
 
         EntReg.PageFields.Clear(pageIndex);
         EntReg.PageRefFields.Clear(pageIndex);
-        EntReg.PageAllocators[pageIndex] = -1;
+
+        lock (EntReg.Lock)
+            Volatile.Write(ref EntReg.PageAllocators[pageIndex], -1);
 
         BumpPageGenerations(pageIndex);
 

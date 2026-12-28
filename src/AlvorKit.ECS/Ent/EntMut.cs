@@ -75,13 +75,7 @@ public readonly partial record struct EntMut : IEntMut
             return;
 
         if (!FetchPage<T, N>(out var page))
-        {
-            lock (EntStorage<T, N>.Lock)
-            {
-                if (!FetchPage<T, N>(out page))
-                    page = CreatePage<T, N>();
-            }
-        }
+            page = RequireSparsePage<T, N>();
 
         ref var val = ref page[SubIndex];
 
@@ -155,16 +149,16 @@ public readonly partial record struct EntMut : IEntMut
         return page != null;
     }
 
+    /// <summary>Allocates a sparse page, records page-field tracking, then publishes the page with release semantics.</summary>
     private (int Generation, T? Value)[] CreatePage<T, N>()
     {
         var page = new (int, T?)[EntReg.PageSize];
-        EntStorage<T, N>.Sparse[PageIndex] = page;
-
         EntReg.PageFields.Add(PageIndex, EntStorage<T, N>.Field);
 
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
             EntReg.PageRefFields.Add(PageIndex, EntStorage<T, N>.Field);
 
+        Volatile.Write(ref EntStorage<T, N>.Sparse[PageIndex], page);
         return page;
     }
 
