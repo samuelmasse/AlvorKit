@@ -74,7 +74,7 @@ public class Bvh3<T>
     /// <summary>Copies payloads of intersecting items into <paramref name="results"/> and returns the count written.</summary>
     public int Query(Box3 bounds, Span<T> results)
     {
-        var collector = new SpanCollector(results);
+        var collector = new Bvh3SpanCollector<T>(results);
         Query(bounds, ref collector);
         return collector.Count;
     }
@@ -82,15 +82,116 @@ public class Bvh3<T>
     /// <summary>Invokes <paramref name="onItem"/> for every item whose bounds intersect <paramref name="bounds"/>.</summary>
     public void Query(Box3 bounds, Action<T> onItem)
     {
-        var visitor = new ActionVisitor(onItem);
+        var visitor = new Bvh3ActionVisitor<T>(onItem);
         Query(bounds, ref visitor);
     }
 
     /// <summary>Invokes <paramref name="onItem"/> for intersecting items accepted by <paramref name="predicate"/>.</summary>
     public void Query(Box3 bounds, Func<T, bool> predicate, Action<T> onItem)
     {
-        var visitor = new FilteredActionVisitor(predicate, onItem);
+        var visitor = new Bvh3FilteredActionVisitor<T>(predicate, onItem);
         Query(bounds, ref visitor);
+    }
+
+    /// <summary>Traverses item bounds intersected by <paramref name="ray"/> in nearest-first child order without allocating.</summary>
+    public void Raycast<TVisitor>(Ray3 ray, float maxDistance, ref TVisitor visitor)
+        where TVisitor : struct, IBvh3RayVisitor<T>, allows ref struct
+    {
+        if (nodes.Length == 0 || maxDistance < 0f)
+            return;
+
+        var invDir = Bvh3Ray.Reciprocal(ray.Direction);
+
+        if (!Bvh3Ray.TryIntersectBox(ray, invDir, nodes[0].Bounds, maxDistance, out var rootDist))
+            return;
+
+        Span<int> nodeStack = stackalloc int[64];
+        Span<float> distStack = stackalloc float[64];
+        var top = 0;
+        nodeStack[top] = 0;
+        distStack[top++] = rootDist;
+
+        while (top > 0)
+        {
+            var entry = distStack[--top];
+            var nodeIndex = nodeStack[top];
+
+            if (entry > maxDistance)
+                continue;
+
+            ref readonly var node = ref nodes[nodeIndex];
+
+            if (node.Left >= 0)
+            {
+                var hitLeft = Bvh3Ray.TryIntersectBox(ray, invDir, nodes[node.Left].Bounds, maxDistance, out var leftDist);
+                var hitRight = Bvh3Ray.TryIntersectBox(ray, invDir, nodes[node.Right].Bounds, maxDistance, out var rightDist);
+
+                if (hitLeft && hitRight)
+                {
+                    if (top + 2 <= nodeStack.Length)
+                    {
+                        var leftNearer = leftDist <= rightDist;
+                        nodeStack[top] = leftNearer ? node.Right : node.Left;
+                        distStack[top++] = leftNearer ? rightDist : leftDist;
+                        nodeStack[top] = leftNearer ? node.Left : node.Right;
+                        distStack[top++] = leftNearer ? leftDist : rightDist;
+                    }
+                }
+                else if (hitLeft && top < nodeStack.Length)
+                {
+                    nodeStack[top] = node.Left;
+                    distStack[top++] = leftDist;
+                }
+                else if (hitRight && top < nodeStack.Length)
+                {
+                    nodeStack[top] = node.Right;
+                    distStack[top++] = rightDist;
+                }
+
+                continue;
+            }
+
+            var end = node.Start + node.Count;
+
+            for (var i = node.Start; i < end; i++)
+            {
+                ref readonly var item = ref items[i];
+
+                if (Bvh3Ray.TryIntersectBox(ray, invDir, item.Bounds, maxDistance, out var itemDist))
+                    visitor.Visit(in item, itemDist, ref maxDistance);
+            }
+        }
+    }
+
+    /// <summary>Finds the nearest item bounding box intersected by <paramref name="ray"/> within <paramref name="maxDistance"/>.</summary>
+    public bool Raycast(Ray3 ray, float maxDistance, out Bvh3RayHit<T> hit)
+    {
+        var visitor = new Bvh3NearestRayVisitor<T>();
+        Raycast(ray, maxDistance, ref visitor);
+        hit = visitor.Best;
+        return visitor.Found;
+    }
+
+    /// <summary>Finds the nearest item accepted by <paramref name="predicate"/> intersected by <paramref name="ray"/>.</summary>
+    public bool Raycast(Ray3 ray, float maxDistance, Func<T, bool> predicate, out Bvh3RayHit<T> hit)
+    {
+        var visitor = new Bvh3FilteredNearestRayVisitor<T>(predicate);
+        Raycast(ray, maxDistance, ref visitor);
+        hit = visitor.Best;
+        return visitor.Found;
+    }
+
+    /// <summary>Collects intersecting item bounding boxes sorted by ascending entry distance into <paramref name="results"/>.</summary>
+    public int Raycast(Ray3 ray, float maxDistance, Span<Bvh3RayHit<T>> results)
+    {
+        var visitor = new Bvh3SpanRayVisitor<T>(results);
+        Raycast(ray, maxDistance, ref visitor);
+        var count = visitor.Count;
+
+        if (count > 1)
+            results[..count].Sort((a, b) => a.Distance.CompareTo(b.Distance));
+
+        return count;
     }
 
     private int Build(List<Node> builder, int start, int count)
@@ -101,14 +202,7 @@ public class Bvh3<T>
             bounds = bounds.Including(items[i].Bounds);
 
         var index = builder.Count;
-        builder.Add(new()
-        {
-            Bounds = bounds,
-            Start = start,
-            Count = count,
-            Left = -1,
-            Right = -1,
-        });
+        builder.Add(new() { Bounds = bounds, Start = start, Count = count, Left = -1, Right = -1 });
 
         if (count <= LeafCapacity)
             return index;
@@ -133,33 +227,5 @@ public class Bvh3<T>
         public int Count;
         public int Left;
         public int Right;
-    }
-
-    private ref struct SpanCollector(Span<T> buffer) : IBvh3Visitor<T>
-    {
-        private readonly Span<T> buffer = buffer;
-        private int count;
-
-        public readonly int Count => count;
-
-        public void Visit(in Bvh3Item<T> item)
-        {
-            if (count < buffer.Length)
-                buffer[count++] = item.Value;
-        }
-    }
-
-    private readonly struct ActionVisitor(Action<T> onItem) : IBvh3Visitor<T>
-    {
-        public void Visit(in Bvh3Item<T> item) => onItem(item.Value);
-    }
-
-    private readonly struct FilteredActionVisitor(Func<T, bool> predicate, Action<T> onItem) : IBvh3Visitor<T>
-    {
-        public void Visit(in Bvh3Item<T> item)
-        {
-            if (predicate(item.Value))
-                onItem(item.Value);
-        }
     }
 }
