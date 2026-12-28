@@ -254,6 +254,43 @@ public class UiMouseDispatchTest
         Assert.AreEqual(CursorShape.Default, h.Host.CursorShape);
     }
 
+    /// <summary>Dragging a pressed node holds its cursor shape even while the pointer moves over another cursor node.</summary>
+    [TestMethod]
+    public void Draw_WhileDragging_HoldsPressedNodeCursorInsteadOfHovered()
+    {
+        using var h = new UiTestHarness();
+        Node(h.Ui, out _)
+            .SizeRelativeV((0, 0))
+            .SizeV((100, 50))
+            .IsSelectableV(true)
+            .CursorV(CursorShape.ResizeHorizontal);
+        Node(h.Ui, out _)
+            .SizeRelativeV((0, 0))
+            .OffsetV((120, 0))
+            .SizeV((100, 50))
+            .IsSelectableV(true)
+            .CursorV(CursorShape.Hand);
+
+        h.MoveMouse((50, 25));
+        h.Frame();
+        h.Draw();
+        Assert.AreEqual(CursorShape.ResizeHorizontal, h.Host.CursorShape);
+
+        // Press and drag over the second node: cursor stays ResizeHorizontal while held.
+        h.Host.RaiseMouseDown(MouseButton.Left);
+        h.Frame();
+        h.MoveMouse((170, 25));
+        h.Frame();
+        h.Draw();
+        Assert.AreEqual(CursorShape.ResizeHorizontal, h.Host.CursorShape);
+
+        // Releasing flips cursor to the hovered node's Hand cursor.
+        h.Host.RaiseMouseUp(MouseButton.Left);
+        h.Frame();
+        h.Draw();
+        Assert.AreEqual(CursorShape.Hand, h.Host.CursorShape);
+    }
+
     /// <summary>Wheel input over a scrollable node dispatches the scroll callback with the wheel offset.</summary>
     [TestMethod]
     public void Scroll_OverScrollableNode_RunsScrollCallback()

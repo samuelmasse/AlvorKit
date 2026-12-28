@@ -28,6 +28,15 @@ public class UiMouse
     /// <summary>Gets the currently hovered UI node, or default when none is hovered.</summary>
     public EntMut Hovered => prevHovered;
 
+    /// <summary>Gets the node currently pressed with the main mouse button, or default when none is pressed.</summary>
+    public EntMut Pressed => buttons.PressedMain;
+
+    /// <summary>Gets whether the main mouse button is currently held down.</summary>
+    public bool IsMainDown => mouse.IsMainDown();
+
+    /// <summary>Gets whether the secondary mouse button is currently held down.</summary>
+    public bool IsSecondaryDown => mouse.IsSecondaryDown();
+
     /// <summary>Gets or sets whether pointer hover, clicks, wheel dispatch, and cursor shape updates are suppressed.</summary>
     public bool IsSuppressed
     {
@@ -124,8 +133,10 @@ public class UiMouse
         if (suppressed)
             return;
 
-        mouse.CursorShape = prevHovered != default
-            ? (prevHovered.CursorFV.Resolve() ?? CursorShape.Default)
+        var pressed = buttons.PressedMain;
+        var cursorNode = pressed != default && pressed.IsAlive ? pressed : prevHovered;
+        mouse.CursorShape = cursorNode != default
+            ? (cursorNode.CursorFV.Resolve() ?? CursorShape.Default)
             : CursorShape.Default;
     }
 

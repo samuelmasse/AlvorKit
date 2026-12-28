@@ -12,6 +12,9 @@ internal struct UiMouseButtons
     private bool prevMainDown;
     private bool prevSecondaryDown;
 
+    /// <summary>Gets the node currently pressed by the main mouse button, or default when none is pressed.</summary>
+    internal readonly EntMut PressedMain => pressedMain;
+
     /// <summary>Clears any active pressed flags without firing click callbacks.</summary>
     internal void ClearPressed()
     {

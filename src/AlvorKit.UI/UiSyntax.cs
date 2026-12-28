@@ -39,6 +39,25 @@ public static class UiSyntax
 
     public static int NodesCount(EntMut parent) => parent.UiNodes.Count;
 
+    /// <summary>Gets the current parent node of <paramref name="child"/>, or default when unattached or root.</summary>
+    public static EntMut NodeParent(EntMut child) => child.UiParent;
+
+    /// <summary>Returns whether <paramref name="node"/> is equal to or nested beneath <paramref name="ancestor"/>.</summary>
+    public static bool NodeIsDescendantOf(EntMut node, EntMut ancestor)
+    {
+        var current = node;
+
+        while (current != default && current.IsAlive)
+        {
+            if (current == ancestor)
+                return true;
+
+            current = current.UiParent;
+        }
+
+        return false;
+    }
+
     public static void NodesAdd(EntMut parent, EntMut child)
     {
         child.UiParent = parent;

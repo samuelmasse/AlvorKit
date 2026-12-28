@@ -84,7 +84,7 @@ internal sealed class WindowMousePosition
         {
             delta = skips == 0 ? dp : default;
 
-            if (skips > 0 && dp != Vec2.Zero)
+            if (skips > 0)
                 skips--;
         }
 
