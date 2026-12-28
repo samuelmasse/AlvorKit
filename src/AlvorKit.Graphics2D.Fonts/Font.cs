@@ -1,15 +1,19 @@
 namespace AlvorKit;
 
-/// <summary>Owns a FreeType face and its glyph atlases for all requested sizes.</summary>
+/// <summary>Owns a FreeType face or a pre-baked <see cref="BitmapFontAtlas"/> and its glyph sizes.</summary>
 public class Font : IDisposable
 {
-    private readonly FontFace face;
-    private readonly FontAtlasList atlases;
+    private readonly FontFace? face;
+    private readonly FontAtlasList? atlases;
+    private readonly BitmapFontAtlas? bitmapAtlas;
     private readonly Dictionary<int, FontSize> sizes = [];
-    private readonly Ft ft;
+    private readonly Ft? ft;
 
     /// <summary>Gets the current atlas textures used by this font.</summary>
-    public ReadOnlySpan<Texture> Textures => atlases.Textures;
+    public ReadOnlySpan<Texture> Textures => bitmapAtlas != null ? bitmapAtlas.Textures : atlases!.Textures;
+
+    /// <summary>Creates a font from a pre-baked bitmap atlas without requiring FreeType.</summary>
+    public Font(BitmapFontAtlas bitmapAtlas) => this.bitmapAtlas = bitmapAtlas;
 
     /// <summary>Creates a font from a file path.</summary>
     public Font(FontContext context, string file) : this(context, new FontOptions { File = file }) { }
@@ -35,21 +39,24 @@ public class Font : IDisposable
         if (sizes.TryGetValue(size, out var cached))
             return cached;
 
-        var created = new FontSize(ft, face, atlases, size);
+        var created = bitmapAtlas != null
+            ? new FontSize(bitmapAtlas, size)
+            : new FontSize(ft!, face!, atlases!, size);
         sizes.Add(size, created);
         return created;
     }
 
-    /// <summary>Repacks atlases that became full after glyph insertion attempts.</summary>
-    public void Pack() => atlases.Pack();
+    /// <summary>Repacks FreeType atlases that became full after glyph insertion attempts.</summary>
+    public void Pack() => atlases?.Pack();
 
-    /// <summary>Repacks every atlas with pending, unpacked placement.</summary>
-    public void ForcePack() => atlases.ForcePack();
+    /// <summary>Repacks every FreeType atlas with pending, unpacked placement.</summary>
+    public void ForcePack() => atlases?.ForcePack();
 
-    /// <summary>Releases the FreeType face and its atlas textures.</summary>
+    /// <summary>Releases owned atlas textures and any FreeType face.</summary>
     public void Dispose()
     {
-        atlases.Dispose();
-        face.Dispose();
+        bitmapAtlas?.Dispose();
+        atlases?.Dispose();
+        face?.Dispose();
     }
 }

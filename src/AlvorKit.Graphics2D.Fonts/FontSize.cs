@@ -1,30 +1,24 @@
 namespace AlvorKit;
 
-/// <summary>Loads and caches glyphs for one pixel size of a font face.</summary>
+/// <summary>Loads and caches glyphs for one pixel size of a FreeType or bitmap-atlas <see cref="Font"/>.</summary>
 public unsafe class FontSize
 {
-    /// <summary>The FreeType binding used to load glyphs.</summary>
-    private readonly Ft ft;
-
-    /// <summary>The FreeType face whose size is selected before each glyph load.</summary>
-    private readonly FontFace face;
-
-    /// <summary>The atlas collection that stores rendered glyph bitmaps.</summary>
-    private readonly FontAtlasList atlases;
-
-    /// <summary>The requested pixel height.</summary>
+    private readonly Ft? ft;
+    private readonly FontFace? face;
+    private readonly FontAtlasList? atlases;
+    private readonly BitmapFontAtlas? bitmapAtlas;
     private readonly int size;
-
-    /// <summary>The metrics captured after selecting this pixel size.</summary>
     private readonly FontSizeMetrics metrics;
-
-    /// <summary>The cached glyph slots by Unicode scalar.</summary>
     private readonly Dictionary<Rune, FontGlyphSlot> slots = [];
-
-    /// <summary>The cached horizontal kerning offset by paired FreeType glyph indices.</summary>
     private readonly Dictionary<ulong, float> kernings = [];
 
-    /// <summary>Creates a font-size cache and captures size metrics.</summary>
+    /// <summary>Gets the requested pixel height.</summary>
+    public int Size => size;
+
+    /// <summary>Gets font-wide metrics for this pixel size.</summary>
+    public FontSizeMetrics Metrics => metrics;
+
+    /// <summary>Creates a FreeType font-size cache and captures size metrics.</summary>
     internal FontSize(Ft ft, FontFace face, FontAtlasList atlases, int size)
     {
         this.ft = ft;
@@ -40,11 +34,18 @@ public unsafe class FontSize
             FontFreeType.Pixel26Dot6(ftMetrics.Height));
     }
 
-    /// <summary>Gets the requested pixel height.</summary>
-    public int Size => size;
+    /// <summary>Creates a bitmap-atlas font-size cache scaled from the atlas native height to <paramref name="size"/>.</summary>
+    internal FontSize(BitmapFontAtlas bitmapAtlas, int size)
+    {
+        if (size <= 0)
+            throw new ArgumentOutOfRangeException(nameof(size), "Font size must be positive.");
 
-    /// <summary>Gets font-wide metrics for this pixel size.</summary>
-    public FontSizeMetrics Metrics => metrics;
+        this.bitmapAtlas = bitmapAtlas;
+        this.size = size;
+        var ratio = (float)size / bitmapAtlas.NativeSize;
+        var source = bitmapAtlas.Metrics;
+        metrics = new FontSizeMetrics(source.Ascender * ratio, source.Descender * ratio, source.Height * ratio);
+    }
 
     /// <summary>Gets or creates an atlas slot for one Unicode scalar.</summary>
     public FontGlyphSlot GlyphSlot(Rune character)
@@ -52,52 +53,85 @@ public unsafe class FontSize
         if (slots.TryGetValue(character, out var cached))
             return cached;
 
-        FontFreeType.Require(ft, nameof(Ft.SetPixelSizes), ft.SetPixelSizes(face.Pointer, 0, (uint)size));
-        var glyphIndex = ft.GetCharIndex(face.Pointer, character);
-        FontFreeType.Require(ft, nameof(Ft.LoadGlyph), ft.LoadGlyph(face.Pointer, glyphIndex, FtLoadFlags.Render));
-
-        var slot = CreateGlyphSlot(character, *face.Pointer->Glyph);
-        slot.GlyphIndex = glyphIndex;
+        var slot = bitmapAtlas != null
+            ? CreateBitmapGlyphSlot(character)
+            : CreateFreeTypeGlyphSlot(character);
         slots.Add(character, slot);
         return slot;
     }
 
     /// <summary>Gets the horizontal kerning adjustment between two glyph slots in pixels.</summary>
-    internal float Kerning(FontGlyphSlot left, FontGlyphSlot right)
+    public float Kerning(FontGlyphSlot left, FontGlyphSlot right)
     {
+        if (bitmapAtlas != null)
+            return bitmapAtlas.GetKerning(left.Glyph.Char, right.Glyph.Char) * ((float)size / bitmapAtlas.NativeSize);
+
         if (left.GlyphIndex == 0 || right.GlyphIndex == 0)
             return 0f;
 
         var key = ((ulong)left.GlyphIndex << 32) | right.GlyphIndex;
+
         if (kernings.TryGetValue(key, out var cached))
             return cached;
 
         FontFreeType.Require(
-            ft,
+            ft!,
             nameof(Ft.GetKerning),
-            ft.GetKerning(face.Pointer, left.GlyphIndex, right.GlyphIndex, FtKerningMode.KerningDefault, out var kerning));
+            ft!.GetKerning(face!.Pointer, left.GlyphIndex, right.GlyphIndex, FtKerningMode.KerningDefault, out var kerning));
         var value = FontFreeType.Pixel26Dot6(kerning.X);
         kernings.Add(key, value);
         return value;
     }
 
-    /// <summary>Creates a glyph and atlas slot from the current FreeType glyph slot.</summary>
+    private FontGlyphSlot CreateBitmapGlyphSlot(Rune character)
+    {
+        var atlas = bitmapAtlas!;
+
+        if (!atlas.TryGetGlyph(character, out var bg))
+        {
+            var emptyGlyph = new FontGlyph(character, size, Vec2u.Zero, Vec2i.Zero, 0f);
+            return new FontGlyphSlot(emptyGlyph, atlas.Textures[0], Vec2.Zero, Vec2.Zero, Vec2.Zero, Vec2.Zero);
+        }
+
+        var ratio = (float)size / atlas.NativeSize;
+        var displaySize = bg.SubSize * ratio;
+        var bearing = bg.Bearing * ratio;
+        var advance = bg.Advance * ratio;
+        var glyph = new FontGlyph(
+            character,
+            size,
+            ((uint)MathF.Max(0f, MathF.Round(displaySize.X)), (uint)MathF.Max(0f, MathF.Round(displaySize.Y))),
+            ((int)MathF.Round(bearing.X), (int)MathF.Round(bearing.Y)),
+            advance);
+        return new FontGlyphSlot(glyph, atlas.Textures[bg.TextureIndex], bg.SubPosition, bg.SubSize, displaySize, bearing);
+    }
+
+    private FontGlyphSlot CreateFreeTypeGlyphSlot(Rune character)
+    {
+        FontFreeType.Require(ft!, nameof(Ft.SetPixelSizes), ft!.SetPixelSizes(face!.Pointer, 0, (uint)size));
+        var glyphIndex = ft.GetCharIndex(face.Pointer, character);
+        FontFreeType.Require(ft, nameof(Ft.LoadGlyph), ft.LoadGlyph(face.Pointer, glyphIndex, FtLoadFlags.Render));
+
+        var slot = CreateGlyphSlot(character, *face.Pointer->Glyph);
+        slot.GlyphIndex = glyphIndex;
+        return slot;
+    }
+
     private FontGlyphSlot CreateGlyphSlot(Rune character, FtGlyphSlotRec glyphSlot)
     {
         var bitmap = glyphSlot.Bitmap;
-        var width = ((int)bitmap.Width);
-        var height = ((int)bitmap.Rows);
+        var width = (int)bitmap.Width;
+        var height = (int)bitmap.Rows;
         var pixels = ReadPixels(bitmap, width, height);
         var glyph = new FontGlyph(
             character,
             size,
-            (((uint)width), ((uint)height)),
+            ((uint)width, (uint)height),
             (glyphSlot.BitmapLeft, glyphSlot.BitmapTop),
             FontFreeType.Pixel26Dot6(glyphSlot.Advance.X));
-        return atlases.FindFitting(glyph).Add(glyph, pixels);
+        return atlases!.FindFitting(glyph).Add(glyph, pixels);
     }
 
-    /// <summary>Reads a FreeType bitmap into top-down RGBA coverage pixels.</summary>
     private static Vec4u8[] ReadPixels(FtBitmap bitmap, int width, int height)
     {
         var pixels = new Vec4u8[width * height];
@@ -120,7 +154,6 @@ public unsafe class FontSize
         return pixels;
     }
 
-    /// <summary>Reads one byte of coverage per pixel from a grayscale FreeType bitmap.</summary>
     private static void ReadGrayPixels(FtBitmap bitmap, int width, int height, Span<Vec4u8> pixels)
     {
         for (var y = 0; y < height; y++)
@@ -135,7 +168,6 @@ public unsafe class FontSize
         }
     }
 
-    /// <summary>Expands MSB-first packed monochrome rows into top-down byte coverage pixels.</summary>
     private static void ReadMonochromePixels(FtBitmap bitmap, int width, int height, Span<Vec4u8> pixels)
     {
         for (var y = 0; y < height; y++)
@@ -152,10 +184,9 @@ public unsafe class FontSize
         }
     }
 
-    /// <summary>Returns a row pointer while respecting positive or negative FreeType pitch.</summary>
     private static nint RowPointer(FtBitmap bitmap, int y, int height)
     {
         var pitch = bitmap.Pitch;
-        return pitch >= 0 ? bitmap.Buffer + y * pitch : bitmap.Buffer + (height - 1 - y) * -pitch;
+        return pitch >= 0 ? bitmap.Buffer + (y * pitch) : bitmap.Buffer + ((height - 1 - y) * -pitch);
     }
 }

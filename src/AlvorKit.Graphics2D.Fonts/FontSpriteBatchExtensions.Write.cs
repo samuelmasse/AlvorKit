@@ -34,7 +34,8 @@ public static partial class FontSpriteBatchExtensions
         Write(sprites, fontSize, text, position, color, 1f, 0f);
 
     /// <summary>Draws a tinted character span with a supplied scale.</summary>
-    public static void Write(this SpriteBatchWriter sprites, FontSize fontSize, ReadOnlySpan<char> text, Vec2 position, Vec4 color, float scale) =>
+    public static void Write(
+        this SpriteBatchWriter sprites, FontSize fontSize, ReadOnlySpan<char> text, Vec2 position, Vec4 color, float scale) =>
         Write(sprites, fontSize, text, position, color, scale, 0f);
 
     /// <summary>Draws glyphs into a sprite batch using cached atlas slots.</summary>
@@ -55,16 +56,17 @@ public static partial class FontSpriteBatchExtensions
         foreach (var character in text.EnumerateRunes())
         {
             var slot = fontSize.GlyphSlot(character);
+
             if (previous != null)
                 pen += fontSize.Kerning(previous, slot);
 
-            var relativeX = pen + (first ? 0f : slot.Glyph.Bearing.X);
-            var relativeY = baselineOffset - slot.Glyph.Bearing.Y;
+            var relativeX = pen + (first ? 0f : slot.Bearing.X);
+            var relativeY = baselineOffset - slot.Bearing.Y;
             var x = position.X + Snap(relativeX, snap);
             var y = position.Y + Snap(relativeY, snap);
 
             Vec2 glyphPosition = (x, y);
-            sprites.Draw(slot.Texture, glyphPosition / scale, slot.Glyph.Box / scale, slot.Position, slot.Glyph.Box, color);
+            sprites.Draw(slot.Texture, glyphPosition / scale, slot.DisplaySize / scale, slot.SourcePosition, slot.SourceSize, color);
             pen += slot.Glyph.Advance;
             first = false;
             previous = slot;
