@@ -20,7 +20,7 @@ internal static class EntIdxContexts
             int index = free.Count == 0 ? count++ : free.Pop();
 
             if (index >= slots.Length)
-                Array.Resize(ref slots, slots.Length * 2);
+                EntReg.Grow(ref slots, slots.Length * 2);
 
             ref var slot = ref slots[index];
             slot.Context = context;
@@ -32,7 +32,7 @@ internal static class EntIdxContexts
     /// <summary>Resolves an owned identity and rejects stale or disposed contexts.</summary>
     internal static EntIdxContext Get(EntIdxContextKey key)
     {
-        var (Context, Generation) = slots[key.Index];
+        var (Context, Generation) = Volatile.Read(ref slots)[key.Index];
 
         if (Generation != key.Generation || Context == null)
             throw new ObjectDisposedException(nameof(EntIdxContext));

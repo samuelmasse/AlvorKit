@@ -25,7 +25,7 @@ internal static class EntIdxPlans<T, N>
             return first[contextIndex];
 
         contextIndex -= PageSize;
-        var current = pages;
+        var current = Volatile.Read(ref pages);
         int pageIndex = contextIndex >> PageBits;
         return pageIndex < current.Length ? current[pageIndex]?[contextIndex & PageMask] : null;
     }
@@ -41,7 +41,7 @@ internal static class EntIdxPlans<T, N>
 
         contextIndex -= PageSize;
         int pageIndex = contextIndex >> PageBits;
-        var current = pages;
+        var current = Volatile.Read(ref pages);
 
         if (pageIndex < current.Length && current[pageIndex] is { } page)
         {
@@ -60,10 +60,17 @@ internal static class EntIdxPlans<T, N>
             int pageIndex = contextIndex >> PageBits;
 
             if (pageIndex >= pages.Length)
-                Array.Resize(ref pages, (int)BitOperations.RoundUpToPowerOf2((uint)pageIndex + 1));
+                EntReg.Grow(ref pages, (int)BitOperations.RoundUpToPowerOf2((uint)pageIndex + 1));
 
-            var page = pages[pageIndex] ??= new EntIdxWritePlan<T, N>?[PageSize];
-            page[contextIndex & PageMask] = plan;
+            var page = pages[pageIndex];
+
+            if (page == null)
+            {
+                page = new EntIdxWritePlan<T, N>?[PageSize];
+                page[contextIndex & PageMask] = plan;
+                Volatile.Write(ref pages[pageIndex], page);
+            }
+            else page[contextIndex & PageMask] = plan;
         }
     }
 }
