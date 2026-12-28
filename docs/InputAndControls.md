@@ -137,14 +137,32 @@ SequenceTimeout = 1.5
   or `prompts.FormatTemplate("Press [{Gameplay.Interact}] to open")`. Cache formatted
   labels keyed by `(actions.Revision, actions.Devices.ActiveDevice, glyphStyle)` in hot
   draw loops to stay zero-allocation.
+- **Separated KBM & Controller screens (no auto-switching):** Controls menus use
+  smart initial open only (opening via gamepad lands on Controller; opening via KBM
+  lands on Keyboard & Mouse) and **never** auto-flip screens on pointer or key input
+  afterward, so players can configure controller bindings, deadzones, triggers, and
+  curves with a mouse. Each screen exposes a symmetric 1-click switch button
+  (`Controller` ↔ `Keyboard & Mouse`), filters device-pure actions, and routes
+  press-to-bind capture strictly to the active screen's device (`KeyboardMouse` vs.
+  `GamepadAll` including raw joysticks).
+- **3-layer progressive disclosure ("onion"):** Layer 1 shows plain labels, unlimited
+  binding chips (`[Key x] [+]`), expandable 1D/2D composite sub-rows, and basic
+  everyday settings. Layer 2 opens a per-action modal (`Input Type`, bindings,
+  `+ Add Binding`, `+ Pick Input`, `Advanced Action Options`, `Unbind All`,
+  `Reset Action`) and an `Advanced Settings` tuning panel. Layer 3 opens per-binding
+  options (`Physical Key.*` vs. `Printed Char.*`, `Modifier Side`, `Modifiers`,
+  `Sequence` step builder, `Input Catalog`, and analog `Scale`/`Invert`/`Deadzone`/`Curve`).
+  Local multiplayer `[Players]` routing appears only when `actions.PlayerCount > 1`.
 - **Bespoke-themed menus:** Inject `RootControlsMenu` (`ControlsMenuState`) for
-  category filtering, search, live press-to-bind capture, conflict detection
-  (`ResolveReplaceConflicts`, `ResolveSwapConflict`, `ResolveAllowShared`), Hold/Toggle
-  switching, presets, and per-action/category/all reset while rendering with your game's
+  category/search/modified filtering, live press-to-bind capture (including `LT`/`LB`
+  chords, analog sticks, and raw joysticks), step-aware conflict detection
+  (`ResolveReplaceConflicts`, `ResolveSwapConflict`, `ResolveAllowShared`), composite
+  and sequence editing, `InputBindingCatalog`, per-action/per-binding options,
+  `SwapBindingsBetweenActions`, presets, and resets while rendering with your game's
   custom UI theme.
 - **Blend menus:** Inject `RootBlendControlsMenu` (or construct `BlendControlsMenu`)
   and call `controlsMenu.Mount(contentNode, overlayNode)` for a complete drop-in Blend
-  keybinding panel and capture modal.
+  controls panel with separated KBM/Controller screens, 3-layer modals, and capture overlay.
 
 ## Full-Game Wiring Checklist
 

@@ -38,6 +38,7 @@ internal class InputTestWindowHost : IWindowHost
     public string Clipboard { get; set; } = string.Empty;
     public GamepadState?[] Gamepads { get; } = new GamepadState?[16];
     public GamepadInfo?[] GamepadInfos { get; } = new GamepadInfo?[16];
+    public RawJoystickState?[] RawJoysticks { get; } = new RawJoystickState?[16];
     public Dictionary<Keys, string> KeyNames { get; } = [];
 
     public void GetMonitors(List<MonitorInfo> destination)
@@ -80,11 +81,24 @@ internal class InputTestWindowHost : IWindowHost
     public bool TryGetRawJoystick(
         int index, Span<float> axes, out int axisCount, Span<byte> buttons, out int buttonCount, Span<byte> hats, out int hatCount)
     {
+        if ((uint)index < (uint)RawJoysticks.Length && RawJoysticks[index] is { } raw)
+        {
+            axisCount = Math.Min(axes.Length, raw.Axes.Length);
+            buttonCount = Math.Min(buttons.Length, raw.Buttons.Length);
+            hatCount = Math.Min(hats.Length, raw.Hats.Length);
+            raw.Axes.AsSpan(0, axisCount).CopyTo(axes);
+            raw.Buttons.AsSpan(0, buttonCount).CopyTo(buttons);
+            raw.Hats.AsSpan(0, hatCount).CopyTo(hats);
+            return true;
+        }
+
         axisCount = 0;
         buttonCount = 0;
         hatCount = 0;
         return false;
     }
+
+    public readonly record struct RawJoystickState(float[] Axes, byte[] Buttons, byte[] Hats);
 
     public bool TryGetKeyName(Keys key, Span<char> destination, out int written)
     {

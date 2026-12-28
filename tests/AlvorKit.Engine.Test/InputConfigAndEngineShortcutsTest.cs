@@ -147,6 +147,54 @@ public class InputConfigAndEngineShortcutsTest
         Assert.AreEqual(InputPlayerRouting.GamepadOnly(0), fresh.PlayerRoutings[1]);
     }
 
+    /// <summary>ControlsMenuState mutations (processors, options, sequences, composites, settings) round-trip cleanly through Controls.toml.</summary>
+    [TestMethod]
+    public void ControlsMenuState_FullMutations_RoundTripThroughInputConfigStore()
+    {
+        var host = new FakeWindowHost();
+        var loop = new WindowLoop(host);
+        var actions = new RootInputActions(loop);
+        var move = actions.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left));
+        var spell = actions.DefineDigital("Gameplay", "Spell", "Spell", InputBinding.Key(Keys.C));
+        var menu = new ControlsMenuState(actions);
+
+        menu.SetBindingProcessors(move.Id, 1, new(1.25f, true, 0.2f, 0.9f, 1.8f, null));
+        menu.AppendSequenceStep(spell.Id, 0, InputStep.Key(Keys.F));
+        menu.SetBindingProcessors(spell.Id, 0, InputBindingProcessors.Default with { ModifierMatch = InputModifierMatch.Permissive });
+        menu.SetActionOptions(spell.Id, spell.Definition.Options with
+        {
+            Behavior = InputBehaviorMode.Toggle,
+            HoldMinSeconds = 0.55f,
+        });
+        actions.Settings = new(
+            new((1.4f, 0.8f), true, true),
+            new(InputGlyphPreference.Nintendo, (1.2f, 0.9f), true, false, (0.18f, 0.92f), (0.12f, 0.96f),
+                InputDeadzoneMode.Axial, (0.45f, 0.25f)),
+            new(0.42f, 0.09f, 2.2f, 2.4f, 480f));
+
+        var toml = InputConfigStore.Serialize(actions.ExportDocument());
+        var diagnostics = new List<InputConfigDiagnostic>();
+        Assert.IsTrue(InputConfigStore.TryParse(toml, diagnostics, out var parsed));
+        Assert.AreEqual(0, diagnostics.Count);
+
+        var reloaded = new RootInputActions(loop);
+        reloaded.ApplyDocument(parsed);
+        var rMove = reloaded.DefineVector2("Gameplay", "Move", "Move", InputBinding.Wasd(), InputBinding.Stick(GamepadStick.Left));
+        var rSpell = reloaded.DefineDigital("Gameplay", "Spell", "Spell", InputBinding.Key(Keys.C));
+
+        Assert.AreEqual(1.25f, rMove.Definition.Bindings[1].Processors.Scale, 0.001f);
+        Assert.IsTrue(rMove.Definition.Bindings[1].Processors.Invert);
+        Assert.AreEqual(0.2f, rMove.Definition.Bindings[1].Processors.DeadzoneInner!.Value, 0.001f);
+        Assert.AreEqual(0.9f, rMove.Definition.Bindings[1].Processors.DeadzoneOuter!.Value, 0.001f);
+        Assert.AreEqual(1.8f, rMove.Definition.Bindings[1].Processors.CurveExponent!.Value, 0.001f);
+        Assert.AreEqual(InputBindingKind.Sequence, rSpell.Definition.Bindings[0].Kind);
+        Assert.AreEqual(InputModifierMatch.Permissive, rSpell.Definition.Bindings[0].Processors.ModifierMatch);
+        Assert.AreEqual(InputBehaviorMode.Toggle, rSpell.Definition.Options.Behavior);
+        Assert.AreEqual(0.55f, rSpell.Definition.Options.HoldMinSeconds, 0.001f);
+        Assert.AreEqual(InputDeadzoneMode.Axial, reloaded.Settings.Gamepad.DeadzoneMode);
+        Assert.AreEqual(480f, reloaded.Settings.Timing.GamepadLookSpeed, 0.01f);
+    }
+
     /// <summary>EngineShortcutsSetup toggles fullscreen and VSync, supports FullscreenOnly, and yields to TextEntry context.</summary>
     [TestMethod]
     public void EngineShortcutsSetup_TogglesDisplayAndYieldsToTextEntry()

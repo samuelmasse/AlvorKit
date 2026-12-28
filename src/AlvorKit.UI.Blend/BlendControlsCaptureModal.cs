@@ -4,7 +4,10 @@ namespace AlvorKit;
 public class BlendControlsCaptureModal(BlendUi blend, ControlsMenuState menu)
 {
     /// <summary>Mounts the modal backdrop, capture prompt, and conflict-resolution buttons onto <paramref name="overlay"/>.</summary>
-    public void Mount(EntMut overlay)
+    public void Mount(EntMut overlay) => Mount(overlay, null);
+
+    /// <summary>Mounts the capture/conflict modal with an optional catalog-picker shortcut during capture.</summary>
+    internal void Mount(EntMut overlay, Action? openCatalog)
     {
         var s = blend.S;
         Node(overlay, out var layer)
@@ -14,7 +17,7 @@ public class BlendControlsCaptureModal(BlendUi blend, ControlsMenuState menu)
         {
             Node(layer, out var panel)
                 .Mutate(s.ModalPanel)
-                .SizeV((420f, 180f));
+                .SizeV((440f, 190f));
             {
                 Node(panel, out var body)
                     .Mutate(s.ModalContent)
@@ -22,7 +25,9 @@ public class BlendControlsCaptureModal(BlendUi blend, ControlsMenuState menu)
                 {
                     Node(body)
                         .Mutate(s.EmphasisLabel)
-                        .TextF(() => menu.HasPendingConflict ? "Binding Conflict" : "Press Any Input");
+                        .TextF(() => menu.HasPendingConflict
+                            ? "Binding Conflict"
+                            : (menu.IsCapturingSequenceStep ? "Press Next Sequence Step" : "Press Any Input"));
 
                     Node(body)
                         .Mutate(s.Text)
@@ -30,14 +35,14 @@ public class BlendControlsCaptureModal(BlendUi blend, ControlsMenuState menu)
                         .SizeV((0, 44f))
                         .TextF(StatusText);
 
-                    MountCaptureButtons(body);
+                    MountCaptureButtons(body, openCatalog);
                     MountConflictButtons(body);
                 }
             }
         }
     }
 
-    private void MountCaptureButtons(EntMut body)
+    private void MountCaptureButtons(EntMut body, Action? openCatalog)
     {
         var s = blend.S;
         Node(body, out var row)
@@ -45,6 +50,14 @@ public class BlendControlsCaptureModal(BlendUi blend, ControlsMenuState menu)
             .InnerSpacingV(s.Metrics.CompactSpacing)
             .IsDisabledF(() => !menu.IsCapturing);
         {
+            if (openCatalog != null)
+            {
+                Node(row)
+                    .Mutate(s.Button)
+                    .TextV("Pick from Catalog")
+                    .OnClickF(openCatalog);
+            }
+
             Node(row)
                 .Mutate(s.Button)
                 .TextV("Cancel")
@@ -60,25 +73,10 @@ public class BlendControlsCaptureModal(BlendUi blend, ControlsMenuState menu)
             .InnerSpacingV(s.Metrics.CompactSpacing)
             .IsDisabledF(() => !menu.HasPendingConflict);
         {
-            Node(row)
-                .Mutate(s.ActiveButton)
-                .TextV("Replace")
-                .OnClickF(menu.ResolveReplaceConflicts);
-
-            Node(row)
-                .Mutate(s.Button)
-                .TextV("Swap")
-                .OnClickF(menu.ResolveSwapConflict);
-
-            Node(row)
-                .Mutate(s.Button)
-                .TextV("Keep Both")
-                .OnClickF(menu.ResolveAllowShared);
-
-            Node(row)
-                .Mutate(s.Button)
-                .TextV("Cancel")
-                .OnClickF(menu.CancelRebind);
+            Node(row).Mutate(s.ActiveButton).TextV("Replace").OnClickF(menu.ResolveReplaceConflicts);
+            Node(row).Mutate(s.Button).TextV("Swap").OnClickF(menu.ResolveSwapConflict);
+            Node(row).Mutate(s.Button).TextV("Keep Both").OnClickF(menu.ResolveAllowShared);
+            Node(row).Mutate(s.Button).TextV("Cancel").OnClickF(menu.CancelRebind);
         }
     }
 

@@ -3,27 +3,35 @@ namespace AlvorKit;
 /// <summary>Composable Blend controls rebinding panel backed by <see cref="ControlsMenuState"/>.</summary>
 public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
 {
-    private static readonly BlendDropdownItem[] GlyphItems =
-    [
-        new("Auto"),
-        new("Xbox"),
-        new("PlayStation"),
-        new("Nintendo"),
-        new("Generic")
-    ];
-
     private readonly BlendControlsCaptureModal captureModal = new(blend, menu);
 
-    /// <summary>Mounts category tabs, search, scrollable binding rows, sensitivity settings, and capture modal.</summary>
+    /// <summary>Mounts separated KBM/Controller tabs, 3-layer options modals, tuning settings, and capture modal.</summary>
     public void Mount(EntMut parent, EntMut overlay)
     {
         var s = blend.S;
+        var view = new BlendControlsState();
+        view.Initialize(menu.Actions.Devices.ActiveDevice == InputDeviceKind.Gamepad);
+        var rowsBuilder = new BlendControlsRowsBuilder(blend, menu, view);
+        var settingsView = new BlendControlsSettingsView(blend, menu, view);
+        var modals = new BlendControlsModals(blend, menu, view);
         var popup = blend.Dropdown.Create(overlay);
-        captureModal.Mount(overlay);
+        var modalBody = modals.Mount(overlay);
+        captureModal.Mount(overlay, () =>
+        {
+            var action = menu.PendingAction;
+            var slot = menu.PendingSlot;
+            var step = menu.PendingCompositeStep;
+            menu.CancelRebind();
+            view.OpenCatalog(action, slot, step);
+        });
 
         var lastRevision = -1L;
+        var lastViewRev = -1;
         var lastCategory = string.Empty;
         var lastSearch = string.Empty;
+        var lastOnlyModified = false;
+        EntMut headerRow = default;
+        EntMut toolbarRow = default;
         EntMut categoryRow = default;
         EntMut listContent = default;
 
@@ -36,56 +44,117 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
                 menu.Update();
 
                 if (lastRevision != menu.Actions.Revision
+                    || lastViewRev != view.Revision
                     || lastCategory != menu.SelectedCategory
-                    || lastSearch != menu.SearchText)
+                    || lastSearch != menu.SearchText
+                    || lastOnlyModified != menu.OnlyModified)
                 {
                     lastRevision = menu.Actions.Revision;
+                    lastViewRev = view.Revision;
                     lastCategory = menu.SelectedCategory;
                     lastSearch = menu.SearchText;
+                    lastOnlyModified = menu.OnlyModified;
                     menu.Refresh();
+                    RebuildHeader(headerRow, view);
+                    RebuildToolbarVisibility(toolbarRow, categoryRow, view);
                     RebuildCategories(categoryRow);
-                    RebuildRows(listContent);
+
+                    if (view.ActiveTab == 0) rowsBuilder.Rebuild(listContent);
+                    else if (view.ActiveTab == 1) settingsView.RebuildSettings(listContent, popup);
+                    else settingsView.RebuildPlayers(listContent, popup);
+
+                    modals.Rebuild(modalBody);
                 }
             });
         {
-            MountHeader(root, popup, out categoryRow);
+            menu.Refresh();
+            Node(root, out headerRow)
+                .Mutate(s.HorizontalRow).SizeWeightTypeV(SizeWeightType.Self).SizeV((0, s.Metrics.ButtonHeight))
+                .InnerSpacingV(s.Metrics.CompactSpacing);
+            MountBindingsToolbar(root, popup, out toolbarRow, out categoryRow);
             blend.ScrollView.Create(root, out var viewport, out listContent);
             viewport.Mutate().SizeWeightV(1f);
-            listContent.Mutate().InnerSpacingV(s.Metrics.CompactSpacing);
-            MountTuningFooter(root, popup);
+            listContent.Mutate().InnerSpacingV(s.Metrics.CompactSpacing).PaddingV((0f, 0f, 12f, 0f));
         }
     }
 
-    private void MountHeader(EntMut root, BlendDropdownHandle popup, out EntMut categoryRow)
+    private void RebuildHeader(EntMut headerRow, BlendControlsState view)
+    {
+        NodesClear(headerRow);
+        var s = blend.S;
+        Node(headerRow)
+            .Mutate(view.ActiveTab == 0 ? s.ActiveButton : s.Button)
+            .SizeWeightTypeV(SizeWeightType.Self)
+            .TextV(view.IsController ? "Buttons & Sticks" : "Keybindings")
+            .OnClickF(() => view.SetTab(0));
+
+        Node(headerRow)
+            .Mutate(view.ActiveTab == 1 ? s.ActiveButton : s.Button)
+            .SizeWeightTypeV(SizeWeightType.Self)
+            .TextV("Settings")
+            .OnClickF(() => view.SetTab(1));
+
+        if (menu.Actions.PlayerCount > 1)
+        {
+            Node(headerRow)
+                .Mutate(view.ActiveTab == 2 ? s.ActiveButton : s.Button)
+                .SizeWeightTypeV(SizeWeightType.Self)
+                .TextV("Players")
+                .OnClickF(() => view.SetTab(2));
+        }
+
+        Node(headerRow).SizeWeightV(1f).SizeRelativeV((1, 0));
+
+        Node(headerRow)
+            .Mutate(s.Button)
+            .SizeWeightTypeV(SizeWeightType.Self)
+            .TextV(view.IsController ? "Keyboard & Mouse" : "Controller")
+            .TooltipV("Switch manually between Keyboard & Mouse and Controller screens.")
+            .OnClickF(() => view.SetDeviceScreen(!view.IsController));
+
+        Node(headerRow)
+            .Mutate(s.Button)
+            .SizeWeightTypeV(SizeWeightType.Self)
+            .TextV("Reset All")
+            .OnClickF(menu.ResetAll);
+    }
+
+    private void MountBindingsToolbar(
+        EntMut root, BlendDropdownHandle popup, out EntMut toolbar, out EntMut categoryRow)
     {
         var s = blend.S;
-        Node(root, out var toolbar)
+        Node(root, out toolbar)
             .Mutate(s.HorizontalRow).SizeWeightTypeV(SizeWeightType.Self).SizeV((0, s.Metrics.ButtonHeight))
             .InnerSpacingV(s.Metrics.CompactSpacing);
         {
             var search = blend.Fields.TextField(toolbar, new()
             {
-                Placeholder = "Search actions...",
+                Placeholder = "Search action or key...",
                 Get = () => menu.SearchText,
                 Set = value => menu.SearchText = value,
                 OnChanged = value => menu.SearchText = value,
                 RevertOnEscape = true
             });
-            search.Mutate().SizeRelativeV((0, 0)).SizeV((200f, s.Metrics.FieldHeight));
+            search.Mutate().SizeWeightTypeV(SizeWeightType.Self).SizeRelativeV((0, 0)).SizeV((240f, s.Metrics.FieldHeight));
+
+            if (menu.Categories.Count > 6)
+                MountCategoryPicker(toolbar, popup);
+
+            Node(toolbar)
+                .Mutate(s.Chip)
+                .SizeWeightTypeV(SizeWeightType.Self)
+                .TextF(() => menu.OnlyModified ? "* Modified (On)" : "Modified")
+                .OnClickF(() => menu.OnlyModified = !menu.OnlyModified);
 
             if (menu.Actions.Presets.Count > 0)
                 MountPresetPicker(toolbar, popup);
 
             Node(toolbar)
                 .Mutate(s.Button)
+                .SizeWeightTypeV(SizeWeightType.Self)
                 .TextV("Reset Category")
                 .IsDisabledF(() => menu.SelectedCategory.Length == 0)
                 .OnClickF(() => menu.ResetCategory(menu.SelectedCategory));
-
-            Node(toolbar)
-                .Mutate(s.Button)
-                .TextV("Reset All")
-                .OnClickF(menu.ResetAll);
         }
 
         Node(root, out categoryRow)
@@ -93,9 +162,34 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
             .InnerSpacingV(s.Metrics.CompactSpacing);
     }
 
+    private void RebuildToolbarVisibility(EntMut toolbar, EntMut categoryRow, BlendControlsState view)
+    {
+        var hidden = view.ActiveTab != 0;
+        toolbar.Mutate().IsDisabledV(hidden);
+        categoryRow.Mutate().IsDisabledV(hidden || menu.Categories.Count > 6);
+    }
+
+    private void MountCategoryPicker(EntMut toolbar, BlendDropdownHandle popup)
+    {
+        var values = new List<string> { string.Empty };
+        var items = new List<BlendDropdownItem> { new("Category: All") };
+
+        for (var i = 0; i < menu.Categories.Count; i++)
+        {
+            values.Add(menu.Categories[i]);
+            items.Add(new(menu.Categories[i]));
+        }
+
+        var picker = blend.Fields.DropdownField(
+            toolbar, popup, "Category", items,
+            () => Math.Max(0, values.FindIndex(v => v.Equals(menu.SelectedCategory, StringComparison.OrdinalIgnoreCase))),
+            index => menu.SelectedCategory = values[index]);
+        picker.Mutate().SizeWeightTypeV(SizeWeightType.Self).SizeRelativeV((0, 0)).SizeV((185f, blend.S.Metrics.FieldHeight));
+    }
+
     private void MountPresetPicker(EntMut toolbar, BlendDropdownHandle popup)
     {
-        var names = new List<string> { "default" };
+        var names = new List<string> { "Default" };
         var items = new List<BlendDropdownItem> { new("Default") };
 
         foreach (var preset in menu.Actions.Presets.Values)
@@ -105,10 +199,7 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
         }
 
         var picker = blend.Fields.DropdownField(
-            toolbar,
-            popup,
-            "Preset",
-            items,
+            toolbar, popup, "Preset", items,
             () => Math.Max(0, names.FindIndex(n => n.Equals(menu.Actions.ActivePreset, StringComparison.OrdinalIgnoreCase))),
             index => menu.SelectPreset(names[index]));
         picker.Mutate().SizeRelativeV((0, 0)).SizeV((170f, blend.S.Metrics.FieldHeight));
@@ -117,13 +208,14 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
     private void RebuildCategories(EntMut categoryRow)
     {
         NodesClear(categoryRow);
+
+        if (menu.Categories.Count > 6)
+            return;
+
         MountCategoryTab(categoryRow, string.Empty, "All");
 
         for (var i = 0; i < menu.Categories.Count; i++)
-        {
-            var cat = menu.Categories[i];
-            MountCategoryTab(categoryRow, cat, cat);
-        }
+            MountCategoryTab(categoryRow, menu.Categories[i], menu.Categories[i]);
     }
 
     private void MountCategoryTab(EntMut parent, string value, string label)
@@ -131,113 +223,8 @@ public class BlendControlsMenu(BlendUi blend, ControlsMenuState menu)
         var active = menu.SelectedCategory.Equals(value, StringComparison.OrdinalIgnoreCase);
         Node(parent)
             .Mutate(active ? blend.S.ActiveButton : blend.S.Button)
+            .SizeWeightTypeV(SizeWeightType.Self)
             .TextV(label)
             .OnClickF(() => menu.SelectedCategory = value);
-    }
-
-    private void RebuildRows(EntMut content)
-    {
-        NodesClear(content);
-        var s = blend.S;
-        var visible = menu.VisibleActions;
-
-        for (var i = 0; i < visible.Count; i++)
-        {
-            var def = visible[i];
-            var id = def.Id;
-            Node(content, out var row)
-                .Mutate(s.HorizontalRow)
-                .SizeV((0, s.Metrics.ButtonHeight + 4f))
-                .InnerSpacingV(s.Metrics.CompactSpacing);
-            {
-                Node(row)
-                    .Mutate(s.CellLabel)
-                    .SizeRelativeV((0, 1))
-                    .SizeV((180f, 0))
-                    .TextV(def.DisplayName);
-
-                MountBindingSlot(row, def, 0);
-                MountBindingSlot(row, def, 1);
-
-                if (def.Kind == InputActionKind.Digital)
-                {
-                    Node(row)
-                        .Mutate(s.Chip)
-                        .TextV(def.Options.Behavior == InputBehaviorMode.Toggle ? "Toggle" : "Hold")
-                        .OnClickF(() => menu.ToggleBehavior(id));
-                }
-
-                if (def.Options.AllowUnbind && def.Bindings.Length > 0)
-                {
-                    Node(row)
-                        .Mutate(s.Chip)
-                        .TextV("Clear")
-                        .OnClickF(() => menu.ClearBindings(id));
-                }
-
-                Node(row)
-                    .Mutate(s.Chip)
-                    .TextV("Reset")
-                    .OnClickF(() => menu.ResetAction(id));
-            }
-        }
-    }
-
-    private void MountBindingSlot(EntMut row, InputActionDefinition def, int slotIndex)
-    {
-        var hasBinding = slotIndex < def.Bindings.Length;
-        var label = hasBinding ? menu.Prompts.FormatBinding(def.Bindings[slotIndex]) : (slotIndex == 0 ? "Unbound" : "+ Add");
-        var id = def.Id;
-        var targetSlot = hasBinding ? slotIndex : -1;
-        Node(row)
-            .Mutate(blend.S.Button)
-            .TextV(label)
-            .OnClickF(() => menu.BeginRebind(id, targetSlot, InputCaptureFilter.All));
-    }
-
-    private void MountTuningFooter(EntMut root, BlendDropdownHandle popup)
-    {
-        var s = blend.S;
-        Node(root, out var footer)
-            .Mutate(s.HorizontalRow).SizeWeightTypeV(SizeWeightType.Self).SizeV((0, s.Metrics.FieldHeight))
-            .InnerSpacingV(s.Metrics.LooseSpacing);
-        {
-            var mouseSens = blend.Fields.SliderField(footer, new()
-            {
-                Label = "Mouse Sens",
-                Get = () => menu.Actions.Settings.Mouse.Sensitivity.X,
-                Set = v => menu.Actions.Settings = menu.Actions.Settings with
-                {
-                    Mouse = menu.Actions.Settings.Mouse with { Sensitivity = (v, v) }
-                },
-                Min = 0.1f,
-                Max = 4f,
-                Step = 0.05f,
-                Format = "0.00"
-            });
-            mouseSens.Mutate().SizeRelativeV((0, 0)).SizeV((160f, s.Metrics.FieldHeight));
-
-            var invertY = blend.Fields.Checkbox(
-                footer,
-                "Invert Mouse Y",
-                () => menu.Actions.Settings.Mouse.InvertY,
-                () => menu.Actions.Settings = menu.Actions.Settings with
-                {
-                    Mouse = menu.Actions.Settings.Mouse with { InvertY = !menu.Actions.Settings.Mouse.InvertY }
-                });
-            invertY.Mutate().SizeRelativeV((0, 0)).SizeV((130f, s.Metrics.FieldHeight));
-
-            var glyphs = blend.Fields.DropdownField(
-                footer,
-                popup,
-                "Glyphs",
-                GlyphItems,
-                () => (int)menu.Actions.Settings.Gamepad.GlyphPreference,
-                idx => menu.Actions.Settings = menu.Actions.Settings with
-                {
-                    Gamepad = menu.Actions.Settings.Gamepad with { GlyphPreference = (InputGlyphPreference)idx }
-                });
-            glyphs.Mutate().SizeRelativeV((0, 0)).SizeV((170f, s.Metrics.FieldHeight));
-        }
     }
 }

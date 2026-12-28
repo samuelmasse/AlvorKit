@@ -81,3 +81,12 @@ actions through `AlvorKit.Input` (`RootInputActions` / `InputActions`).
    - Pure packages (`<Game>.Core`, `<Game>.World`, `<Game>.Protocol`) must not
      reference `AlvorKit.Input` or `AlvorKit.Windowing`; pass plain intent
      structs or numeric inputs from frontend/player layers into simulation.
+8. **Controls menu UX contract (`ControlsMenuState` / `BlendControlsMenu` / custom UIs):**
+   - Separate Keyboard & Mouse and Controller screens with smart initial open
+     only (never auto-switch screens on mouse/keyboard/gamepad activity once
+     open; provide a manual 1-click toggle between screens).
+   - Route capture to the active screen (`KeyboardMouse` vs `GamepadAll`), keep
+     lists device-pure, and use 3-layer progressive disclosure (Layer 1 clean
+     multi-chip rows + basic settings, Layer 2 Action Modal + Advanced Tuning,
+     Layer 3 per-binding options + `InputBindingCatalog`) so 100% of
+     `Controls.toml` stays editable in UI.
