@@ -1,8 +1,15 @@
-var paths = new GameUserPaths("AlvorStarter");
-RootLoop.Run<AlvorStarter.RootLoadState>(
-    new GlfwOpenGLHost(),
-    new UiSetup(),
-    new EngineShortcutsSetup(),
-    new PerfOverlaySetup(),
-    new WindowConfigSetup(paths.WindowConfigPath),
-    new InputConfigSetup(paths.ControlsConfigPath));
+return GameLauncher.RunRelease<AlvorStarter.RootLoadState>(
+    new GameLaunchSpec
+    {
+        GameName = "AlvorStarter",
+        EnvPrefix = "ALVORSTARTER",
+        Description = "Alvor Starter",
+        CreateGraphicsHost = static () => new GlfwOpenGLHost(),
+        CreateSharedSetups = static (_, _) =>
+        [
+            new UiSetup(),
+            new EngineShortcutsSetup(),
+            new PerfOverlaySetup(),
+        ],
+    },
+    args);

@@ -3,6 +3,7 @@ namespace AlvorKit;
 /// <summary>Parses CLI arguments against a <see cref="ConfigSchema"/> using <see cref="System.CommandLine"/>.</summary>
 internal static class ConfigCliParser
 {
+    /// <summary>Captures parsed CLI overrides, built-in flags, help text, or error text.</summary>
     internal record ParsedCli(
         bool HelpRequested,
         string? HelpText,
@@ -11,10 +12,18 @@ internal static class ConfigCliParser
         bool DumpConfig,
         List<(ConfigPropertySpec Spec, object? Value)> Values);
 
-    /// <summary>Parses <paramref name="args"/> into typed property overrides or a help/error result.</summary>
-    internal static ParsedCli Parse(string appDescription, ConfigSchema schema, string[] args)
+    /// <summary>Captures the registered <see cref="System.CommandLine"/> options and arguments bound to a command.</summary>
+    internal record BoundCommand(
+        Option<string?> ConfigOption,
+        Option<bool> DumpOption,
+        List<(ConfigPropertySpec Spec, Option<bool> Option)> BoolOptions,
+        List<(ConfigPropertySpec Spec, Option<string[]> Option)> ListOptions,
+        List<(ConfigPropertySpec Spec, Option<string?> Option)> StringOptions,
+        List<(ConfigPropertySpec Spec, Argument<string?> Argument)> Arguments);
+
+    /// <summary>Registers built-in flags and every property of <paramref name="schema"/> onto <paramref name="command"/>.</summary>
+    internal static BoundCommand Register(Command command, ConfigSchema schema)
     {
-        var root = new RootCommand(appDescription);
         var configOption = new Option<string?>("--config")
         {
             Description = "Path to an explicit TOML configuration override file.",
@@ -23,8 +32,8 @@ internal static class ConfigCliParser
         {
             Description = "Print effective configuration values with their source layers and exit.",
         };
-        root.Options.Add(configOption);
-        root.Options.Add(dumpOption);
+        command.Options.Add(configOption);
+        command.Options.Add(dumpOption);
 
         var boolOptions = new List<(ConfigPropertySpec Spec, Option<bool> Option)>();
         var listOptions = new List<(ConfigPropertySpec Spec, Option<string[]> Option)>();
@@ -32,11 +41,19 @@ internal static class ConfigCliParser
         var arguments = new List<(ConfigPropertySpec Spec, Argument<string?> Argument)>();
 
         foreach (var spec in schema.Properties.Where(p => !p.IsArgument))
-            RegisterOption(root, spec, boolOptions, listOptions, stringOptions);
+            RegisterOption(command, spec, boolOptions, listOptions, stringOptions);
 
         foreach (var spec in schema.Properties.Where(p => p.IsArgument).OrderBy(p => p.ArgumentOrder))
-            RegisterArgument(root, spec, arguments);
+            RegisterArgument(command, spec, arguments);
 
+        return new(configOption, dumpOption, boolOptions, listOptions, stringOptions, arguments);
+    }
+
+    /// <summary>Parses <paramref name="args"/> into typed property overrides or a help/error result.</summary>
+    internal static ParsedCli Parse(string appDescription, ConfigSchema schema, string[] args)
+    {
+        var root = new RootCommand(appDescription);
+        var bound = Register(root, schema);
         var parseResult = root.Parse(args);
 
         if (IsHelpRequested(args, parseResult))
@@ -48,6 +65,12 @@ internal static class ConfigCliParser
             return new(true, output.ToString(), null, null, false, []);
         }
 
+        return ExtractParsed(parseResult, bound);
+    }
+
+    /// <summary>Extracts non-implicit CLI overrides and built-in flags from an existing <see cref="ParseResult"/>.</summary>
+    internal static ParsedCli ExtractParsed(ParseResult parseResult, BoundCommand bound)
+    {
         if (parseResult.Errors.Count > 0)
         {
             var msg = string.Join(Environment.NewLine, parseResult.Errors.Select(e => e.Message));
@@ -56,19 +79,19 @@ internal static class ConfigCliParser
 
         var values = new List<(ConfigPropertySpec Spec, object? Value)>();
 
-        foreach (var (spec, opt) in boolOptions)
+        foreach (var (spec, opt) in bound.BoolOptions)
         {
             if (parseResult.GetResult(opt) is { Implicit: false })
                 values.Add((spec, parseResult.GetValue(opt)));
         }
 
-        foreach (var (spec, opt) in listOptions)
+        foreach (var (spec, opt) in bound.ListOptions)
         {
             if (parseResult.GetResult(opt) is { Implicit: false })
                 values.Add((spec, parseResult.GetValue(opt) ?? []));
         }
 
-        foreach (var (spec, opt) in stringOptions)
+        foreach (var (spec, opt) in bound.StringOptions)
         {
             if (parseResult.GetResult(opt) is not { Implicit: false })
                 continue;
@@ -81,7 +104,7 @@ internal static class ConfigCliParser
             values.Add((spec, parsed));
         }
 
-        foreach (var (spec, arg) in arguments)
+        foreach (var (spec, arg) in bound.Arguments)
         {
             if (parseResult.GetResult(arg) is not { Implicit: false })
                 continue;
@@ -97,15 +120,15 @@ internal static class ConfigCliParser
             values.Add((spec, parsed));
         }
 
-        var explicitConfig = parseResult.GetResult(configOption) is { Implicit: false }
-            ? parseResult.GetValue(configOption)
+        var explicitConfig = parseResult.GetResult(bound.ConfigOption) is { Implicit: false }
+            ? parseResult.GetValue(bound.ConfigOption)
             : null;
-        var dumpConfig = parseResult.GetResult(dumpOption) is { Implicit: false } && parseResult.GetValue(dumpOption);
+        var dumpConfig = parseResult.GetResult(bound.DumpOption) is { Implicit: false } && parseResult.GetValue(bound.DumpOption);
         return new(false, null, null, explicitConfig, dumpConfig, values);
     }
 
     private static void RegisterOption(
-        RootCommand root,
+        Command command,
         ConfigPropertySpec spec,
         List<(ConfigPropertySpec Spec, Option<bool> Option)> boolOptions,
         List<(ConfigPropertySpec Spec, Option<string[]> Option)> listOptions,
@@ -118,7 +141,7 @@ internal static class ConfigCliParser
         {
             var opt = new Option<bool>(spec.CliOptionName) { Description = helpText };
             AddAlias(opt, spec.ShortAlias);
-            root.Options.Add(opt);
+            command.Options.Add(opt);
             boolOptions.Add((spec, opt));
             return;
         }
@@ -131,19 +154,19 @@ internal static class ConfigCliParser
                 AllowMultipleArgumentsPerToken = true,
             };
             AddAlias(opt, spec.ShortAlias);
-            root.Options.Add(opt);
+            command.Options.Add(opt);
             listOptions.Add((spec, opt));
             return;
         }
 
         var strOpt = new Option<string?>(spec.CliOptionName) { Description = helpText };
         AddAlias(strOpt, spec.ShortAlias);
-        root.Options.Add(strOpt);
+        command.Options.Add(strOpt);
         stringOptions.Add((spec, strOpt));
     }
 
     private static void RegisterArgument(
-        RootCommand root,
+        Command command,
         ConfigPropertySpec spec,
         List<(ConfigPropertySpec Spec, Argument<string?> Argument)> arguments)
     {
@@ -152,7 +175,7 @@ internal static class ConfigCliParser
             Description = BuildOptionDescription(spec),
             Arity = ArgumentArity.ZeroOrOne,
         };
-        root.Arguments.Add(arg);
+        command.Arguments.Add(arg);
         arguments.Add((spec, arg));
     }
 

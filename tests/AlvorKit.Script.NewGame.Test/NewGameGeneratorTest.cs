@@ -66,6 +66,7 @@ public class NewGameGeneratorTest
             files.Select(File.ReadAllText).Any(
                 text => text.Replace("${{", string.Empty, StringComparison.Ordinal).Contains("{{", StringComparison.Ordinal)));
         Assert.IsFalse(files.Select(File.ReadAllText).Any(text => text.Contains("AlvorStarter", StringComparison.Ordinal)));
+        Assert.IsFalse(files.Select(File.ReadAllText).Any(text => text.Contains("ALVORSTARTER", StringComparison.Ordinal)));
         StringAssert.Contains(Read(output, "src/SampleGame.App.Frontend/AppGlTriangle.cs"), "gl.DrawArrays");
         StringAssert.Contains(Read(output, "src/SampleGame.App.Frontend/AppSpriteScene.cs"), "sprites.Batch.Draw");
         var menu = Read(output, "src/SampleGame.Menus/AppMainMenu.cs");
@@ -86,6 +87,7 @@ public class NewGameGeneratorTest
         new NewGameGenerator().Generate(options);
 
         var app = Read(output, "src/SplitGame.App/SplitGame.App.csproj");
+        StringAssert.Contains(app, "AlvorKit.Config.csproj");
         StringAssert.Contains(app, "AlvorKit.Logging.csproj");
         AssertDoesNotContain(app, "AlvorKit.Engine.Loop");
         AssertDoesNotContain(app, "AlvorKit.UI");
@@ -107,13 +109,20 @@ public class NewGameGeneratorTest
         StringAssert.Contains(launcher, "<OutputType>WinExe</OutputType>");
         StringAssert.Contains(launcher, "<AssemblyTitle>SplitGame</AssemblyTitle>");
         AssertDoesNotContain(launcher, "AlvorKit.Engine.Bridge");
+        var releaseProgram = Read(output, "src/SplitGame/Program.cs");
+        StringAssert.Contains(releaseProgram, "GameLauncher.RunRelease<SplitGame.RootLoadState>");
+        StringAssert.Contains(releaseProgram, "EnvPrefix = \"SPLITGAME\"");
+        AssertDoesNotContain(releaseProgram, "new GameUserPaths(");
 
         var devLauncher = Read(output, "scripts/SplitGame.Dev/SplitGame.Dev.csproj");
         StringAssert.Contains(devLauncher, "AlvorKit.Engine.Loop.csproj");
         StringAssert.Contains(devLauncher, "AlvorKit.Engine.Bridge.csproj");
         StringAssert.Contains(devLauncher, "<OutputType>Exe</OutputType>");
         StringAssert.Contains(devLauncher, "<WorkspaceStartup>true</WorkspaceStartup>");
-        StringAssert.Contains(Read(output, "scripts/SplitGame.Dev/Program.cs"), "new BridgeSetup()");
+        var devProgram = Read(output, "scripts/SplitGame.Dev/Program.cs");
+        StringAssert.Contains(devProgram, "GameLauncher.RunDev<SplitGame.RootLoadState>");
+        StringAssert.Contains(devProgram, "EnvPrefix = \"SPLITGAME\"");
+        StringAssert.Contains(devProgram, "new BridgeSetup()");
     }
 
     /// <summary>Emits the documented sibling AlvorKit path and an actionable missing-clone hint.</summary>

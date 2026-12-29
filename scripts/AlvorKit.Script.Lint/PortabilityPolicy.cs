@@ -2,12 +2,13 @@ namespace AlvorKit;
 
 /// <summary>
 /// Enforces machine-portability invariants: bans hardcoded absolute paths, raw <c>My Games</c> paths,
-/// and raw environment reads in game runtime code.
+/// raw environment reads in game runtime code, and hand-rolled CLI argument parsing.
 /// </summary>
 internal static class PortabilityPolicy
 {
     private const string PathAllowMarker = "portable-path-allow:";
     private const string EnvAllowMarker = "portable-env-allow:";
+    private const string CliAllowMarker = "portable-cli-allow:";
 
     private static readonly HashSet<string> CodeExtensions =
     [
@@ -19,7 +20,7 @@ internal static class PortabilityPolicy
         @"(?<![A-Za-z0-9_])[A-Za-z]:[/\\](?![/\\])",
         RegexOptions.Compiled);
     private static readonly Regex UncPathRegex = new(
-        @"\\\\[A-Za-z0-9_.-]+\\[A-Za-z0-9_.$ -]+",
+        @"(?<![A-Za-z0-9_\\.:)])(?:\\\\\\\\[A-Za-z0-9_.-]+\\\\|\\\\[A-Za-z0-9_.-]+\\(?!\\))[A-Za-z0-9_.$ -]+",
         RegexOptions.Compiled);
     private static readonly Regex UnixHomeRegex = new(
         @"/(?:home|Users)/(?!<)[A-Za-z0-9_.-]+/",
@@ -32,6 +33,15 @@ internal static class PortabilityPolicy
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex StringLiteralRegex = new(
         @"""(?:\\.|[^""\\])*""",
+        RegexOptions.Compiled);
+    private static readonly Regex ManualCliRegex = new(
+        @"\bEnvironment\.GetCommandLineArgs\s*\("
+        + @"|\bArray\.(?:IndexOf|Exists|Find|FindIndex)\s*\(\s*args\b"
+        + @"|\bargs\s*\[[^\]]+\]\s*(?:(?:==|!=)\s*""--|is\b[^;\r\n]*""--|\.(?:Equals|StartsWith)\s*\(\s*""--)"
+        + @"|\barg\s*(?:(?:==|!=)\s*""--|is\b[^;\r\n]*""--|\.(?:Equals|StartsWith)\s*\(\s*""--)"
+        + @"|\bargs\.Contains\s*\(\s*""--"
+        + @"|\bargs\s+is\s*\[[^\]]*""--"
+        + @"|\bswitch\s*\(\s*(?:args\s*\[[^\]]+\]|arg)\s*\)",
         RegexOptions.Compiled);
 
     /// <summary>Returns machine-portability violations across <paramref name="files"/> in <paramref name="repoRoot"/>.</summary>
@@ -89,6 +99,7 @@ internal static class PortabilityPolicy
         var lines = File.ReadAllLines(fullPath);
         var isCSharp = relative.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
         var isGameSrc = !isAlvorKit && relative.StartsWith("src/", StringComparison.OrdinalIgnoreCase);
+        var checkManualCli = isCSharp && IsCliCheckedPath(relative);
 
         for (var i = 0; i < lines.Length; i++)
         {
@@ -100,6 +111,14 @@ internal static class PortabilityPolicy
                 violations.Add($"{relative}({i + 1}): hardcoded absolute path is forbidden "
                     + "(use GameUserPaths, SteamLibraryLocator, or ConfigBuilder; "
                     + "add '// portable-path-allow: <reason>' only for domain constants).");
+            }
+
+            if (checkManualCli && !IsCommentLine(trimmed) && !HasAllowMarker(lines, i, CliAllowMarker)
+                && ManualCliRegex.IsMatch(line))
+            {
+                violations.Add($"{relative}({i + 1}): hand-rolled CLI argument parsing is forbidden "
+                    + "(use AlvorKit.Config ConfigBuilder/BindCommand or System.CommandLine; "
+                    + "add '// portable-cli-allow: <reason>' only for intentional passthrough splitters).");
             }
 
             if (isGameSrc && isCSharp && !IsCommentLine(trimmed))
@@ -163,9 +182,25 @@ internal static class PortabilityPolicy
 
     private static bool IsDeviceOrRegexUnc(string text)
     {
-        var stripped = text.Replace(@"\\?\", string.Empty, StringComparison.Ordinal)
+        var stripped = text.Replace(@"\\\\?\\", string.Empty, StringComparison.Ordinal)
+            .Replace(@"\\\\.\\", string.Empty, StringComparison.Ordinal)
+            .Replace(@"\\?\", string.Empty, StringComparison.Ordinal)
             .Replace(@"\\.\", string.Empty, StringComparison.Ordinal);
         return !UncPathRegex.IsMatch(stripped);
+    }
+
+    private static bool IsCliCheckedPath(string relative)
+    {
+        if (!relative.StartsWith("src/", StringComparison.OrdinalIgnoreCase)
+            && !relative.StartsWith("scripts/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (relative.StartsWith("src/AlvorKit.Config/", StringComparison.OrdinalIgnoreCase)
+            || relative.StartsWith("scripts/AlvorKit.Script.Build/", StringComparison.OrdinalIgnoreCase)
+            || relative.StartsWith("scripts/AlvorKit.Script.Lint/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return true;
     }
 
     private static bool HasAllowMarker(string[] lines, int index, string marker)

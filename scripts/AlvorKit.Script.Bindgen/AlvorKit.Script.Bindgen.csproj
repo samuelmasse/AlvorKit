@@ -11,4 +11,8 @@
         <ProjectReference Include="..\AlvorKit.Script.Bindgen.VulkanRegistry\AlvorKit.Script.Bindgen.VulkanRegistry.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Using Include="System.CommandLine" />
+    </ItemGroup>
+
 </Project>

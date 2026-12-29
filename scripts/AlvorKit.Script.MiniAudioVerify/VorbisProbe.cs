@@ -4,9 +4,11 @@ namespace AlvorKit;
 internal unsafe class VorbisProbe(Ma ma)
 {
     /// <summary>Checks standalone decoding and a streamed voice on the supplied production engine.</summary>
-    internal void Verify(MaEngine* engine)
+    internal void Verify(MaEngine* engine, string? tonePath)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "tone.ogg");
+        var path = string.IsNullOrWhiteSpace(tonePath)
+            ? Path.Combine(GameUserPaths.GetLaunchDirectory(), "tone.ogg")
+            : Path.GetFullPath(tonePath);
         VerifyDecoder(File.ReadAllBytes(path));
         MaSound sound = default;
         var flags = (uint)(MaSoundFlags.SoundFlagStream | MaSoundFlags.SoundFlagNoSpatialization);

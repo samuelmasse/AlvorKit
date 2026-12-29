@@ -8,6 +8,7 @@ internal static class GamePackageCommandLine
     {
         for (var i = 0; i < args.Length; i++)
         {
+            // portable-cli-allow: splits forwarded game arguments after '--' before System.CommandLine parsing
             if (args[i] == "--")
                 return (args[..i], args[(i + 1)..]);
         }

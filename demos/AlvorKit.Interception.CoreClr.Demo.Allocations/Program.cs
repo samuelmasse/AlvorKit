@@ -1,3 +1,25 @@
+var config = new ConfigBuilder()
+    .WithDescription("Managed object allocation profiler walkthrough.")
+    .WithEnvPrefix("ALVORKIT_ALLOCATION_DEMO")
+    .Add<AllocationDemoConfig>()
+    .Build(args);
+
+if (config.ErrorMessage != null)
+{
+    Console.Error.WriteLine(config.ErrorMessage);
+    return config.ExitCode;
+}
+
+if (config.Handled)
+{
+    if (config.OutputText != null)
+        Console.Write(config.OutputText);
+
+    return config.ExitCode;
+}
+
+var demoConfig = config.Get<AllocationDemoConfig>();
+
 var profiler = InterceptionProfiler.Connect();
 
 const int smallEntityCount = 100;
@@ -62,7 +84,7 @@ GC.KeepAlive(lineObjects);
 var report = lineResult.ResolveSources(
     Assembly.GetExecutingAssembly());
 var chartPath = Path.GetFullPath(
-    args.FirstOrDefault() ??
+    demoConfig.OutputPath ??
     Path.Combine(
         "out",
         "allocation-demo",
@@ -89,6 +111,7 @@ foreach (var line in report.TopLines.Take(5))
 Console.WriteLine(
     $"Line attribution exact: {report.IsLineAttributionExact}");
 Console.WriteLine($"Speedscope chart: {chartPath}");
+return 0;
 
 // Count one class-backed implementation without retaining stack samples.
 static ulong CaptureObjects(

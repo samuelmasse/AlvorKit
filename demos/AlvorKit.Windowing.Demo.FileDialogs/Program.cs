@@ -1,3 +1,25 @@
+var config = new ConfigBuilder()
+    .WithDescription("Interactive native file and folder dialog demo.")
+    .WithEnvPrefix("ALVORKIT_FILEDIALOGS_DEMO")
+    .Add<FileDialogsDemoConfig>()
+    .Build(args);
+
+if (config.ErrorMessage != null)
+{
+    Console.Error.WriteLine(config.ErrorMessage);
+    return config.ExitCode;
+}
+
+if (config.Handled)
+{
+    if (config.OutputText != null)
+        Console.Write(config.OutputText);
+
+    return config.ExitCode;
+}
+
+var demoConfig = config.Get<FileDialogsDemoConfig>();
+
 using var logging = new LogRuntime();
 logging.Start();
 var log = logging.Log;
@@ -52,7 +74,7 @@ log.Info("O open file; M open files; S save file; F pick folder; P pick folders;
 
 loop.Update += Update;
 loop.Render += Render;
-if (args.Contains("--open", StringComparer.OrdinalIgnoreCase))
+if (demoConfig.Open)
     Print("Open file", dialogs.OpenFile(filters));
 loop.Run();
 

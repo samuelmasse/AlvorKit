@@ -5,6 +5,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.Config\AlvorKit.Config.csproj" />
         <ProjectReference
             Include="..\..\src\AlvorKit.Interception.CoreClr\AlvorKit.Interception.CoreClr.csproj" />
     </ItemGroup>

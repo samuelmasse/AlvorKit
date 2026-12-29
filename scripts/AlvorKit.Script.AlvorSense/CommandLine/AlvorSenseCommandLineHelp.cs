@@ -42,6 +42,7 @@ internal static class AlvorSenseCommandLineHelp
     /// <returns><see langword="true" /> when the argument is a help token.</returns>
     private static bool IsHelp(string arg) =>
         arg.Equals("help", StringComparison.OrdinalIgnoreCase) ||
+        // portable-cli-allow: forwards 'help <subcommand>' alias to System.CommandLine --help
         arg.Equals("--help", StringComparison.OrdinalIgnoreCase) ||
         arg.Equals("-h", StringComparison.OrdinalIgnoreCase);
 }

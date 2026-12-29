@@ -3,41 +3,53 @@ namespace AlvorKit;
 /// <summary>Launches one shared game and Blend UI over either OpenGL or Vulkan selected by CLI flag, env var, or OS default.</summary>
 internal static class Program
 {
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
-        var api = ResolveApi(args);
-        IGraphicsHost host = api == MultiApiChoice.Vulkan ? new GlfwVulkanHost() : new GlfwOpenGLHost();
-
-        RootLoop.Run<MultiApiState>(
-            host,
-            [new UiSetup()],
-            root =>
+        var root = new RootCommand("Launches the shared multi-API OpenGL/Vulkan demo.");
+        new ConfigBuilder()
+            .WithEnvPrefix("ALVORKIT_DEMO")
+            .Add<MultiApiDemoConfig>()
+            .BindCommand(root, resolved =>
             {
-                var scene = new MultiApiScene(api == MultiApiChoice.Vulkan ? "Vulkan 1.3 + Slang" : "OpenGL 4.1 Core");
-                root.Add(scene);
+                var config = resolved.Get<MultiApiDemoConfig>();
+                var api = ResolveApi(config.Api);
+                IGraphicsHost host = api == MultiApiChoice.Vulkan ? new GlfwVulkanHost() : new GlfwOpenGLHost();
 
-                IMultiApiRenderer renderer = api == MultiApiChoice.Vulkan
-                    ? new VulkanMultiApiRenderer(root.Get<RootVk>(), root.Get<VulkanFrameContext>(), root.Get<RootBackbuffer>())
-                    : new OpenGLMultiApiRenderer(root.Get<RootGl>(), root.Get<RootBackbuffer>());
-                root.Add(renderer);
+                RootLoop.Run<MultiApiState>(
+                    host,
+                    [new UiSetup()],
+                    rootScope =>
+                    {
+                        var scene = new MultiApiScene(api == MultiApiChoice.Vulkan ? "Vulkan 1.3 + Slang" : "OpenGL 4.1 Core");
+                        rootScope.Add(scene);
+
+                        IMultiApiRenderer renderer = api == MultiApiChoice.Vulkan
+                            ? new VulkanMultiApiRenderer(
+                                rootScope.Get<RootVk>(),
+                                rootScope.Get<VulkanFrameContext>(),
+                                rootScope.Get<RootBackbuffer>())
+                            : new OpenGLMultiApiRenderer(rootScope.Get<RootGl>(), rootScope.Get<RootBackbuffer>());
+                        rootScope.Add(renderer);
+                    });
+
+                return 0;
             });
+
+        try
+        {
+            return root.Parse(args).Invoke(new() { EnableDefaultExceptionHandler = false });
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
     }
 
-    private static MultiApiChoice ResolveApi(string[] args)
+    private static MultiApiChoice ResolveApi(string? requested)
     {
-        for (var i = 0; i < args.Length; i++)
-        {
-            if (args[i] == "--api" && i + 1 < args.Length)
-                return ParseChoice(args[i + 1]);
-
-            if (args[i].StartsWith("--api=", StringComparison.OrdinalIgnoreCase))
-                return ParseChoice(args[i]["--api=".Length..]);
-        }
-
-        var env = Environment.GetEnvironmentVariable("ALVORKIT_DEMO_API");
-
-        if (!string.IsNullOrWhiteSpace(env))
-            return ParseChoice(env);
+        if (!string.IsNullOrWhiteSpace(requested))
+            return ParseChoice(requested);
 
         return OperatingSystem.IsMacOS() ? MultiApiChoice.OpenGL : MultiApiChoice.Vulkan;
     }

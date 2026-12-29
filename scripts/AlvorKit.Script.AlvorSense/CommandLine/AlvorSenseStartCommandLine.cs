@@ -19,7 +19,11 @@ internal static class AlvorSenseStartCommandLine
             Description = "Debug project to build, copy immutably, and launch with Source Update enabled."
         };
         var workdir = new Option<string>("--workdir") { Description = "Target working directory. Defaults to the current directory." };
-        var environment = AlvorSenseCliOptions.RepeatableTextOption("--env", "Extra NAME=VALUE environment variable.");
+        var environment = new Option<string[]>("--env")
+        {
+            Arity = ArgumentArity.OneOrMore,
+            Description = "Extra NAME=VALUE environment variable.",
+        };
         var argument = AlvorSenseCliOptions.RepeatableTextOption(
             "--arg",
             "Argument forwarded to the target process. Repeat or pass after '--'.");
@@ -53,7 +57,7 @@ internal static class AlvorSenseStartCommandLine
                     parse.GetValue(workdir)
                     ?? context.CurrentDirectory,
                     "--workdir"),
-                Environment(context.Args),
+                Environment(parse.GetValue(environment) ?? []),
                 AlvorSenseCliOptions.Timeout(
                     parse.GetValue(timeout)))
             {
@@ -113,23 +117,14 @@ internal static class AlvorSenseStartCommandLine
         Path.GetFileNameWithoutExtension(target) + "-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
 
     /// <summary>Parses repeated environment-variable assignments while preserving command-line order.</summary>
-    /// <param name="args">Original command-line arguments for the start command.</param>
+    /// <param name="pairs">Environment variable <c>NAME=VALUE</c> assignments parsed by System.CommandLine.</param>
     /// <returns>Environment variables passed to the hosted game process.</returns>
-    private static Dictionary<string, string> Environment(string[] args)
+    private static Dictionary<string, string> Environment(IReadOnlyList<string> pairs)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        for (var i = 1; i < args.Length; i++)
+        foreach (var pair in pairs)
         {
-            string pair;
-
-            if (args[i] == "--env")
-                pair = AlvorSenseCliOptions.OptionValue(args, ref i, "--env");
-            else if (args[i].StartsWith("--env=", StringComparison.Ordinal))
-                pair = args[i]["--env=".Length..];
-            else
-                continue;
-
             var split = pair.IndexOf('=');
 
             if (split <= 0)

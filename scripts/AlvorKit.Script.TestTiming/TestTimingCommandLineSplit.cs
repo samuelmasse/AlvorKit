@@ -17,6 +17,7 @@ internal sealed record TestTimingCommandLineSplit(string[] TimingArguments, stri
         var timing = new List<string>();
         for (var index = 0; index < args.Count; index++)
         {
+            // portable-cli-allow: splits forwarded dotnet test arguments before System.CommandLine parsing
             if (args[index] == "--")
                 return new([.. timing], [.. args.Skip(index + 1)]);
             if (Flags.Contains(args[index]))

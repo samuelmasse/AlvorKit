@@ -20,6 +20,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Using Include="System.CommandLine" />
         <Using Include="System.Runtime.InteropServices" />
     </ItemGroup>
 

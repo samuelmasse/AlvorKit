@@ -4,4 +4,8 @@
         <ProjectReference Include="..\..\src\AlvorKit.Engine.Root\AlvorKit.Engine.Root.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Using Include="System.CommandLine" />
+    </ItemGroup>
+
 </Project>

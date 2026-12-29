@@ -14,6 +14,7 @@ internal static class AlvorSenseSendCommands
 
         for (var i = 1; i < args.Length; i++)
         {
+            // portable-cli-allow: preserves interleaved --command/--file/positional order after System.CommandLine validation
             switch (args[i])
             {
                 case "--id" or "--timeout" or "--stderr-tail":
@@ -30,6 +31,7 @@ internal static class AlvorSenseSendCommands
                     readInput = false;
                     break;
                 default:
+                    // portable-cli-allow: preserves interleaved --command/--file/positional order after System.CommandLine validation
                     if (args[i].StartsWith("--", StringComparison.Ordinal))
                         throw new ArgumentException($"Unknown send option: {args[i]}");
                     commands.Add(string.Join(' ', args[i..]));

@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 /// <summary>Covers bindgen command-line option parsing.</summary>
 [TestClass]
-public sealed class BindgenOptionsTest
+public class BindgenOptionsTest
 {
     /// <summary>No arguments generate all bindings without strict mode or an alternate output root.</summary>
     [TestMethod]
@@ -80,5 +80,34 @@ public sealed class BindgenOptionsTest
         var exception = Assert.ThrowsException<ArgumentException>(() => BindgenOptions.Parse(["--output-root"]));
 
         StringAssert.Contains(exception.Message, "Required argument missing for option: '--output-root'");
+    }
+
+    /// <summary>Environment variables and --dump-config work through the canonical bindgen ConfigBuilder.</summary>
+    [TestMethod]
+    public void CreateConfigBuilder_BindsEnvironmentAndDumpConfig()
+    {
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ALVORKIT_BINDGEN_STRICT"] = "true",
+            ["ALVORKIT_BINDGEN_OUTPUT_ROOT"] = "out/env-bindgen",
+        };
+
+        var resolved = BindgenOptions.CreateConfigBuilder()
+            .WithEnvironment(env)
+            .Build(["freetype"]);
+
+        Assert.IsNull(resolved.ErrorMessage);
+        var options = BindgenOptions.FromConfig(resolved);
+        Assert.AreEqual("freetype", options.Selection);
+        Assert.IsTrue(options.Strict);
+        Assert.AreEqual("out/env-bindgen", options.OutputRoot);
+
+        var dump = BindgenOptions.CreateConfigBuilder()
+            .WithEnvironment(env)
+            .Build(["--dump-config"]);
+
+        Assert.IsTrue(dump.Handled);
+        Assert.AreEqual(0, dump.ExitCode);
+        StringAssert.Contains(dump.OutputText, "ALVORKIT_BINDGEN_STRICT");
     }
 }

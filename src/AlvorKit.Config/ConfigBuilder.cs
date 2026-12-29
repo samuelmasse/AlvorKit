@@ -113,13 +113,19 @@ public class ConfigBuilder
         return this;
     }
 
-    /// <summary>Adds the standard local-daemon user config file under <c>%LOCALAPPDATA%</c> / <c>~/.config</c>.</summary>
-    public ConfigBuilder AddDaemonLayers(string toolName, string fileName)
+    /// <summary>Resolves the standard local-daemon user config file path under <c>%LOCALAPPDATA%</c> or <c>~/.config</c>.</summary>
+    public static string ResolveDaemonConfigPath(string toolName, string fileName)
     {
         var dir = OperatingSystem.IsWindows()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), toolName)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", toolName.ToLowerInvariant());
-        AddOptionalTomlFile(Path.Combine(dir, fileName), "daemon-config");
+        return Path.Combine(dir, fileName);
+    }
+
+    /// <summary>Adds the standard local-daemon user config file under <c>%LOCALAPPDATA%</c> / <c>~/.config</c>.</summary>
+    public ConfigBuilder AddDaemonLayers(string toolName, string fileName)
+    {
+        AddOptionalTomlFile(ResolveDaemonConfigPath(toolName, fileName), "daemon-config");
         return this;
     }
 
@@ -135,141 +141,66 @@ public class ConfigBuilder
     {
         var schema = new ConfigSchema(CollectionsMarshal.AsSpan(configTypes), envPrefix);
         var cli = ConfigCliParser.Parse(appDescription, schema, args);
-
-        if (cli.HelpRequested)
-            return new([], [], [], true, 0, cli.HelpText, null);
-
-        if (cli.ErrorMessage != null)
-            return new([], [], [], true, 2, null, cli.ErrorMessage);
-
-        var env = ReadEnvironment();
-        var pass1 = ResolvePass(schema, tomlLayers, cli, env);
-
-        if (pass1.ErrorMessage != null || dynamicLayers.Count == 0)
-            return FinalizeResult(pass1, cli.DumpConfig);
-
-        var expandedLayers = new List<ConfigTomlLayer>(tomlLayers);
-        var addedDynamic = false;
-
-        foreach (var (resolveDir, fileName, label) in dynamicLayers)
-        {
-            var dir = resolveDir(pass1);
-
-            if (string.IsNullOrWhiteSpace(dir))
-                continue;
-
-            var candidate = Path.GetFullPath(Path.Combine(dir, fileName));
-            var alreadyPresent = expandedLayers.Any(l => PathsEqual(l.FilePath, candidate));
-
-            if (!alreadyPresent)
-            {
-                expandedLayers.Add(new(candidate, label, false, null));
-                addedDynamic = true;
-            }
-        }
-
-        if (!addedDynamic)
-            return FinalizeResult(pass1, cli.DumpConfig);
-
-        var pass2 = ResolvePass(schema, expandedLayers, cli, env);
-        return FinalizeResult(pass2, cli.DumpConfig);
+        return ConfigResolver.Resolve(schema, tomlLayers, dynamicLayers, cli, ReadEnvironment());
     }
 
-    private ConfigLoadResult ResolvePass(
-        ConfigSchema schema,
-        IReadOnlyList<ConfigTomlLayer> baseLayers,
-        ConfigCliParser.ParsedCli cli,
-        IReadOnlyDictionary<string, string?> env)
+    /// <summary>
+    /// Registers every configured option, argument, <c>--config</c>, and <c>--dump-config</c> onto
+    /// <paramref name="command"/> and resolves all layers when <paramref name="command"/> is invoked synchronously.
+    /// </summary>
+    public void BindCommand(Command command, Func<ConfigLoadResult, int> action)
     {
-        var instances = new Dictionary<Type, object>();
-        var originMap = new Dictionary<ConfigPropertySpec, (object? Value, string Source)>();
-        var loadedFiles = new List<string>();
-        var loadedFileSet = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var schema = new ConfigSchema(CollectionsMarshal.AsSpan(configTypes), envPrefix);
+        var bound = ConfigCliParser.Register(command, schema);
 
-        foreach (var type in schema.ConfigTypes)
-            instances[type] = ConfigSchema.CreateDefaults(type);
-
-        foreach (var spec in schema.Properties)
-            originMap[spec] = (spec.DefaultValue, "default");
-
-        var layers = new List<ConfigTomlLayer>(baseLayers);
-
-        if (!string.IsNullOrWhiteSpace(cli.ExplicitConfigPath))
-            layers.Add(new(Path.GetFullPath(cli.ExplicitConfigPath), $"--config:{cli.ExplicitConfigPath}", true, null));
-
-        foreach (var layer in layers)
+        command.SetAction(parseResult =>
         {
-            if (!File.Exists(layer.FilePath))
-            {
-                if (layer.Required)
-                    return ErrorResult($"Configuration file not found: '{layer.FilePath}'.");
+            var cli = ConfigCliParser.ExtractParsed(parseResult, bound);
+            var resolved = ConfigResolver.Resolve(schema, tomlLayers, dynamicLayers, cli, ReadEnvironment());
 
-                continue;
+            if (resolved.Handled)
+            {
+                if (resolved.OutputText != null)
+                    parseResult.InvocationConfiguration.Output.Write(resolved.OutputText);
+
+                if (resolved.ErrorMessage != null)
+                    parseResult.InvocationConfiguration.Error.WriteLine(resolved.ErrorMessage);
+
+                return resolved.ExitCode;
             }
 
-            if (!loadedFileSet.Add(layer.FilePath))
-                continue;
+            return action(resolved);
+        });
+    }
 
-            if (!ConfigTomlReader.TryReadFile(layer.FilePath, schema, layer.ScopedConfigType, out var fileValues, out var fileErr))
-                return ErrorResult(fileErr!);
+    /// <summary>
+    /// Registers every configured option, argument, <c>--config</c>, and <c>--dump-config</c> onto
+    /// <paramref name="command"/> and resolves all layers when <paramref name="command"/> is invoked asynchronously.
+    /// </summary>
+    public void BindCommand(Command command, Func<ConfigLoadResult, CancellationToken, Task<int>> action)
+    {
+        var schema = new ConfigSchema(CollectionsMarshal.AsSpan(configTypes), envPrefix);
+        var bound = ConfigCliParser.Register(command, schema);
 
-            loadedFiles.Add(layer.FilePath);
-
-            foreach (var (spec, value) in fileValues)
-                ApplyValue(instances, originMap, spec, value, $"toml:{layer.FilePath}");
-        }
-
-        foreach (var spec in schema.Properties)
+        command.SetAction(async (parseResult, cancellation) =>
         {
-            if (string.IsNullOrEmpty(spec.EnvVarName))
-                continue;
+            var cli = ConfigCliParser.ExtractParsed(parseResult, bound);
+            var resolved = ConfigResolver.Resolve(schema, tomlLayers, dynamicLayers, cli, ReadEnvironment());
 
-            if (!env.TryGetValue(spec.EnvVarName, out var raw) || raw == null)
-                continue;
-
-            if (!ConfigValueParser.TryParseString(raw, spec.Property.PropertyType, out var parsed, out var envErr))
-                return ErrorResult($"Environment variable '{spec.EnvVarName}': {envErr}.");
-
-            ApplyValue(instances, originMap, spec, parsed, $"env:{spec.EnvVarName}");
-        }
-
-        foreach (var (spec, value) in cli.Values)
-            ApplyValue(instances, originMap, spec, value, $"cli:{spec.CliOptionName}");
-
-        var origins = schema.Properties
-            .Select(spec =>
+            if (resolved.Handled)
             {
-                var (val, src) = originMap[spec];
-                var key = string.IsNullOrEmpty(spec.SectionName) ? spec.TomlKey : $"{spec.SectionName}.{spec.TomlKey}";
-                return new ConfigValueOrigin(spec.ConfigType.Name, key, ConfigValueParser.FormatDisplay(val, spec.IsSecret), src);
-            })
-            .ToArray();
+                if (resolved.OutputText != null)
+                    await parseResult.InvocationConfiguration.Output.WriteAsync(resolved.OutputText);
 
-        return new(instances, origins, [.. loadedFiles], false, 0, null, null);
+                if (resolved.ErrorMessage != null)
+                    await parseResult.InvocationConfiguration.Error.WriteLineAsync(resolved.ErrorMessage);
+
+                return resolved.ExitCode;
+            }
+
+            return await action(resolved, cancellation);
+        });
     }
-
-    private static ConfigLoadResult FinalizeResult(ConfigLoadResult result, bool dumpConfig)
-    {
-        if (result.ErrorMessage != null || !dumpConfig)
-            return result;
-
-        var dumpText = result.FormatProvenanceDump();
-        return new([], [.. result.Origins], [.. result.LoadedFiles], true, 0, dumpText, null);
-    }
-
-    private static void ApplyValue(
-        Dictionary<Type, object> instances,
-        Dictionary<ConfigPropertySpec, (object? Value, string Source)> originMap,
-        ConfigPropertySpec spec,
-        object? value,
-        string source)
-    {
-        spec.Property.SetValue(instances[spec.ConfigType], value);
-        originMap[spec] = (value, source);
-    }
-
-    private static ConfigLoadResult ErrorResult(string error) =>
-        new([], [], [], true, 2, null, error);
 
     private IReadOnlyDictionary<string, string?> ReadEnvironment()
     {
@@ -286,10 +217,4 @@ public class ConfigBuilder
 
         return map;
     }
-
-    private static bool PathsEqual(string a, string b) =>
-        string.Equals(
-            Path.TrimEndingDirectorySeparator(a),
-            Path.TrimEndingDirectorySeparator(b),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

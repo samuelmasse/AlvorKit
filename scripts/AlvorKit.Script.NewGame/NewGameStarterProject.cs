@@ -1,18 +1,21 @@
 namespace AlvorKit;
 
 /// <summary>Loads and parameterizes the concrete starter game that backs new-game generation.</summary>
-internal sealed class NewGameStarterProject
+internal class NewGameStarterProject
 {
     /// <summary>Concrete project and namespace name used in the starter source tree.</summary>
     private const string SourceName = "AlvorStarter";
     /// <summary>Concrete display title used in the starter source tree.</summary>
     private const string SourceTitle = "Alvor Starter";
+    /// <summary>Concrete environment variable prefix used in the starter source tree.</summary>
+    private const string SourceEnvPrefix = "ALVORSTARTER";
     /// <summary>Inert agent-instruction payload emitted with its active repository filename.</summary>
     private const string SourceAgentsTemplateFile = "AGENTS.md.template";
     /// <summary>Relative AlvorKit path used by the starter source when built in place.</summary>
     private const string SourceAlvorKitRelativePath = @"..\..\..\..";
     /// <summary>Relative AlvorKit path emitted into generated sibling game repositories.</summary>
     private const string GeneratedAlvorKitRelativePath = @"..\AlvorKit";
+
     /// <summary>Text extensions that receive starter-name substitutions.</summary>
     private static readonly HashSet<string> TextExtensions =
     [
@@ -73,6 +76,7 @@ internal sealed class NewGameStarterProject
         return Encoding.UTF8.GetString(file.Bytes)
             .Replace(SourceTitle, options.Name.Title, StringComparison.Ordinal)
             .Replace(SourceName, options.Name.Identifier, StringComparison.Ordinal)
+            .Replace(SourceEnvPrefix, options.Name.Identifier.ToUpperInvariant(), StringComparison.Ordinal)
             .Replace(SourceAlvorKitRelativePath, GeneratedAlvorKitRelativePath, StringComparison.Ordinal);
     }
 

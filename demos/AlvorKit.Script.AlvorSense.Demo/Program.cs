@@ -1,3 +1,25 @@
+var config = new ConfigBuilder()
+    .WithDescription("AlvorSense visual automation demo game.")
+    .WithEnvPrefix("ALVORSENSE_DEMO")
+    .Add<AlvorSenseDemoConfig>()
+    .Build(args);
+
+if (config.ErrorMessage != null)
+{
+    Console.Error.WriteLine(config.ErrorMessage);
+    return config.ExitCode;
+}
+
+if (config.Handled)
+{
+    if (config.OutputText != null)
+        Console.Write(config.OutputText);
+
+    return config.ExitCode;
+}
+
+var demoConfig = config.Get<AlvorSenseDemoConfig>();
+
 using var logging = new LogRuntime();
 logging.Start();
 
@@ -60,10 +82,10 @@ loop.Run();
 var result = JsonSerializer.Serialize(state.CreateResult(TimeSpan.FromSeconds(totalSeconds)));
 logging.Flush();
 Console.WriteLine($"ALVORSENSE_DEMO_RESULT {result}");
-if (Environment.GetEnvironmentVariable("ALVORSENSE_DEMO_RESULT_PATH") is { Length: > 0 } resultPath)
+if (!string.IsNullOrWhiteSpace(demoConfig.ResultPath))
 {
-    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(resultPath))!);
-    File.WriteAllText(resultPath, result);
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(demoConfig.ResultPath))!);
+    File.WriteAllText(demoConfig.ResultPath, result);
 }
 
 renderer.Dispose();

@@ -3,8 +3,24 @@ namespace AlvorKit;
 /// <summary>Exercises the packaged native audio ABI without requiring an audio device or game assets.</summary>
 internal static class Program
 {
+    /// <summary>Parses configuration options and runs the packaged native audio verification gate.</summary>
+    private static int Main(string[] args)
+    {
+        var root = new RootCommand("Exercises the packaged native audio ABI without requiring an audio device or game assets.");
+        new ConfigBuilder()
+            .WithEnvPrefix("MINIAUDIO_VERIFY")
+            .Add<MiniAudioVerifyConfig>()
+            .BindCommand(root, resolved =>
+            {
+                Verify(resolved.Get<MiniAudioVerifyConfig>());
+                return 0;
+            });
+
+        return root.Parse(args).Invoke();
+    }
+
     /// <summary>Mixes a waveform, verifies controls and seeking, then releases sounds before the engine and resources.</summary>
-    private static unsafe void Main()
+    private static unsafe void Verify(MiniAudioVerifyConfig config)
     {
         Ma ma = new MaBackend();
         var resources = (MaResourceManager*)NativeMemory.AllocZeroed((nuint)sizeof(MaResourceManager));
@@ -69,7 +85,7 @@ internal static class Program
             if (ma.SoundIsPlaying(sound))
                 throw new InvalidOperationException("SoundStop did not stop the native voice.");
 
-            new VorbisProbe(ma).Verify(engine);
+            new VorbisProbe(ma).Verify(engine, config.TonePath);
             Console.WriteLine($"PASS {RuntimeInformation.RuntimeIdentifier}: native workers, PCM, volume, Vorbis decode/stream/seek/loop.");
         }
         finally

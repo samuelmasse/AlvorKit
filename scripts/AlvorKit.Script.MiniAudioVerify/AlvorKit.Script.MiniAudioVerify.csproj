@@ -7,6 +7,10 @@
     <ItemGroup>
         <!-- Deliberately restore NuGet assets: this is the package-consumer release gate. -->
         <PackageReference Include="AlvorKit.MiniAudio.Backend" Version="$(MiniAudioVerifyVersion)" />
+        <ProjectReference Include="..\..\src\AlvorKit.Config\AlvorKit.Config.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="System.CommandLine" />
     </ItemGroup>
     <ItemGroup>
         <None Update="tone.ogg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
