@@ -86,9 +86,8 @@ diagnostics (preserving external identifiers and `Maths`).
 Never commit hardcoded absolute paths (drive paths, UNC paths, `/home/<user>`,
 `/Users/<user>`), raw `"My Games"` joins, or raw `Environment.GetEnvironmentVariable`
 reads in game `src/`. Use `GameUserPaths`, `SteamLibraryLocator`, and
-`AlvorKit.Config` (`ConfigBuilder`, `GameLauncher`, `TomlConfigStore<T>`). For
-concurrent agent builds, serialize via `scripts/AlvorKit.Script.Build`
-(`Local\AlvorBuildLock`). Read `docs/AgentRules/PortabilityAndConfig.md`.
+`AlvorKit.Config` (`ConfigBuilder`, `GameLauncher`, `TomlConfigStore<T>`). Read
+`docs/AgentRules/PortabilityAndConfig.md`.
 
 ### SOLUTION-GENERATED-001: Generated repository solutions
 

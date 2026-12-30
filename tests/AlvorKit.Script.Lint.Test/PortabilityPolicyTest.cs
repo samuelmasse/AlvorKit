@@ -87,7 +87,6 @@ public class PortabilityPolicyTest
             + "    }\n"
             + "}\n");
         workspace.Write("src/AlvorKit.Config/Allowed.cs", "var x = Environment.GetCommandLineArgs();\n");
-        workspace.Write("scripts/AlvorKit.Script.Build/Allowed.cs", "if (args[0] == \"--\") return;\n");
         workspace.Write("scripts/AlvorKit.Script.Lint/Allowed.cs", "if (arg == \"--\") return;\n");
         workspace.Write("tests/Game.Test/Allowed.cs", "var x = Environment.GetCommandLineArgs();\n");
         workspace.Write("bench/Game.Bench/Allowed.cs", "if (args[0] == \"--\") return;\n");

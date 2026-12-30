@@ -47,9 +47,8 @@ Do not assume another sibling game repository exists.
 - **CORE-PORTABLE-001:** Never hardcode absolute paths, raw `"My Games"`
   joins, or raw `Environment.GetEnvironmentVariable` reads in game `src/`. Use
   injected `GameUserPaths`, `SteamLibraryLocator`, and `AlvorKit.Config`
-  (`ConfigBuilder`, `GameLauncher`, `TomlConfigStore<T>`). Serialize concurrent
-  builds via `../AlvorKit/scripts/AlvorKit.Script.Build` (`Local\AlvorBuildLock`).
-  Read `../AlvorKit/docs/AgentRules/PortabilityAndConfig.md`.
+  (`ConfigBuilder`, `GameLauncher`, `TomlConfigStore<T>`). Read
+  `../AlvorKit/docs/AgentRules/PortabilityAndConfig.md`.
 - **CORE-LANGUAGE-001:** Use American English in repository-owned prose,
   identifiers, labels, and diagnostics (preserving external names and `Maths`).
 - **SOLUTION-GENERATED-001:** Each repository has one buildable, gitignored

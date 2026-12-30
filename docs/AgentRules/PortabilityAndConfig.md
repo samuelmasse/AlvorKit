@@ -67,10 +67,6 @@ Use `AlvorKit.Config` (`ConfigBuilder`, `RootConfigHandler`, `GameLauncher`,
   snapshots with an unchanging Win32 trampoline at `bin\<Proj>\<Config>\<Proj>.exe`
   and `VSTest` redirection, preventing `MSB3027`/`MSB3021` locks against
   running apps or tests.
-- When running concurrent builds across agents or workspaces that share
-  `AlvorKit`/`decomp-eng`, invoke `dotnet` through `scripts/AlvorKit.Script.Build`
-  (`Local\AlvorBuildLock`) so overlapping builds serialize cleanly on one hot
-  incremental `obj\` cache.
 - `AlvorKit\src\Directory.Build.props` disables `.nupkg` packing on normal
   builds; pass `-p:PackAlvorKit=true` only when explicitly packaging NuGet
   artifacts.

@@ -196,7 +196,6 @@ internal static class PortabilityPolicy
             return false;
 
         if (relative.StartsWith("src/AlvorKit.Config/", StringComparison.OrdinalIgnoreCase)
-            || relative.StartsWith("scripts/AlvorKit.Script.Build/", StringComparison.OrdinalIgnoreCase)
             || relative.StartsWith("scripts/AlvorKit.Script.Lint/", StringComparison.OrdinalIgnoreCase))
             return false;
 

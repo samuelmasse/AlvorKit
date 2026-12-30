@@ -75,7 +75,7 @@
       "id": "PORTABILITY",
       "path": "docs/AgentRules/PortabilityAndConfig.md",
       "strength": "invariant",
-      "triggers": ["paths", "GameUserPaths", "SteamLibraryLocator", "Config.toml", "CLI", "env vars", "build locks"]
+      "triggers": ["paths", "GameUserPaths", "SteamLibraryLocator", "Config.toml", "CLI", "env vars", "build isolation"]
     },
     {
       "id": "PROJECTS",
