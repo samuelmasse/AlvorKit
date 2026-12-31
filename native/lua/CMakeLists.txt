@@ -8,7 +8,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version/TAG" LUA_TAG LIMIT_COUNT 1)
 string(STRIP "${LUA_TAG}" LUA_TAG)
-set(LUA_SHA256 "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6")
+set(LUA_SHA256 "1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce")
 
 FetchContent_Declare(lua_source
     URL "https://www.lua.org/ftp/lua-${LUA_TAG}.tar.gz"
@@ -22,11 +22,8 @@ list(FILTER LUA_SOURCES EXCLUDE REGEX "/(lua|luac|onelua)\\.c$")
 add_library(lua SHARED ${LUA_SOURCES} src/alvor_lua.c)
 target_include_directories(lua PRIVATE
     "${lua_source_SOURCE_DIR}/src"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_compile_definitions(lua PRIVATE
-    ALVOR_LUA_BUILD
-    LUA_USER_H="alvor_lua_user.h")
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_definitions(lua PRIVATE ALVOR_LUA_BUILD)
 
 if(WIN32)
     target_compile_definitions(lua PRIVATE

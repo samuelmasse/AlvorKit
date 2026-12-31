@@ -28,7 +28,7 @@ extraDefines:
   - "LUAMOD_API="
   - "ALVOR_LUA_API="
 constants:
-  LUA_REGISTRYINDEX: -1001000
+  LUA_REGISTRYINDEX: -1073742823
 opaqueTypes:
   lua_State: "LuaState"
   lua_Debug: "LuaDebug"
@@ -54,6 +54,7 @@ functionRenames:
   alvor_lua_dofile: "DoFile"
   alvor_lua_dostring: "DoString"
   alvor_lua_gc: "Gc"
+  alvor_lua_openlibs: "OpenLibs"
   luaL_newstate: "AuxNewState"
   luaL_getmetatable: "AuxGetMetatable"
   luaL_setmetatable: "AuxSetMetatable"
@@ -148,6 +149,34 @@ enumGroups:
   LuaGcWhat:
     documentation: "Garbage collector operation codes matching <c>LUA_GC*</c> accepted by <c>alvor_lua_gc</c>."
     prefix: "LUA_GC"
+    exclude:
+      - "LUA_GCPMINORMUL"
+      - "LUA_GCPMAJORMINOR"
+      - "LUA_GCPMINORMAJOR"
+      - "LUA_GCPPAUSE"
+      - "LUA_GCPSTEPMUL"
+      - "LUA_GCPSTEPSIZE"
+      - "LUA_GCPN"
+  LuaGcParam:
+    documentation: "Garbage collector parameter selectors matching <c>LUA_GCP*</c> accepted by <c>LUA_GCPARAM</c>."
+    prefix: "LUA_GCP"
+    exclude:
+      - "LUA_GCPARAM"
+  LuaStdLib:
+    documentation: "Standard library bitmask flags matching <c>LUA_*LIBK</c> accepted by <c>luaL_openselectedlibs</c>."
+    prefix: "LUA_"
+    flags: true
+    members:
+      - "LUA_GLIBK"
+      - "LUA_LOADLIBK"
+      - "LUA_COLIBK"
+      - "LUA_DBLIBK"
+      - "LUA_IOLIBK"
+      - "LUA_MATHLIBK"
+      - "LUA_OSLIBK"
+      - "LUA_STRLIBK"
+      - "LUA_TABLIBK"
+      - "LUA_UTF8LIBK"
   LuaHookEvent:
     documentation: "Debug hook event codes matching <c>LUA_HOOK*</c>."
     prefix: "LUA_HOOK"
@@ -191,8 +220,6 @@ enumOverloads:
       return: "LuaStatus"
     lua_closethread:
       return: "LuaStatus"
-    lua_resetthread:
-      return: "LuaStatus"
     lua_pcallk:
       return: "LuaStatus"
     lua_load:
@@ -225,6 +252,12 @@ enumOverloads:
       params:
         what:
           - "LuaGcWhat"
+    luaL_openselectedlibs:
+      params:
+        load:
+          - "LuaStdLib"
+        preload:
+          - "LuaStdLib"
 skip:
   lua_gc: "intentional skip: variadic C function; use alvor_lua_gc for fixed-arity GC operations"
   lua_pushfstring: "intentional skip: variadic printf-style function; format strings in managed code and call lua_pushlstring"

@@ -62,6 +62,9 @@ ALVOR_LUA_API int alvor_lua_dostring(lua_State* state, const char* code);
 /** Runs a fixed-arity Lua garbage-collector operation (collect, stop, restart, count, isrunning, or step). */
 ALVOR_LUA_API int alvor_lua_gc(lua_State* state, int what, int data);
 
+/** Opens all standard Lua libraries in state (callable equivalent of the luaL_openlibs macro). */
+ALVOR_LUA_API void alvor_lua_openlibs(lua_State* state);
+
 #ifdef __cplusplus
 }
 #endif

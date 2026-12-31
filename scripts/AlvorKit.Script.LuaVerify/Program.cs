@@ -105,7 +105,7 @@ internal static class Program
 
         try
         {
-            lua.Openlibs(state);
+            lua.OpenLibs(state);
             RequireOk(lua, state, lua.DoString(state, "return 6 * 7"));
             var value = lua.Tointegerx(state, -1, out var isNumber);
 
@@ -133,7 +133,7 @@ internal static class Program
 
             try
             {
-                lua.Openlibs(state);
+                lua.OpenLibs(state);
                 RequireOk(lua, state, lua.DoString(state, HashOrderScript));
                 lua.ToString(state, -1, out var order);
 
@@ -175,7 +175,7 @@ internal static class Program
 
         try
         {
-            lua.Openlibs(state);
+            lua.OpenLibs(state);
             delegate* unmanaged[Cdecl]<LuaState, int> callback = &AddTenCallback;
             lua.PushCFunction(state, (nint)callback);
             lua.Setglobal(state, "add_ten");
@@ -202,7 +202,7 @@ internal static class Program
 
         try
         {
-            lua.Openlibs(state);
+            lua.OpenLibs(state);
             RequireOk(lua, state, lua.DoString(state, HashOrderScript));
             lua.ToString(state, -1, out var text);
             lua.Pop(state, 1);

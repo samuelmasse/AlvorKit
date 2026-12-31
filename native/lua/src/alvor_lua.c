@@ -2,73 +2,32 @@
 #define LUA_LIB
 
 #include "alvor_lua.h"
-#include "alvor_lua_user.h"
+#include "lualib.h"
 
-#include <stdint.h>
-#include <stdlib.h>
-#include <time.h>
+#include <stdio.h>
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#define ALVOR_THREAD_LOCAL __declspec(thread)
-#else
-#define ALVOR_THREAD_LOCAL _Thread_local
-#endif
-
-static ALVOR_THREAD_LOCAL int g_seed_active = 0;
-static ALVOR_THREAD_LOCAL unsigned int g_pending_seed = 0u;
-
-static void *alvor_lua_default_alloc(void *ud, void *ptr, size_t osize,
-                                     size_t nsize) {
-  (void)ud;
-  (void)osize;
-  if (nsize == 0) {
-    free(ptr);
-    return NULL;
+static int alvor_lua_panic(lua_State *state) {
+  const char *msg =
+      (lua_type(state, -1) == LUA_TSTRING) ? lua_tostring(state, -1) : NULL;
+  if (msg == NULL) {
+    msg = "error object is not a string";
   }
-  return realloc(ptr, nsize);
-}
-
-unsigned int alvor_lua_makeseed(void *state) {
-  if (g_seed_active) {
-    g_seed_active = 0;
-    return g_pending_seed;
-  }
-
-  uint64_t h = (uint64_t)time(NULL);
-  const uint64_t entropy[3] = {
-      (uintptr_t)state,
-      (uintptr_t)&h,
-      (uintptr_t)&alvor_lua_makeseed,
-  };
-  h ^= 0x9e3779b97f4a7c15ULL;
-  for (size_t i = 0; i < 3; ++i) {
-    h ^= entropy[i] + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-  }
-  return (unsigned int)(h ^ (h >> 32));
+  fprintf(stderr, "PANIC: unprotected error in call to Lua API (%s)\n", msg);
+  fflush(stderr);
+  return 0;
 }
 
 ALVOR_LUA_API lua_State *alvor_lua_newstate_seeded(unsigned int seed) {
-  const int prev_active = g_seed_active;
-  const unsigned int prev_seed = g_pending_seed;
-  g_seed_active = 1;
-  g_pending_seed = seed;
-  lua_State *state = luaL_newstate();
-  g_pending_seed = prev_seed;
-  g_seed_active = prev_active;
+  lua_State *state = lua_newstate(luaL_alloc, NULL, seed);
+  if (state != NULL) {
+    lua_atpanic(state, alvor_lua_panic);
+  }
   return state;
 }
 
 ALVOR_LUA_API lua_State *
 alvor_lua_newstate_alloc_seeded(lua_Alloc alloc, void *ud, unsigned int seed) {
-  const int prev_active = g_seed_active;
-  const unsigned int prev_seed = g_pending_seed;
-  g_seed_active = 1;
-  g_pending_seed = seed;
-  lua_State *state =
-      lua_newstate(alloc != NULL ? alloc : alvor_lua_default_alloc, ud);
-  g_pending_seed = prev_seed;
-  g_seed_active = prev_active;
-  return state;
+  return lua_newstate(alloc != NULL ? alloc : luaL_alloc, ud, seed);
 }
 
 ALVOR_LUA_API int alvor_lua_registry_index(void) { return LUA_REGISTRYINDEX; }
@@ -107,4 +66,8 @@ ALVOR_LUA_API int alvor_lua_gc(lua_State *state, int what, int data) {
     return lua_gc(state, what, data);
   }
   return lua_gc(state, what);
+}
+
+ALVOR_LUA_API void alvor_lua_openlibs(lua_State *state) {
+  luaL_openlibs(state);
 }
