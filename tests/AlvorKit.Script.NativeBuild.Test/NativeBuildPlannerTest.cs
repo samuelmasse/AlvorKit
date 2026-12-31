@@ -187,9 +187,9 @@ public sealed class NativeBuildPlannerTest
         }
     }
 
-    /// <summary>Windows CMake script requires the VS Clang component when a manifest requests ClangCL.</summary>
+    /// <summary>Windows CMake scripts resolve LLVM clang-cl + lld-link and target triples for all architectures.</summary>
     [TestMethod]
-    public void CMakeWindowsScript_WhenClangClRequested_RequiresClangComponent()
+    public void CMakeWindowsScript_UsesClangClLldLinkAndTargetTriple()
     {
         var context = LoadCMakeContext(out var root);
         try
@@ -202,9 +202,11 @@ public sealed class NativeBuildPlannerTest
 
             var script = WindowsBuildScripts.CMake(context, TargetRid.Parse("win-x64"), platform);
 
-            StringAssert.Contains(script, "Microsoft.VisualStudio.Component.VC.Llvm.Clang");
-            StringAssert.Contains(script, "Tools\\Llvm\\x64\\bin\\clang-cl.exe");
+            StringAssert.Contains(script, "clang-cl.exe");
+            StringAssert.Contains(script, "lld-link.exe");
+            StringAssert.Contains(script, "-DCMAKE_C_COMPILER_TARGET=x86_64-pc-windows-msvc");
             StringAssert.Contains(script, "\"-DCMAKE_C_COMPILER=$ClangCl\"");
+            StringAssert.Contains(script, "\"-DCMAKE_LINKER=$LldLink\"");
             Assert.IsFalse(script.Contains("-prerelease", StringComparison.Ordinal));
             Assert.IsFalse(script.Contains("-DCMAKE_C_COMPILER=clang-cl", StringComparison.Ordinal));
         }
@@ -214,9 +216,9 @@ public sealed class NativeBuildPlannerTest
         }
     }
 
-    /// <summary>Windows x86 ClangCL CMake scripts use the x64-host Visual Studio LLVM compiler with an explicit x86 target.</summary>
+    /// <summary>Windows x86 ClangCL CMake scripts pass an explicit i686 target triple.</summary>
     [TestMethod]
-    public void CMakeWindowsScript_WhenX86ClangClRequested_UsesX64HostCompilerAndX86Target()
+    public void CMakeWindowsScript_WhenX86Requested_PassesX86TargetTriple()
     {
         var context = LoadCMakeContext(out var root);
         try
@@ -229,10 +231,40 @@ public sealed class NativeBuildPlannerTest
 
             var script = WindowsBuildScripts.CMake(context, TargetRid.Parse("win-x86"), platform);
 
-            StringAssert.Contains(script, "Tools\\Llvm\\x64\\bin\\clang-cl.exe");
             StringAssert.Contains(script, "-DCMAKE_C_COMPILER_TARGET=i686-pc-windows-msvc");
             StringAssert.Contains(script, "-DCMAKE_CXX_COMPILER_TARGET=i686-pc-windows-msvc");
             StringAssert.Contains(script, "\"-DCMAKE_CXX_COMPILER=$ClangCl\"");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>Cross-compile CMake planning passes Ninja, the target LLVM toolchain file, sysroots, and llvm-strip.</summary>
+    [TestMethod]
+    public void CMakeCrossCommands_LinuxAndMac_PassToolchainAndStrip()
+    {
+        var context = LoadCMakeContext(out var root);
+        try
+        {
+            var linuxCommands = NativeBuildPlanner.CMakeCrossCommands(
+                context, TargetRid.Parse("linux-x64"), context.Build.Linux, root);
+
+            Assert.HasCount(3, linuxCommands);
+            CollectionAssert.Contains(linuxCommands[0].Arguments.ToList(), "-G");
+            CollectionAssert.Contains(linuxCommands[0].Arguments.ToList(), "Ninja");
+            Assert.IsTrue(linuxCommands[0].Arguments.Any(arg => arg.EndsWith("llvm-linux-x64.cmake", StringComparison.Ordinal)));
+            Assert.AreEqual(root, linuxCommands[0].Environment![SysrootLayout.EnvironmentVariable]);
+            StringAssert.Contains(linuxCommands[2].FileName, "llvm-strip");
+
+            var macCommands = NativeBuildPlanner.CMakeCrossCommands(
+                context, TargetRid.Parse("osx-arm64"), context.Build.MacOS, root);
+
+            Assert.HasCount(3, macCommands);
+            Assert.IsTrue(macCommands[0].Arguments.Any(arg => arg.EndsWith("llvm-osx-arm64.cmake", StringComparison.Ordinal)));
+            CollectionAssert.Contains(macCommands[0].Arguments.ToList(), "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0");
+            CollectionAssert.Contains(macCommands[2].Arguments.ToList(), "-x");
         }
         finally
         {

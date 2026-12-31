@@ -19,9 +19,23 @@ internal class NativeBuildCli
         }
     }
 
-    /// <summary>Runs a parsed request after the repository root has been found.</summary>
     private static async Task<int> RunParsedAsync(CliRequest request)
     {
+        if (request.Command == CliCommand.SysrootsStatus)
+        {
+            var dir = ResolveSysrootsDir(request.Sysroots?.Directory);
+            return SysrootSyncer.PrintStatus(dir);
+        }
+
+        if (request.Command == CliCommand.SysrootsSync)
+        {
+            var options = request.Sysroots!;
+            var dir = ResolveSysrootsDir(options.Directory);
+            var repo = string.IsNullOrWhiteSpace(options.Repository) ? SysrootLayout.DefaultRepository : options.Repository.Trim();
+            await new SysrootSyncer().SyncAsync(dir, repo, options.Tag, options.Target);
+            return 0;
+        }
+
         var repository = RepositoryLayout.FindFrom(AppContext.BaseDirectory);
 
         switch (request.Command)
@@ -64,7 +78,9 @@ internal class NativeBuildCli
         }
     }
 
-    /// <summary>Expands the special all selection into the configured native package names.</summary>
+    private static string ResolveSysrootsDir(string? overrideDir) =>
+        string.IsNullOrWhiteSpace(overrideDir) ? SysrootLayout.ResolveDefaultRoot() : Path.GetFullPath(overrideDir.Trim());
+
     private static IEnumerable<string> SelectedLibraries(RepositoryLayout repository, string selection) =>
         selection == "all" ? repository.NativeBuildLibraries() : [selection];
 }

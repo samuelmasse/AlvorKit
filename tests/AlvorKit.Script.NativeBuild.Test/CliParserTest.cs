@@ -103,4 +103,26 @@ public class CliParserTest
         Assert.IsNull(request.Rid);
         Assert.IsNull(request.LibraryPath);
     }
+
+    /// <summary>Sysroots status and sync parse optional override flags.</summary>
+    [TestMethod]
+    public void Parse_SysrootsSubcommands_ReturnRequests()
+    {
+        var status = CliParser.Parse(["sysroots", "status", "--dir", "out/sysroots"]);
+        Assert.AreEqual(CliCommand.SysrootsStatus, status.Command);
+        Assert.AreEqual("out/sysroots", status.Sysroots!.Directory);
+
+        var sync = CliParser.Parse([
+            "sysroots", "sync",
+            "--repo", "samuelmasse/llvm-sysroots",
+            "--tag", "v2026.1",
+            "--target", "linux-x64",
+            "--dir", "out/sysroots",
+        ]);
+        Assert.AreEqual(CliCommand.SysrootsSync, sync.Command);
+        Assert.AreEqual("samuelmasse/llvm-sysroots", sync.Sysroots!.Repository);
+        Assert.AreEqual("v2026.1", sync.Sysroots.Tag);
+        Assert.AreEqual("linux-x64", sync.Sysroots.Target);
+        Assert.AreEqual("out/sysroots", sync.Sysroots.Directory);
+    }
 }

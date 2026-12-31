@@ -1,19 +1,13 @@
 namespace AlvorKit;
 
-/// <summary>Generates Windows PowerShell build fragments for MSVC-based builds.</summary>
+/// <summary>Generates Windows PowerShell build fragments using LLVM 23 <c>clang-cl</c> + <c>lld-link</c> over VS CRT/SDK.</summary>
 internal static class WindowsBuildScripts
 {
-    /// <summary>Visual Studio component ID for ClangCL support.</summary>
-    private const string ClangClComponent = "Microsoft.VisualStudio.Component.VC.Llvm.Clang";
-
-    /// <summary>CMake option requesting the C compiler through ClangCL.</summary>
     private const string ClangClCCompilerOption = "-DCMAKE_C_COMPILER=clang-cl";
-
-    /// <summary>CMake option requesting the C++ compiler through ClangCL.</summary>
     private const string ClangClCxxCompilerOption = "-DCMAKE_CXX_COMPILER=clang-cl";
 
-    /// <summary>Template files for Windows native build scripts.</summary>
-    private static readonly RepositoryTemplateSet Templates = RepositoryTemplates.ForArea(typeof(WindowsBuildScripts), "native-build/windows");
+    private static readonly RepositoryTemplateSet Templates =
+        RepositoryTemplates.ForArea(typeof(WindowsBuildScripts), "native-build/windows");
 
     /// <summary>Generates the Windows direct C compiler PowerShell script.</summary>
     public static string SingleC(LibraryBuildContext library, TargetRid target, PlatformBuildConfig platform)
@@ -26,7 +20,8 @@ internal static class WindowsBuildScripts
         var buildDirectory = CommandText.PowerShellQuote(library.BuildDirectory(target));
         return Templates.Render(
             "single-c.ps1.tmpl",
-            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl: false, msvcToolset: null)),
+            ("VisualStudioDevShell", VisualStudioDevShell(target, msvcToolset: null)),
+            ("TargetTriple", CommandText.PowerShellQuote(WindowsTargetTriple(target))),
             ("BuildDirectory", buildDirectory),
             ("SourceDirectory", sourceDirectory),
             ("OutputArgument", outputArgument),
@@ -38,21 +33,22 @@ internal static class WindowsBuildScripts
     public static string Verify(NativeVerifyPlan plan, TargetRid target) =>
         Templates.Render(
             "compile-verifier.ps1.tmpl",
-            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl: false, msvcToolset: null)),
+            ("VisualStudioDevShell", VisualStudioDevShell(target, msvcToolset: null)),
+            ("TargetTriple", CommandText.PowerShellQuote(WindowsTargetTriple(target))),
             ("ArtifactDirectory", CommandText.PowerShellQuote(plan.ArtifactDirectory)),
             ("OutputArgument", CommandText.PowerShellQuote("/Fe:" + plan.ExecutablePath)),
             ("SourcePath", CommandText.PowerShellQuote(plan.SourcePath)));
 
-    /// <summary>Generates the Windows CMake PowerShell script supporting single or multiple staged outputs.</summary>
+    /// <summary>Generates the Windows CMake PowerShell script using LLVM 23 <c>clang-cl</c> + <c>lld-link</c>.</summary>
     public static string CMake(LibraryBuildContext library, TargetRid target, PlatformBuildConfig platform)
     {
         var cmakeOutputs = NativeBuildPlanner.RequiredCMakeOutputs(library, platform);
         var stagedOutputs = library.OutputFiles(target, platform);
-        var requiresClangCl = RequiresClangCl(platform, target);
         var sourceDirectory = CommandText.PowerShellQuote(library.SourceDirectory);
         var buildDirectory = CommandText.PowerShellQuote(library.BuildDirectory(target));
-        var generator = CommandText.PowerShellQuote(string.IsNullOrWhiteSpace(platform.CMakeGenerator) ? "NMake Makefiles" : platform.CMakeGenerator);
-        var buildArgs = BuildCMakeBuildArgs(platform);
+        var generatorName = string.IsNullOrWhiteSpace(platform.CMakeGenerator) ? "Ninja" : platform.CMakeGenerator;
+        var generator = CommandText.PowerShellQuote(generatorName);
+        var buildArgs = BuildCMakeBuildArgs(platform, generatorName);
         var copyLines = new List<string>(cmakeOutputs.Count);
 
         for (var i = 0; i < cmakeOutputs.Count; i++)
@@ -64,24 +60,24 @@ internal static class WindowsBuildScripts
 
         return Templates.Render(
             "cmake.ps1.tmpl",
-            ("VisualStudioDevShell", VisualStudioDevShell(target, requiresClangCl, platform.MsvcToolsetFor(target))),
+            ("VisualStudioDevShell", VisualStudioDevShell(target, platform.MsvcToolsetFor(target))),
             ("SourceDirectory", sourceDirectory),
             ("BuildDirectory", buildDirectory),
             ("CMakeGenerator", generator),
-            ("CMakeOptions", CMakeOptions(platform, target, requiresClangCl)),
+            ("CMakeOptions", CMakeOptions(platform, target)),
             ("CMakeBuildArgs", buildArgs),
             ("CopyCommands", string.Join(Environment.NewLine, copyLines)));
     }
 
-    /// <summary>Generates the Visual Studio developer shell setup fragment.</summary>
+    /// <summary>Generates the Visual Studio developer shell and LLVM 23 setup fragment.</summary>
     public static string VisualStudioDevShell(TargetRid target) =>
-        VisualStudioDevShell(target, requiresClangCl: false, msvcToolset: null);
+        VisualStudioDevShell(target, msvcToolset: null);
 
-    private static string BuildCMakeBuildArgs(PlatformBuildConfig platform)
+    private static string BuildCMakeBuildArgs(PlatformBuildConfig platform, string generatorName)
     {
         List<string> args = [];
 
-        if (!string.IsNullOrWhiteSpace(platform.CMakeGenerator))
+        if (!string.Equals(generatorName, "NMake Makefiles", StringComparison.OrdinalIgnoreCase))
             args.Add("-j");
 
         if (platform.CMakeTargets.Length > 0)
@@ -93,17 +89,13 @@ internal static class WindowsBuildScripts
         return CommandText.PowerShellArgs(args);
     }
 
-    /// <summary>Generates the Visual Studio developer shell setup fragment with optional ClangCL and toolset pinning.</summary>
-    private static string VisualStudioDevShell(TargetRid target, bool requiresClangCl, string? msvcToolset)
+    private static string VisualStudioDevShell(TargetRid target, string? msvcToolset)
     {
         var toolset = target.Architecture == TargetArchitecture.Arm64
             ? "Microsoft.VisualStudio.Component.VC.Tools.ARM64"
             : "Microsoft.VisualStudio.Component.VC.Tools.x86.x64";
-        var components = requiresClangCl ? [toolset, ClangClComponent] : new[] { toolset };
-        var requiredComponents = CommandText.PowerShellArgs(components);
-        var missing = requiresClangCl
-            ? $"No Visual Studio with the {target.WindowsArchitecture} C++ toolset and ClangCL component found."
-            : $"No Visual Studio with the {target.WindowsArchitecture} C++ toolset found.";
+        var requiredComponents = CommandText.PowerShellArgs([toolset]);
+        var missing = $"No Visual Studio with the {target.WindowsArchitecture} C++ toolset found.";
         var quotedArch = CommandText.PowerShellQuote(target.VisualStudioArchitecture);
         var enterDevShell = string.IsNullOrWhiteSpace(msvcToolset)
             ? $"& \"$VsPath\\Common7\\Tools\\Launch-VsDevShell.ps1\" -Arch {quotedArch} -SkipAutomaticLocation | Out-Null"
@@ -116,55 +108,42 @@ internal static class WindowsBuildScripts
             ("RequiredComponents", requiredComponents),
             ("MissingMessage", CommandText.PowerShellQuote(missing)),
             ("EnterDevShell", enterDevShell),
-            ("ClangClCheck", requiresClangCl ? ClangClCheck(target) : ""));
+            ("VsLlvmRelativeBin", CommandText.PowerShellQuote(VsLlvmRelativeBin(target.Architecture))));
     }
 
-    /// <summary>Returns true when CMake options request ClangCL explicitly.</summary>
-    private static bool RequiresClangCl(PlatformBuildConfig platform, TargetRid target) =>
-        platform.CMakeOptionsFor(target).Any(option => option.Contains("clang-cl", StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Generates the post-dev-shell ClangCL availability check.</summary>
-    private static string ClangClCheck(TargetRid target) =>
-        "$ClangCl = Join-Path $env:VCINSTALLDIR "
-        + CommandText.PowerShellQuote(ClangClRelativePath(target.Architecture))
-        + Environment.NewLine
-        + "if (-not (Test-Path $ClangCl)) { "
-        + "throw \"clang-cl was requested but was not found in the Visual Studio LLVM toolset.\" }"
-        + Environment.NewLine;
-
-    /// <summary>Generates PowerShell CMake option arguments, replacing clang-cl with the Visual Studio compiler path.</summary>
-    private static string CMakeOptions(PlatformBuildConfig platform, TargetRid target, bool requiresClangCl)
+    private static string CMakeOptions(PlatformBuildConfig platform, TargetRid target)
     {
-        if (!requiresClangCl)
-            return CommandText.PowerShellArgs(platform.CMakeOptionsFor(target));
-
+        var triple = WindowsTargetTriple(target);
         var options = platform.CMakeOptionsFor(target)
             .Where(option => !IsClangClCompilerOption(option))
             .Select(CommandText.PowerShellQuote)
-            .Concat(ClangClTargetOptions(target).Select(CommandText.PowerShellQuote))
-            .Append("\"-DCMAKE_C_COMPILER=$ClangCl\"")
-            .Append("\"-DCMAKE_CXX_COMPILER=$ClangCl\"");
+            .Concat([
+                CommandText.PowerShellQuote("-DCMAKE_C_COMPILER_TARGET=" + triple),
+                CommandText.PowerShellQuote("-DCMAKE_CXX_COMPILER_TARGET=" + triple),
+                "\"-DCMAKE_C_COMPILER=$ClangCl\"",
+                "\"-DCMAKE_CXX_COMPILER=$ClangCl\"",
+                "\"-DCMAKE_LINKER=$LldLink\"",
+            ]);
         return string.Join(" ", options);
     }
 
-    /// <summary>Returns explicit compiler target options needed when the host ClangCL binary does not imply the target architecture.</summary>
-    private static IEnumerable<string> ClangClTargetOptions(TargetRid target) =>
-        target.Architecture == TargetArchitecture.X86
-            ? ["-DCMAKE_C_COMPILER_TARGET=i686-pc-windows-msvc", "-DCMAKE_CXX_COMPILER_TARGET=i686-pc-windows-msvc"]
-            : [];
+    private static string WindowsTargetTriple(TargetRid target) => target.Architecture switch
+    {
+        TargetArchitecture.X64 => "x86_64-pc-windows-msvc",
+        TargetArchitecture.X86 => "i686-pc-windows-msvc",
+        TargetArchitecture.Arm64 => "aarch64-pc-windows-msvc",
+        _ => throw new PlatformNotSupportedException($"{target.Value} is not a Windows RID."),
+    };
 
-    /// <summary>Returns whether an option is replaced by the generated Visual Studio ClangCL compiler path.</summary>
     private static bool IsClangClCompilerOption(string option) =>
         string.Equals(option, ClangClCCompilerOption, StringComparison.OrdinalIgnoreCase)
         || string.Equals(option, ClangClCxxCompilerOption, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Returns the Visual Studio LLVM compiler path relative to <c>VCINSTALLDIR</c>.</summary>
-    private static string ClangClRelativePath(TargetArchitecture architecture) =>
-        architecture switch
-        {
-            TargetArchitecture.X86 => @"Tools\Llvm\x64\bin\clang-cl.exe",
-            TargetArchitecture.X64 => @"Tools\Llvm\x64\bin\clang-cl.exe",
-            TargetArchitecture.Arm64 => @"Tools\Llvm\ARM64\bin\clang-cl.exe",
-            _ => throw new PlatformNotSupportedException($"{architecture} is not a Windows architecture.")
-        };
+    private static string VsLlvmRelativeBin(TargetArchitecture architecture) => architecture switch
+    {
+        TargetArchitecture.X86 => @"Tools\Llvm\x64\bin",
+        TargetArchitecture.X64 => @"Tools\Llvm\x64\bin",
+        TargetArchitecture.Arm64 => @"Tools\Llvm\ARM64\bin",
+        _ => throw new PlatformNotSupportedException($"{architecture} is not a Windows architecture."),
+    };
 }

@@ -19,5 +19,11 @@ internal enum CliCommand
     VerifyProfiler,
 
     /// <summary>Refreshes <c>out/clangd/compile_commands.json</c> for native C and C++ sources.</summary>
-    ClangdDb
+    ClangdDb,
+
+    /// <summary>Prints the status of cross-compilation sysroots under <c>LLVM_SYSROOTS_DIR</c>.</summary>
+    SysrootsStatus,
+
+    /// <summary>Downloads and verifies cross-compilation sysroots from a GitHub Release.</summary>
+    SysrootsSync
 }

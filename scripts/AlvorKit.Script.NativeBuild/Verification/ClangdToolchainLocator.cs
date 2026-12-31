@@ -29,9 +29,17 @@ internal class ClangdToolchainLocator(IProcessRunner processRunner)
             $"CoreCLR {tag} headers were not found. Set ALVORKIT_CORECLR_SOURCE or populate out/upstream/dotnet-runtime-{tag}.");
     }
 
-    /// <summary>Locates <c>clang-cl.exe</c> on Windows or <c>clang++</c> on PATH.</summary>
+    /// <summary>Locates standalone LLVM 23 <c>clang-cl.exe</c> on Windows or <c>clang++</c> on PATH.</summary>
     public async Task<string> FindClangDriverAsync(string workingDirectory)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            var standalone = FindStandaloneWindowsClangCl();
+
+            if (standalone != null)
+                return standalone;
+        }
+
         var onPath = FindOnPath("clang-cl.exe");
 
         if (onPath != null)
@@ -51,21 +59,20 @@ internal class ClangdToolchainLocator(IProcessRunner processRunner)
             return clangPlusPlus;
 
         throw new InvalidOperationException(
-            "clangd metadata needs clang-cl or clang++. Install the Visual Studio C++ Clang tools or put clang++ on PATH.");
+            "clangd metadata needs clang-cl or clang++. Install LLVM 23 or put clang++ on PATH.");
     }
 
     /// <summary>Resolves MSVC and Windows SDK include directories corresponding to <paramref name="compiler"/>.</summary>
     public static IReadOnlyList<string> FindWindowsSystemIncludes(string compiler)
     {
+        string? msvcDir = null;
         const string llvmMarker = @"\VC\Tools\Llvm\";
         var markerIndex = compiler.IndexOf(llvmMarker, StringComparison.OrdinalIgnoreCase);
 
-        if (markerIndex < 0)
-            throw new InvalidOperationException($"Cannot derive the Visual Studio installation from {compiler}.");
+        if (markerIndex >= 0)
+            msvcDir = FindLatestMsvcInclude(Path.Combine(compiler[..markerIndex], "VC", "Tools", "MSVC"));
 
-        var installation = compiler[..markerIndex];
-        var msvcDir = FindLatestMsvcInclude(Path.Combine(installation, "VC", "Tools", "MSVC"))
-            ?? FindAnyMsvcInclude();
+        msvcDir ??= FindAnyMsvcInclude();
 
         if (msvcDir == null)
             throw new InvalidOperationException("No MSVC C++ headers were found in a Visual Studio installation.");
@@ -91,6 +98,23 @@ internal class ClangdToolchainLocator(IProcessRunner processRunner)
         ];
 
         return candidates.Where(Directory.Exists).ToArray();
+    }
+
+    private static string? FindStandaloneWindowsClangCl()
+    {
+        var llvmRoot = Environment.GetEnvironmentVariable(SysrootLayout.LlvmRootEnvironmentVariable);
+
+        if (!string.IsNullOrWhiteSpace(llvmRoot))
+        {
+            var envCandidate = Path.Combine(llvmRoot.Trim(), "bin", "clang-cl.exe");
+
+            if (File.Exists(envCandidate))
+                return envCandidate;
+        }
+
+        var defaultCandidate = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LLVM", "bin", "clang-cl.exe");
+        return File.Exists(defaultCandidate) ? defaultCandidate : null;
     }
 
     private async Task<string?> FindWindowsClangClAsync(string workingDirectory)
@@ -120,27 +144,44 @@ internal class ClangdToolchainLocator(IProcessRunner processRunner)
             }
         }
 
-        var vsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft Visual Studio");
+        foreach (var root in VisualStudioRoots())
+        {
+            var found = Directory.EnumerateFiles(root, "clang-cl.exe", SearchOption.AllDirectories)
+                .Where(path => path.Contains(@"VC\Tools\Llvm\x64\bin\", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
 
-        if (!Directory.Exists(vsRoot))
-            return null;
+            if (found != null)
+                return found;
+        }
 
-        return Directory.EnumerateFiles(vsRoot, "clang-cl.exe", SearchOption.AllDirectories)
-            .Where(path => path.Contains(@"VC\Tools\Llvm\x64\bin\", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault();
+        return null;
     }
 
     private static string? FindAnyMsvcInclude()
     {
-        var vsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft Visual Studio");
+        foreach (var root in VisualStudioRoots())
+        {
+            var found = Directory.EnumerateDirectories(root, "MSVC", SearchOption.AllDirectories)
+                .Select(FindLatestMsvcInclude)
+                .FirstOrDefault(dir => dir != null);
 
-        if (!Directory.Exists(vsRoot))
-            return null;
+            if (found != null)
+                return found;
+        }
 
-        return Directory.EnumerateDirectories(vsRoot, "MSVC", SearchOption.AllDirectories)
-            .Select(FindLatestMsvcInclude)
-            .FirstOrDefault(dir => dir != null);
+        return null;
+    }
+
+    private static IEnumerable<string> VisualStudioRoots()
+    {
+        string[] roots =
+        [
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft Visual Studio"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft Visual Studio"),
+        ];
+
+        return roots.Where(Directory.Exists);
     }
 
     private static string? FindLatestMsvcInclude(string msvcRoot)

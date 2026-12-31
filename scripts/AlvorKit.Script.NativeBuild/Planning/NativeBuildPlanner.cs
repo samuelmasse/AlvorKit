@@ -140,6 +140,14 @@ internal static class NativeBuildPlanner
         return commands;
     }
 
+    /// <summary>Plans cross-compilation CMake commands using a checked-in LLVM 23 toolchain file.</summary>
+    public static IReadOnlyList<CommandSpec> CMakeCrossCommands(
+        LibraryBuildContext library,
+        TargetRid target,
+        PlatformBuildConfig platform,
+        string sysrootsRoot) =>
+        CrossBuildPlanner.CMakeCommands(library, target, platform, sysrootsRoot);
+
     /// <summary>Plans commands to fetch dependencies, build MoltenVK for macOS, and thin it to <paramref name="target"/>.</summary>
     public static IReadOnlyList<CommandSpec> MoltenVkMacCommands(LibraryBuildContext library, TargetRid target)
     {
@@ -181,7 +189,8 @@ internal static class NativeBuildPlanner
         return [RequiredCMakeOutput(library, platform)];
     }
 
-    private static IReadOnlyList<string> BuildCMakeBuildArgs(string buildDirectory, PlatformBuildConfig platform)
+    /// <summary>Builds <c>cmake --build</c> arguments with parallel jobs and optional explicit targets.</summary>
+    internal static IReadOnlyList<string> BuildCMakeBuildArgs(string buildDirectory, PlatformBuildConfig platform)
     {
         List<string> args = ["--build", buildDirectory, "-j"];
 

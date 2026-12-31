@@ -2,4 +2,15 @@ $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;$env:PAT
 $VsPath = & vswhere.exe -latest -products * -requires {{RequiredComponents}} -property installationPath
 if (-not $VsPath) { throw {{MissingMessage}} }
 {{EnterDevShell}}
-{{ClangClCheck}}
+$LlvmCandidates = @()
+if ($env:LLVM_ROOT) { $LlvmCandidates += (Join-Path $env:LLVM_ROOT 'bin') }
+if ($env:ProgramFiles) { $LlvmCandidates += (Join-Path $env:ProgramFiles 'LLVM\bin') }
+$PathClang = Get-Command clang-cl.exe -ErrorAction SilentlyContinue
+if ($PathClang) { $LlvmCandidates += (Split-Path $PathClang.Source -Parent) }
+if ($env:VCINSTALLDIR) { $LlvmCandidates += (Join-Path $env:VCINSTALLDIR {{VsLlvmRelativeBin}}) }
+$LlvmBin = $LlvmCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ 'clang-cl.exe')) } | Select-Object -First 1
+if (-not $LlvmBin) { throw "clang-cl.exe was not found. Install LLVM 23 or set LLVM_ROOT." }
+$ClangCl = Join-Path $LlvmBin 'clang-cl.exe'
+$LldLink = Join-Path $LlvmBin 'lld-link.exe'
+if (-not (Test-Path $LldLink)) { throw "lld-link.exe was not found beside $ClangCl." }
+$env:PATH = "$LlvmBin;$env:PATH"
