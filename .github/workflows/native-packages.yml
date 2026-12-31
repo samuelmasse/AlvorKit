@@ -223,6 +223,7 @@ jobs:
           $actual = (Get-FileHash -Path $arc -Algorithm SHA256).Hash
           if ($actual -ne $expected) { throw "LLVM 23 SHA-256 mismatch: $actual" }
           tar -xf $arc -C $dir
+          Remove-Item -Force $arc
           $rootDir = Join-Path $dir "clang+llvm-$ver-x86_64-pc-windows-msvc"
           Add-Content -Path $env:GITHUB_ENV -Value "LLVM_ROOT=$rootDir"
           Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $rootDir 'bin')
@@ -239,7 +240,24 @@ jobs:
           mkdir -p "${LLVM_DIR}"
           curl -fsSL "https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VER}/LLVM-${LLVM_VER}-Linux-X64.tar.xz" -o "${LLVM_DIR}/llvm.tar.xz"
           echo "${LLVM_SHA}  ${LLVM_DIR}/llvm.tar.xz" | sha256sum -c -
-          tar -xf "${LLVM_DIR}/llvm.tar.xz" -C "${LLVM_DIR}"
+          tar -xf "${LLVM_DIR}/llvm.tar.xz" -C "${LLVM_DIR}" \
+            --exclude='*/lib/*.a' \
+            --exclude='*/lib/libMLIR*' \
+            --exclude='*/lib/libFortran*' \
+            --exclude='*/lib/liblldb*' \
+            --exclude='*/bin/flang*' \
+            --exclude='*/bin/mlir*' \
+            --exclude='*/bin/lldb*' \
+            --exclude='*/bin/bolt*' \
+            --exclude='*/bin/llvm-bolt*' \
+            --exclude='*/bin/clang-tidy' \
+            --exclude='*/bin/clangd' \
+            --exclude='*/include/mlir*' \
+            --exclude='*/include/flang*' \
+            --exclude='*/include/lldb*' \
+            --exclude='*/include/llvm*' \
+            --exclude='*/include/clang*'
+          rm -f "${LLVM_DIR}/llvm.tar.xz"
           ROOT_DIR="${LLVM_DIR}/LLVM-${LLVM_VER}-Linux-X64"
           echo "LLVM_ROOT=${ROOT_DIR}" >> "$GITHUB_ENV"
           echo "${ROOT_DIR}/bin" >> "$GITHUB_PATH"
