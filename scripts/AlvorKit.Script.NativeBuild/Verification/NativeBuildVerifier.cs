@@ -95,7 +95,17 @@ internal static class NativeBuildVerifier
             throw new InvalidOperationException($"{outputFile} does not match {target.MacArchitecture}.");
 
         var objDump = SysrootLayout.ResolveLlvmTool("llvm-objdump");
-        Console.Write(await processRunner.CaptureAsync(new(objDump, ["--macho", "--dylibs-used", outputFile])));
+        var privateHeaders = await processRunner.CaptureAsync(new(objDump, ["--macho", "--private-headers", outputFile]));
+        NativeDependencyVerifier.EnsureValidMachO(privateHeaders, outputFile, target);
+        var installName = NativeDependencyVerifier.MachOInstallName(privateHeaders);
+
+        if (!string.IsNullOrEmpty(installName))
+            Console.WriteLine($"Mach-O install name for {outputFile}: {installName}");
+
+        Console.WriteLine($"Mach-O dependencies for {outputFile}:");
+
+        foreach (var dependency in NativeDependencyVerifier.MachOLoadDylibs(privateHeaders))
+            Console.WriteLine("  " + dependency);
     }
 
     private static async Task VerifyLinuxAsync(

@@ -50,6 +50,94 @@ internal static class NativeDependencyVerifier
         return llvmReadObjOutput.Contains($"Arch: {expectedArch}", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Extracts the <c>LC_ID_DYLIB</c> install name from <c>llvm-objdump --macho --private-headers</c>.</summary>
+    public static string? MachOInstallName(string privateHeadersOutput) =>
+        MachOLoadCommandNames(privateHeadersOutput, ["LC_ID_DYLIB"]).FirstOrDefault();
+
+    /// <summary>Extracts dependent dylib names from <c>llvm-objdump --macho --private-headers</c>.</summary>
+    public static IReadOnlyList<string> MachOLoadDylibs(string privateHeadersOutput) =>
+        MachOLoadCommandNames(privateHeadersOutput, ["LC_LOAD_DYLIB", "LC_LOAD_WEAK_DYLIB", "LC_REEXPORT_DYLIB"]);
+
+    /// <summary>Returns true when <c>llvm-objdump --macho --private-headers</c> reports a non-empty <c>LC_CODE_SIGNATURE</c>.</summary>
+    public static bool MachOHasCodeSignature(string privateHeadersOutput)
+    {
+        var inSignature = false;
+
+        foreach (var rawLine in privateHeadersOutput.Split('\n'))
+        {
+            var trimmed = rawLine.Trim();
+
+            if (trimmed.StartsWith("cmd ", StringComparison.Ordinal))
+            {
+                inSignature = trimmed.EndsWith("LC_CODE_SIGNATURE", StringComparison.Ordinal);
+                continue;
+            }
+
+            if (inSignature && trimmed.StartsWith("datasize ", StringComparison.Ordinal))
+            {
+                var sizeText = trimmed["datasize ".Length..].Trim();
+                return long.TryParse(sizeText, out var size) && size > 0;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Validates Mach-O install names, dylib paths, and required ARM64 ad-hoc code signatures.</summary>
+    public static void EnsureValidMachO(string privateHeadersOutput, string outputFile, TargetRid target)
+    {
+        var installName = MachOInstallName(privateHeadersOutput);
+
+        if (!string.IsNullOrEmpty(installName) && installName.Contains('\\', StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                $"Mach-O install name for {outputFile} contains a Windows backslash: {installName}");
+
+        foreach (var dependency in MachOLoadDylibs(privateHeadersOutput))
+        {
+            if (dependency.Contains('\\', StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    $"Mach-O dependency for {outputFile} contains a Windows backslash: {dependency}");
+        }
+
+        if (target.Architecture == TargetArchitecture.Arm64 && !MachOHasCodeSignature(privateHeadersOutput))
+            throw new InvalidOperationException(
+                $"Mach-O ARM64 binary {outputFile} is missing an ad-hoc LC_CODE_SIGNATURE load command.");
+    }
+
+    private static IReadOnlyList<string> MachOLoadCommandNames(string privateHeadersOutput, string[] commandNames)
+    {
+        List<string> names = [];
+        var active = false;
+
+        foreach (var rawLine in privateHeadersOutput.Split('\n'))
+        {
+            var trimmed = rawLine.Trim();
+
+            if (trimmed.StartsWith("cmd ", StringComparison.Ordinal))
+            {
+                var cmd = trimmed["cmd ".Length..].Trim();
+                active = commandNames.Contains(cmd, StringComparer.Ordinal);
+                continue;
+            }
+
+            if (!active || !trimmed.StartsWith("name ", StringComparison.Ordinal))
+                continue;
+
+            var value = trimmed["name ".Length..].Trim();
+            var offsetMarker = value.LastIndexOf(" (offset ", StringComparison.Ordinal);
+
+            if (offsetMarker > 0)
+                value = value[..offsetMarker].Trim();
+
+            if (!string.IsNullOrEmpty(value))
+                names.Add(value);
+
+            active = false;
+        }
+
+        return names;
+    }
+
     private static string? TryElfDependency(string line)
     {
         const string marker = "Shared library: [";

@@ -41,17 +41,24 @@ set(CMAKE_MACOSX_RPATH ON)
 set(CMAKE_INSTALL_NAME_DIR "@rpath")
 set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 
+if(CMAKE_HOST_WIN32 AND NOT DEFINED CMAKE_USER_MAKE_RULES_OVERRIDE)
+    set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/llvm-darwin-rules.cmake")
+endif()
+
 # Explicit -isysroot and -stdlib=libc++ prevent host GCC/MSVC header bleed on Windows/Linux hosts.
 # ld64.lld parses .tbd stubs natively and writes the required ARM64 ad-hoc LC_CODE_SIGNATURE.
-set(_darwin_c_flags "-isysroot \"${_macos_sdk}\" -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
-set(_darwin_cxx_flags "${_darwin_c_flags} -stdlib=libc++")
-set(_darwin_link_flags "${_darwin_c_flags} -fuse-ld=lld -Wl,-adhoc_codesign")
+if(NOT DEFINED _LLVM_OSX_ARM64_FLAGS_APPLIED)
+    set(_LLVM_OSX_ARM64_FLAGS_APPLIED TRUE)
+    set(_darwin_c_flags "-isysroot \"${_macos_sdk}\" -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    set(_darwin_cxx_flags "${_darwin_c_flags} -stdlib=libc++")
+    set(_darwin_link_flags "${_darwin_c_flags} -fuse-ld=lld -Wl,-adhoc_codesign")
 
-string(APPEND CMAKE_C_FLAGS_INIT " ${_darwin_c_flags}")
-string(APPEND CMAKE_CXX_FLAGS_INIT " ${_darwin_cxx_flags}")
-string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " ${_darwin_link_flags}")
-string(APPEND CMAKE_SHARED_LINKER_FLAGS_INIT " ${_darwin_link_flags}")
-string(APPEND CMAKE_MODULE_LINKER_FLAGS_INIT " ${_darwin_link_flags}")
+    string(APPEND CMAKE_C_FLAGS_INIT " ${_darwin_c_flags}")
+    string(APPEND CMAKE_CXX_FLAGS_INIT " ${_darwin_cxx_flags}")
+    string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " ${_darwin_link_flags}")
+    string(APPEND CMAKE_SHARED_LINKER_FLAGS_INIT " ${_darwin_link_flags}")
+    string(APPEND CMAKE_MODULE_LINKER_FLAGS_INIT " ${_darwin_link_flags}")
+endif()
 
 set(CMAKE_FIND_ROOT_PATH "${_macos_sdk}")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
