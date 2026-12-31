@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="../../AlvorKit.Packages.props" />
     <PropertyGroup>
-        <WorkspaceProject>false</WorkspaceProject>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LuaVerifyVersion Condition="'$(LuaVerifyVersion)' == ''">$(LuaBindVer)</LuaVerifyVersion>
     </PropertyGroup>
