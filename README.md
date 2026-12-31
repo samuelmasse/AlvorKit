@@ -221,8 +221,8 @@ AlvorKit intentionally splits how native code and engine C# code are consumed. H
 
 ```text
 workspace/
-├── AlvorKit/
-└── MyGame/
+â”œâ”€â”€ AlvorKit/
+â””â”€â”€ MyGame/
 ```
 
 Games reference `../AlvorKit/src/...` via `ProjectReference` rather than an opaque precompiled engine binary. When a game needs a new UI widget, shader helper, windowing behavior, or profiler hook, you or a coding agent edit `AlvorKit` directly in the same solution and rebuild in one pass instead of building game-local workarounds or waiting on package releases. Keeping each game as a sibling repository rather than a monorepo or submodule keeps Git histories, CI workflows, and licensing independent while keeping the engine completely transparent.
@@ -237,7 +237,16 @@ Then run `AlvorKit.Script.Solution` from the game directory to generate a gitign
 
 ## Built with AlvorKit
 
-- **[Rombadil](https://github.com/samuelmasse/Rombadil):** Cycle-accurate NES emulator in C# on AlvorKit with Blend UI ROM library, controller bridge, save states, and expansion-audio mappers.
+| [ArenaRE](https://github.com/samuelmasse/ArenaRE) â€” The Elder Scrolls: Arena (`0`-diff DOS + 16:9 Vulkan 1.3)                                                | [DoomRE](https://github.com/samuelmasse/DoomRE) â€” Vanilla DOOM v1.9 (`0`-desync demos + Vulkan 1.3 + UDP)                                   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![ArenaRE](https://raw.githubusercontent.com/samuelmasse/ArenaRE/main/docs/images/solitude-modern.png)](https://github.com/samuelmasse/ArenaRE)               | [![DoomRE](https://raw.githubusercontent.com/samuelmasse/DoomRE/main/docs/images/e1m1-modern.png)](https://github.com/samuelmasse/DoomRE)     |
+| **[SuperRombadil](https://github.com/samuelmasse/SuperRombadil) â€” SNES emulator (8 coprocessors, `0 B/op`)**                                                 | **[Rombadil](https://github.com/samuelmasse/Rombadil) â€” Cycle-accurate NES emulator + 6502 toolchain**                                      |
+| [![SuperRombadil](https://raw.githubusercontent.com/samuelmasse/SuperRombadil/main/docs/images/game-chrono.png)](https://github.com/samuelmasse/SuperRombadil) | [![Rombadil](https://raw.githubusercontent.com/samuelmasse/Rombadil/main/docs/images/game-smb3.png)](https://github.com/samuelmasse/Rombadil) |
+
+- **[ArenaRE](https://github.com/samuelmasse/ArenaRE):** Complete reimplementation of _The Elder Scrolls: Arena_ (CD-ROM v1.07) with 0-diff Classic DOS TAS parity, live `F5`/`F6`/`F7` switching to a native-resolution 16:9 Vulkan 1.3 renderer and rebuilt UI, and dual YM3812 OPL2 / General MIDI audio.
+- **[DoomRE](https://github.com/samuelmasse/DoomRE):** Bit-exact vanilla DOOM v1.9 reimplementation verified across all 132 official maps and 6 full-game DSDA TAS runs, with Classic `320x200` and Modern Hor+ Vulkan 1.3 renderers, OPL2 synthesis, and deterministic UDP lockstep multiplayer.
+- **[SuperRombadil](https://github.com/samuelmasse/SuperRombadil):** Zero-allocation (`0 B/op`) SNES emulator implementing the 65C816 CPU, Modes 0-7 PPU, SPC700 + S-DSP audio, 8 enhancement chip families (`Super FX`, `SA-1`, `DSP-1/2/4`, `CX4`, `S-DD1`, `SPC7110`, `OBC-1`), and a Vulkan 1.3 couch UI.
+- **[Rombadil](https://github.com/samuelmasse/Rombadil):** Cycle-accurate NES emulator passing `nestest` and Blargg PPU/APU/palette test suites with 20+ mappers (`MMC5`, `VRC6`, `Sunsoft 5B` expansion audio), `Blip` audio synthesis, Vulkan 1.3 couch UI, and standalone `rombadilasm` / `rombadil6502` tools.
 
 ## Quick start
 
