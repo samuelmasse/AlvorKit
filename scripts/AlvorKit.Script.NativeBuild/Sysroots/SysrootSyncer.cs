@@ -91,13 +91,13 @@ internal class SysrootSyncer(IProcessRunner processRunner, HostInfo host)
             return SysrootLayout.DefaultTargetsForHost(hostInfo);
 
         if (string.Equals(selection, "all", StringComparison.OrdinalIgnoreCase))
-            return ["win-x64", "linux-x64", "macos"];
+            return ["win-x64", "win-x86", "linux-x64", "macos"];
 
         return selection switch
         {
-            "win-x64" or "linux-x64" or "macos" => [selection],
+            "win-x64" or "win-x86" or "linux-x64" or "macos" => [selection],
             "osx-arm64" or "osx-x64" => ["macos"],
-            _ => throw new ArgumentException($"Unsupported sysroot target '{selection}'. Expected all, win-x64, linux-x64, or macos."),
+            _ => throw new ArgumentException($"Unsupported sysroot target '{selection}'. Expected all, win-x64, win-x86, linux-x64, or macos."),
         };
     }
 

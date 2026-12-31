@@ -50,6 +50,55 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: 11.0.x
+      - name: Install LLVM 23.1.7 (Windows x64)
+        if: matrix.runner == 'windows-2025'
+        shell: pwsh
+        run: |
+          $ver = '23.1.7'
+          $expected = '3E54D03209F260E806A303304766CE1C8451B931F846FBFB94938416C632EAC0'
+          $dir = Join-Path $env:RUNNER_TEMP 'llvm-23'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $arc = Join-Path $dir 'llvm.tar.xz'
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-$ver/clang%2Bllvm-$ver-x86_64-pc-windows-msvc.tar.xz" -OutFile $arc
+          $actual = (Get-FileHash -Path $arc -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw "LLVM 23 SHA-256 mismatch: $actual" }
+          tar -xf $arc -C $dir
+          Remove-Item -Force $arc
+          $rootDir = Join-Path $dir "clang+llvm-$ver-x86_64-pc-windows-msvc"
+          Add-Content -Path $env:GITHUB_ENV -Value "LLVM_ROOT=$rootDir"
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $rootDir 'bin')
+      - name: Install LLVM 23.1.7 (Linux x64)
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          LLVM_VER="23.1.7"
+          LLVM_SHA="18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78"
+          LLVM_DIR="${RUNNER_TEMP}/llvm-23"
+          mkdir -p "${LLVM_DIR}"
+          curl -fsSL "https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VER}/LLVM-${LLVM_VER}-Linux-X64.tar.xz" -o "${LLVM_DIR}/llvm.tar.xz"
+          echo "${LLVM_SHA}  ${LLVM_DIR}/llvm.tar.xz" | sha256sum -c -
+          tar -xf "${LLVM_DIR}/llvm.tar.xz" -C "${LLVM_DIR}" \
+            --exclude='*/lib/*.a' \
+            --exclude='*/lib/libMLIR*' \
+            --exclude='*/lib/libFortran*' \
+            --exclude='*/lib/liblldb*' \
+            --exclude='*/bin/flang*' \
+            --exclude='*/bin/mlir*' \
+            --exclude='*/bin/lldb*' \
+            --exclude='*/bin/bolt*' \
+            --exclude='*/bin/llvm-bolt*' \
+            --exclude='*/bin/clang-tidy' \
+            --exclude='*/bin/clangd' \
+            --exclude='*/include/mlir*' \
+            --exclude='*/include/flang*' \
+            --exclude='*/include/lldb*' \
+            --exclude='*/include/llvm*' \
+            --exclude='*/include/clang*'
+          rm -f "${LLVM_DIR}/llvm.tar.xz"
+          ROOT_DIR="${LLVM_DIR}/LLVM-${LLVM_VER}-Linux-X64"
+          echo "LLVM_ROOT=${ROOT_DIR}" >> "$GITHUB_ENV"
+          echo "${ROOT_DIR}/bin" >> "$GITHUB_PATH"
       - name: Build native runtime
         run: dotnet run --project scripts/AlvorKit.Script.NativeBuild -- build miniaudio --rid ${{ matrix.rid }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
