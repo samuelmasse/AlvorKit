@@ -30,6 +30,8 @@
 
         <FastNoise2BindVer>1.1.1.4</FastNoise2BindVer>
 
+        <LuaBindVer>5.4.9.1</LuaBindVer>
+
         <InterceptionProfilerBindVer>0.4.0.5</InterceptionProfilerBindVer>
     </PropertyGroup>
 

@@ -1,0 +1,201 @@
+# Lua native and managed bindings are verified and released together across all
+# 6 supported 64-bit desktop runtimes.
+name: Lua release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified native and managed packages to NuGet.org
+        required: true
+        default: false
+        type: boolean
+  push:
+    branches: [main]
+    paths:
+      - native/lua/version/TAG
+      - native/lua/version/REVISION
+      - native/lua/version/BINDING_REVISION
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lua-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  plan:
+    name: plan lua release
+    runs-on: ubuntu-24.04
+    outputs:
+      should_release: ${{ steps.plan.outputs.should_release }}
+      native_version: ${{ steps.plan.outputs.native_version }}
+      binding_version: ${{ steps.plan.outputs.binding_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check whether requested Lua package versions need publishing
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag="$(tr -d '[:space:]' < native/lua/version/TAG)"
+          native_rev="$(tr -d '[:space:]' < native/lua/version/REVISION 2>/dev/null || true)"
+          binding_rev="$(tr -d '[:space:]' < native/lua/version/BINDING_REVISION 2>/dev/null || true)"
+          binding_rev="${binding_rev:-$native_rev}"
+          native_version="$tag${native_rev:+.$native_rev}"
+          binding_version="$tag${binding_rev:+.$binding_rev}"
+
+          echo "native_version=$native_version" >> "$GITHUB_OUTPUT"
+          echo "binding_version=$binding_version" >> "$GITHUB_OUTPUT"
+
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          is_published() {
+            local id="$1"
+            local ver="$2"
+            local json
+            json="$(curl -fsSL "https://api.nuget.org/v3-flatcontainer/${id}/index.json" 2>/dev/null || echo '{"versions":[]}')"
+            jq -e --arg v "$ver" '.versions | index($v)' <<< "$json" > /dev/null
+          }
+
+          if is_published "alvorkit.lua.native" "$native_version" \
+            && is_published "alvorkit.lua" "$binding_version" \
+            && is_published "alvorkit.lua.backend" "$binding_version"; then
+            echo "AlvorKit.Lua.Native $native_version and bindings $binding_version are already published."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release required for native $native_version / bindings $binding_version."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  native:
+    name: native lua
+    needs: [plan]
+    if: needs.plan.outputs.should_release == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, rid: win-x64 }
+          - { runner: windows-11-arm, rid: win-arm64 }
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: macos-26, rid: osx-arm64 }
+          - { runner: macos-26-intel, rid: osx-x64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 11.0.x
+      - name: Build native runtime
+        run: dotnet run --project scripts/AlvorKit.Script.NativeBuild -- build lua --rid ${{ matrix.rid }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lua-native-${{ matrix.rid }}
+          path: native/lua/runtimes
+          if-no-files-found: error
+
+  packages:
+    name: pack lua packages
+    needs: [plan, native]
+    if: needs.plan.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lua-native-*
+          path: native/lua/runtimes
+          merge-multiple: true
+      - name: Pack complete native runtime matrix
+        run: dotnet build native/lua/AlvorKit.Lua.Native.csproj -c Release -p:PackageOutputPath="$PWD/out/lua-packages"
+      - name: Restore candidate native package for export verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet new classlib -o out/lua-native-restore --framework net11.0
+          dotnet add out/lua-native-restore package AlvorKit.Lua.Native \
+            --version "${{ needs.plan.outputs.native_version }}" \
+            --source "$PWD/out/lua-packages"
+      - name: Generate and strictly verify Lua bindings
+        run: dotnet run --project scripts/AlvorKit.Script.Bindgen -- lua --strict --setup-local
+      - name: Pack managed binding packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet pack out/bindgen/AlvorKit.Lua/AlvorKit.Lua.csproj -c Release -o out/lua-packages
+          dotnet pack out/bindgen/AlvorKit.Lua.Backend/AlvorKit.Lua.Backend.csproj -c Release \
+            -p:RestoreSources="https://api.nuget.org/v3/index.json;$PWD/out/lua-packages" \
+            -o out/lua-packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lua-candidate-packages
+          path: out/lua-packages/*.nupkg
+          if-no-files-found: error
+
+  verify:
+    name: verify lua
+    needs: [plan, packages]
+    if: needs.plan.outputs.should_release == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, rid: win-x64, exe: .exe }
+          - { runner: windows-11-arm, rid: win-arm64, exe: .exe }
+          - { runner: ubuntu-24.04, rid: linux-x64, exe: "" }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64, exe: "" }
+          - { runner: macos-26, rid: osx-arm64, exe: "" }
+          - { runner: macos-26-intel, rid: osx-x64, exe: "" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lua-candidate-packages
+          path: out/lua-packages
+      - name: Publish Lua verification executable from candidate packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet publish scripts/AlvorKit.Script.LuaVerify -c Release -r "${{ matrix.rid }}" --self-contained true \
+            -p:LuaVerifyVersion="${{ needs.plan.outputs.binding_version }}" \
+            -p:RestoreConfigFile="$PWD/.github/lua-verify.nuget.config" \
+            -p:RestorePackagesPath="$PWD/out/lua-verify-restore" \
+            -o out/lua-verify-probe
+      - name: Verify Lua native runtime and bindings
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./out/lua-verify-probe/AlvorKit.Script.LuaVerify${{ matrix.exe }}
+
+  publish:
+    needs: [plan, verify]
+    if: needs.plan.outputs.should_release == 'true' && (github.event_name == 'push' || inputs.publish)
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/nuget-publish.yml
+    with:
+      artifact: lua-candidate-packages
+      package-ids: AlvorKit.Lua.Native AlvorKit.Lua AlvorKit.Lua.Backend
+      skip-duplicate: true

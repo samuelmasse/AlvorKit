@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="../../AlvorKit.Packages.props" />
+    <PropertyGroup>
+        <WorkspaceProject>false</WorkspaceProject>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <LuaVerifyVersion Condition="'$(LuaVerifyVersion)' == ''">$(LuaBindVer)</LuaVerifyVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Deliberately restore NuGet assets: this is the package-consumer release gate. -->
+        <PackageReference Include="AlvorKit.Lua.Backend" Version="$(LuaVerifyVersion)" />
+        <ProjectReference Include="..\..\src\AlvorKit.Config\AlvorKit.Config.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="System.CommandLine" />
+    </ItemGroup>
+</Project>

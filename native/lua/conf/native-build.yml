@@ -1,0 +1,16 @@
+kind: "cmake"
+repositorySource: true
+windows:
+  cmakeOutput: "lua.dll"
+linux:
+  cmakeOutput: "liblua.so"
+  packages:
+    - "build-essential"
+    - "cmake"
+  allowedDependencies:
+    - "libc.so.6"
+    - "libm.so.6"
+    - "libdl.so.2"
+    - "libpthread.so.0"
+macos:
+  cmakeOutput: "liblua.dylib"

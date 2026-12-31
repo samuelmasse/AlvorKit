@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <Description>Lua $(Version) native runtime binaries for win (x64, arm64), linux (x64, arm64), and osx (x64, arm64).</Description>
+        <RepositoryUrl>https://www.lua.org/</RepositoryUrl>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <RequiredLuaRuntime Include="win-x64/native/lua.dll;win-arm64/native/lua.dll" />
+        <RequiredLuaRuntime Include="linux-x64/native/liblua.so;linux-arm64/native/liblua.so" />
+        <RequiredLuaRuntime Include="osx-x64/native/liblua.dylib;osx-arm64/native/liblua.dylib" />
+    </ItemGroup>
+
+    <Target Name="EnsureCompleteLuaPackage" BeforeTargets="GenerateNuspec" Condition="'$(SkipCompleteLuaRuntimeCheck)' != 'true'">
+        <Error Condition="!Exists('$(MSBuildProjectDirectory)/runtimes/%(RequiredLuaRuntime.Identity)')"
+               Text="Missing Lua runtime %(RequiredLuaRuntime.Identity). Use the full Lua release workflow." />
+    </Target>
+
+</Project>

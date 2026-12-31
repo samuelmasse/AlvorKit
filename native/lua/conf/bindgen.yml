@@ -1,0 +1,235 @@
+kind: "c-header"
+namespace: "AlvorKit"
+apiClass: "Lua"
+apiSummary: "Managed API surface for the Lua C API (<c>lua.h</c>, <c>lauxlib.h</c>, <c>lualib.h</c>) and deterministic state seeding (<c>alvor_lua.h</c>)."
+backendClass: "LuaBackend"
+nativeClass: "LuaNative"
+nativeLibrary: "lua"
+prefix: "lua_"
+extraPrefixes:
+  - "luaL_"
+  - "luaopen_"
+  - "alvor_lua_"
+workDir: "lua-build"
+sourceDir: "lua-{tag}"
+header: "src/lua.h"
+includeSubdir: "src"
+sourceUrl: "https://www.lua.org/ftp/lua-{tag}.tar.gz"
+tuLines:
+  - '#include "lua.h"'
+  - '#include "lauxlib.h"'
+  - '#include "lualib.h"'
+  - '#include "include/alvor_lua.h"'
+apiProject: "out/bindgen/AlvorKit.Lua"
+backendProject: "out/bindgen/AlvorKit.Lua.Backend"
+extraDefines:
+  - "LUA_API="
+  - "LUALIB_API="
+  - "LUAMOD_API="
+  - "ALVOR_LUA_API="
+constants:
+  LUA_REGISTRYINDEX: -1001000
+opaqueTypes:
+  lua_State: "LuaState"
+  lua_Debug: "LuaDebug"
+  luaL_Buffer: "LuaBuffer"
+  luaL_Reg: "LuaReg"
+typeRenames:
+  lua_Alloc: "LuaAllocDelegate"
+  lua_CFunction: "LuaCFunctionDelegate"
+  lua_Hook: "LuaHookDelegate"
+  lua_KFunction: "LuaKFunctionDelegate"
+  lua_Reader: "LuaReaderDelegate"
+  lua_WarnFunction: "LuaWarnFunctionDelegate"
+  lua_Writer: "LuaWriterDelegate"
+functionRenames:
+  alvor_lua_newstate_seeded: "NewStateSeeded"
+  alvor_lua_newstate_alloc_seeded: "NewStateAllocSeeded"
+  alvor_lua_registry_index: "RegistryIndex"
+  alvor_lua_upvalue_index: "UpvalueIndex"
+  alvor_lua_pop: "Pop"
+  alvor_lua_pcall: "PCall"
+  alvor_lua_tostring: "ToString"
+  alvor_lua_pushcfunction: "PushCFunction"
+  alvor_lua_dofile: "DoFile"
+  alvor_lua_dostring: "DoString"
+  alvor_lua_gc: "Gc"
+  luaL_newstate: "AuxNewState"
+  luaL_getmetatable: "AuxGetMetatable"
+  luaL_setmetatable: "AuxSetMetatable"
+  luaL_len: "AuxLen"
+  luaL_checkstack: "AuxCheckStack"
+  luaL_tolstring: "AuxToLString"
+  luaopen_base: "OpenBase"
+  luaopen_coroutine: "OpenCoroutine"
+  luaopen_table: "OpenTable"
+  luaopen_io: "OpenIo"
+  luaopen_os: "OpenOs"
+  luaopen_string: "OpenString"
+  luaopen_utf8: "OpenUtf8"
+  luaopen_math: "OpenMath"
+  luaopen_debug: "OpenDebug"
+  luaopen_package: "OpenPackage"
+outParams:
+  lua_tolstring:
+    - "len"
+  lua_tointegerx:
+    - "isnum"
+  lua_tonumberx:
+    - "isnum"
+  lua_resume:
+    - "nres"
+  luaL_tolstring:
+    - "len"
+  luaL_checklstring:
+    - "l"
+  luaL_optlstring:
+    - "l"
+boolReturns:
+  - "lua_isinteger"
+  - "lua_isnumber"
+  - "lua_isstring"
+  - "lua_iscfunction"
+  - "lua_isuserdata"
+  - "lua_isyieldable"
+  - "lua_toboolean"
+  - "lua_rawequal"
+  - "lua_compare"
+  - "lua_checkstack"
+  - "lua_getmetatable"
+  - "lua_next"
+  - "luaL_newmetatable"
+  - "luaL_getsubtable"
+boolParams:
+  lua_pushboolean:
+    - "b"
+  luaL_requiref:
+    - "glb"
+enumGroups:
+  LuaStatus:
+    documentation: "Thread and call status codes returned by Lua execution and loader functions."
+    prefix: "LUA_"
+    members:
+      - "LUA_OK"
+      - "LUA_YIELD"
+      - "LUA_ERRRUN"
+      - "LUA_ERRSYNTAX"
+      - "LUA_ERRMEM"
+      - "LUA_ERRERR"
+      - "LUA_ERRFILE"
+  LuaType:
+    documentation: "Basic value type tags matching <c>LUA_T*</c> returned by <c>lua_type</c>."
+    prefix: "LUA_T"
+    members:
+      - "LUA_TNONE"
+      - "LUA_TNIL"
+      - "LUA_TBOOLEAN"
+      - "LUA_TLIGHTUSERDATA"
+      - "LUA_TNUMBER"
+      - "LUA_TSTRING"
+      - "LUA_TTABLE"
+      - "LUA_TFUNCTION"
+      - "LUA_TUSERDATA"
+      - "LUA_TTHREAD"
+  LuaArithOp:
+    documentation: "Arithmetic and bitwise operation codes matching <c>LUA_OP*</c> accepted by <c>lua_arith</c>."
+    prefix: "LUA_OP"
+    exclude:
+      - "LUA_OPEQ"
+      - "LUA_OPLT"
+      - "LUA_OPLE"
+  LuaCompareOp:
+    documentation: "Comparison operation codes matching <c>LUA_OP*</c> accepted by <c>lua_compare</c>."
+    prefix: "LUA_OP"
+    members:
+      - "LUA_OPEQ"
+      - "LUA_OPLT"
+      - "LUA_OPLE"
+  LuaGcWhat:
+    documentation: "Garbage collector operation codes matching <c>LUA_GC*</c> accepted by <c>alvor_lua_gc</c>."
+    prefix: "LUA_GC"
+  LuaHookEvent:
+    documentation: "Debug hook event codes matching <c>LUA_HOOK*</c>."
+    prefix: "LUA_HOOK"
+  LuaHookMask:
+    documentation: "Debug hook event mask flags matching <c>LUA_MASK*</c> accepted by <c>lua_sethook</c>."
+    prefix: "LUA_MASK"
+    flags: true
+enumOverloads:
+  functions:
+    lua_type:
+      return: "LuaType"
+    lua_typename:
+      params:
+        tp:
+          - "LuaType"
+    lua_getglobal:
+      return: "LuaType"
+    lua_gettable:
+      return: "LuaType"
+    lua_getfield:
+      return: "LuaType"
+    lua_geti:
+      return: "LuaType"
+    lua_rawget:
+      return: "LuaType"
+    lua_rawgeti:
+      return: "LuaType"
+    lua_rawgetp:
+      return: "LuaType"
+    lua_getiuservalue:
+      return: "LuaType"
+    lua_arith:
+      params:
+        op:
+          - "LuaArithOp"
+    lua_compare:
+      params:
+        op:
+          - "LuaCompareOp"
+    lua_status:
+      return: "LuaStatus"
+    lua_closethread:
+      return: "LuaStatus"
+    lua_resetthread:
+      return: "LuaStatus"
+    lua_pcallk:
+      return: "LuaStatus"
+    lua_load:
+      return: "LuaStatus"
+    lua_resume:
+      return: "LuaStatus"
+    lua_sethook:
+      params:
+        mask:
+          - "LuaHookMask"
+    lua_gethookmask:
+      return: "LuaHookMask"
+    luaL_checktype:
+      params:
+        t:
+          - "LuaType"
+    luaL_loadfilex:
+      return: "LuaStatus"
+    luaL_loadbufferx:
+      return: "LuaStatus"
+    luaL_loadstring:
+      return: "LuaStatus"
+    alvor_lua_pcall:
+      return: "LuaStatus"
+    alvor_lua_dofile:
+      return: "LuaStatus"
+    alvor_lua_dostring:
+      return: "LuaStatus"
+    alvor_lua_gc:
+      params:
+        what:
+          - "LuaGcWhat"
+skip:
+  lua_gc: "intentional skip: variadic C function; use alvor_lua_gc for fixed-arity GC operations"
+  lua_pushfstring: "intentional skip: variadic printf-style function; format strings in managed code and call lua_pushlstring"
+  lua_pushvfstring: "intentional skip: platform-specific va_list; format strings in managed code and call lua_pushlstring"
+  luaL_error: "intentional skip: variadic printf-style function; push a formatted error string and call lua_error"
+  luaL_typeerror: "intentional skip: raises a Lua longjmp error across the P/Invoke boundary"
+  luaL_argerror: "intentional skip: raises a Lua longjmp error across the P/Invoke boundary"
+  lua_error: "intentional skip: raises a Lua longjmp error across the P/Invoke boundary"
