@@ -31,7 +31,7 @@ internal static class ComponentModelFactory
             Namespace: namespaceName,
             InterfaceName: interfaceSymbol.Name,
             ClassName: ComponentNames.StripInterfacePrefix(interfaceSymbol.Name),
-            Properties: properties,
+            Properties: new(properties),
             SkipBuilder: ShouldSkipBuilder(context),
             Access: ComponentAccess.ToAccessString(interfaceSymbol.DeclaredAccessibility));
     }

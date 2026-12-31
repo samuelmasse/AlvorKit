@@ -1,4 +1,5 @@
 <Project>
+
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>Exe</OutputType>
@@ -18,4 +19,6 @@
         <Using Include="System.Runtime.CompilerServices" />
         <Using Include="System.Runtime.InteropServices" />
     </ItemGroup>
+
+    <Import Project="..\build\AlvorKit.BuildPerf.props" />
 </Project>

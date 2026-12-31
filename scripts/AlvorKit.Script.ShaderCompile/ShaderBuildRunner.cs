@@ -163,11 +163,14 @@ internal class ShaderBuildRunner(
         IReadOnlyDictionary<string, ShaderCacheEntry> cache,
         string cacheFile)
     {
+        var depsFile = Path.Combine(options.OutputDirectory, "deps.txt");
+        var depLines = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         var contentLines = new List<string>();
         var embeddedLines = new List<string>();
         var writeLines = new List<string>
         {
             cacheFile,
+            depsFile,
             options.ContentManifestFile,
             options.EmbeddedManifestFile,
             options.WritesFile,
@@ -177,6 +180,9 @@ internal class ShaderBuildRunner(
         foreach (var entry in entries)
         {
             var cached = cache[entry.SourcePath];
+
+            foreach (var dep in cached.Dependencies)
+                depLines.Add(dep.Path);
 
             foreach (var output in cached.Outputs)
             {
@@ -191,6 +197,7 @@ internal class ShaderBuildRunner(
             }
         }
 
+        ShaderBuildCache.WriteIfDifferent(depsFile, JoinLines([.. depLines]));
         ShaderBuildCache.WriteIfDifferent(options.ContentManifestFile, JoinLines(contentLines));
         ShaderBuildCache.WriteIfDifferent(options.EmbeddedManifestFile, JoinLines(embeddedLines));
         ShaderBuildCache.WriteIfDifferent(options.WritesFile, JoinLines(writeLines));

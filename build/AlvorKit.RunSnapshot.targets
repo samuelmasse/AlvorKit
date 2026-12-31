@@ -49,12 +49,22 @@
         </ItemGroup>
     </Target>
 
+    <Target Name="_AlvorPrepareRunSnapshot"
+            Condition="'$(_AlvorRunSnapshotEnabled)' == 'true'">
+        <Delete Files="$(IntermediateOutputPath)alvor-run-snapshot.stamp"
+                Condition="Exists('$(IntermediateOutputPath)alvor-run-snapshot.stamp') and !Exists('$(TargetDir).current')" />
+    </Target>
+
     <Target Name="AlvorCreateRunSnapshot"
+            DependsOnTargets="_AlvorPrepareRunSnapshot"
             AfterTargets="Build"
+            Inputs="$(TargetPath);$(ProjectDepsFilePath);$(ProjectRuntimeConfigFilePath);$(AppHostIntermediatePath);@(ReferenceCopyLocalPaths);@(AllItemsFullPathWithTargetPath)"
+            Outputs="$(IntermediateOutputPath)alvor-run-snapshot.stamp"
             Condition="'$(_AlvorRunSnapshotEnabled)' == 'true'">
         <PropertyGroup>
             <_AlvorRunSnapshotToolDll>@(_AlvorRunSnapshotTool)</_AlvorRunSnapshotToolDll>
             <_AlvorRunSnapshotOutDirTrimmed>$(TargetDir.TrimEnd('\'))</_AlvorRunSnapshotOutDirTrimmed>
+            <_AlvorRunSnapshotStamp>$(IntermediateOutputPath)alvor-run-snapshot.stamp</_AlvorRunSnapshotStamp>
             <_AlvorSnapCmd>dotnet &quot;$(_AlvorRunSnapshotToolDll)&quot; snapshot --mode $(_AlvorRunSnapshotMode)</_AlvorSnapCmd>
             <_AlvorSnapCmd>$(_AlvorSnapCmd) --out-dir &quot;$(_AlvorRunSnapshotOutDirTrimmed)&quot;</_AlvorSnapCmd>
             <_AlvorSnapCmd>$(_AlvorSnapCmd) --config &quot;$(Configuration)&quot; --assembly &quot;$(AssemblyName)&quot;</_AlvorSnapCmd>
@@ -64,6 +74,10 @@
         </PropertyGroup>
         <Exec Condition="'$(_AlvorRunSnapshotToolDll)' != ''"
               Command="$(_AlvorSnapCmd)" />
+        <Touch Files="$(_AlvorRunSnapshotStamp)" AlwaysCreate="true" />
+        <ItemGroup>
+            <FileWrites Include="$(_AlvorRunSnapshotStamp)" />
+        </ItemGroup>
     </Target>
 
     <Target Name="AlvorComputeRunCommand"

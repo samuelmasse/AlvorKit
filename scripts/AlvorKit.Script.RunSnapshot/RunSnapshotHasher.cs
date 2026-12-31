@@ -7,9 +7,8 @@ internal static class RunSnapshotHasher
 
     /// <summary>Computes a 16-hex-character fingerprint for the snapshot inputs.</summary>
     internal static string Compute(
-        string outDir,
         string assemblyName,
-        IReadOnlyList<string> relativeFiles,
+        IReadOnlyList<SnapshotFileEntry> entries,
         string appHostPath)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -21,17 +20,15 @@ internal static class RunSnapshotHasher
             $"{assemblyName}.runtimeconfig.json",
         };
 
-        foreach (var relative in relativeFiles)
+        foreach (var entry in entries)
         {
-            var fullPath = Path.Combine(outDir, relative);
-            var info = new FileInfo(fullPath);
-            AppendUtf8(hash, relative.Replace('\\', '/'));
-            BinaryPrimitives.WriteInt64LittleEndian(meta[..8], info.Length);
-            BinaryPrimitives.WriteInt64LittleEndian(meta[8..], info.LastWriteTimeUtc.Ticks);
+            AppendUtf8(hash, entry.RelativePath.Replace('\\', '/'));
+            BinaryPrimitives.WriteInt64LittleEndian(meta[..8], entry.Length);
+            BinaryPrimitives.WriteInt64LittleEndian(meta[8..], entry.WriteTicks);
             hash.AppendData(meta);
 
-            if (contentFiles.Contains(relative))
-                AppendFileBytes(hash, fullPath);
+            if (contentFiles.Contains(entry.RelativePath))
+                AppendFileBytes(hash, entry.FullPath);
         }
 
         if (!string.IsNullOrEmpty(appHostPath) && File.Exists(appHostPath))

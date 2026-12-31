@@ -2,8 +2,10 @@
 
     <PropertyGroup>
         <AlvorShaderDelivery Condition="'$(AlvorShaderDelivery)' == ''">Embedded</AlvorShaderDelivery>
+        <_AlvorShaderKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_AlvorShaderKitRoot>
         <_AlvorShaderCompilerRel>$(MSBuildThisFileDirectory)..\scripts\AlvorKit.Script.ShaderCompile\AlvorKit.Script.ShaderCompile.csproj</_AlvorShaderCompilerRel>
         <_AlvorShaderCompilerProject>$([System.IO.Path]::GetFullPath('$(_AlvorShaderCompilerRel)'))</_AlvorShaderCompilerProject>
+        <_AlvorShaderCompilerExpectedDll>$(_AlvorShaderKitRoot)\bin\AlvorKit.Script.ShaderCompile\$(Configuration)\AlvorKit.Script.ShaderCompile.dll</_AlvorShaderCompilerExpectedDll>
     </PropertyGroup>
 
     <ItemGroup Condition="'@(AlvorShader)' != '' and '$(MSBuildProjectFullPath)' != '$(_AlvorShaderCompilerProject)'">
@@ -17,8 +19,7 @@
                           GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework" />
     </ItemGroup>
 
-    <Target Name="AlvorCompileShaders"
-            BeforeTargets="AssignTargetPaths;PrepareResources;CoreCompile;GetCopyToOutputDirectoryItems"
+    <Target Name="_AlvorCompileShadersPrepare"
             Condition="'@(AlvorShader)' != '' AND '$(DesignTimeBuild)' != 'true'">
 
         <PropertyGroup>
@@ -30,9 +31,13 @@
             <_AlvorShaderProjectDirNoSlash>$([System.Text.RegularExpressions.Regex]::Replace('$(_AlvorShaderProjAbs)', '[\\/]+$', ''))</_AlvorShaderProjectDirNoSlash>
             <_AlvorShaderSpecFile>$(_AlvorShaderOutputDirNoSlash)\inputs.txt</_AlvorShaderSpecFile>
             <_AlvorShaderIncludesFile>$(_AlvorShaderOutputDirNoSlash)\includes.txt</_AlvorShaderIncludesFile>
+            <_AlvorShaderDepsFile>$(_AlvorShaderOutputDirNoSlash)\deps.txt</_AlvorShaderDepsFile>
+            <_AlvorShaderStampFile>$(_AlvorShaderOutputDirNoSlash)\shaders.stamp</_AlvorShaderStampFile>
             <_AlvorShaderContentManifest>$(_AlvorShaderOutputDirNoSlash)\outputs-content.txt</_AlvorShaderContentManifest>
             <_AlvorShaderEmbeddedManifest>$(_AlvorShaderOutputDirNoSlash)\outputs-embedded.txt</_AlvorShaderEmbeddedManifest>
             <_AlvorShaderWritesFile>$(_AlvorShaderOutputDirNoSlash)\writes.txt</_AlvorShaderWritesFile>
+            <_AlvorShaderToolInput Condition="Exists('$(_AlvorShaderCompilerExpectedDll)')">$(_AlvorShaderCompilerExpectedDll)</_AlvorShaderToolInput>
+            <_AlvorShaderToolInput Condition="'$(_AlvorShaderToolInput)' == ''">$(_AlvorShaderCompilerProject)</_AlvorShaderToolInput>
         </PropertyGroup>
 
         <MakeDir Directories="$(_AlvorShaderOutputDirNoSlash)" />
@@ -58,6 +63,29 @@
         <WriteLinesToFile File="$(_AlvorShaderSpecFile)" Lines="@(_AlvorShaderSpecLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
         <WriteLinesToFile File="$(_AlvorShaderIncludesFile)" Lines="@(_AlvorShaderIncludeLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
 
+        <ReadLinesFromFile File="$(_AlvorShaderDepsFile)" Condition="Exists('$(_AlvorShaderDepsFile)')">
+            <Output TaskParameter="Lines" ItemName="_AlvorShaderDepFile" />
+        </ReadLinesFromFile>
+        <ReadLinesFromFile File="$(_AlvorShaderWritesFile)" Condition="Exists('$(_AlvorShaderWritesFile)')">
+            <Output TaskParameter="Lines" ItemName="_AlvorShaderPriorWrite" />
+        </ReadLinesFromFile>
+
+        <ItemGroup>
+            <_AlvorShaderMissingOutput Include="$(_AlvorShaderContentManifest)" Condition="!Exists('$(_AlvorShaderContentManifest)')" />
+            <_AlvorShaderMissingOutput Include="$(_AlvorShaderEmbeddedManifest)" Condition="!Exists('$(_AlvorShaderEmbeddedManifest)')" />
+            <_AlvorShaderMissingOutput Include="$(_AlvorShaderWritesFile)" Condition="!Exists('$(_AlvorShaderWritesFile)')" />
+            <_AlvorShaderMissingOutput Include="$(_AlvorShaderDepsFile)" Condition="!Exists('$(_AlvorShaderDepsFile)')" />
+            <_AlvorShaderMissingOutput Include="@(_AlvorShaderPriorWrite)" Condition="'@(_AlvorShaderPriorWrite)' != '' and !Exists('%(_AlvorShaderPriorWrite.Identity)')" />
+        </ItemGroup>
+        <Delete Files="$(_AlvorShaderStampFile)" Condition="'@(_AlvorShaderMissingOutput)' != '' and Exists('$(_AlvorShaderStampFile)')" />
+    </Target>
+
+    <Target Name="_AlvorCompileShadersExec"
+            DependsOnTargets="_AlvorCompileShadersPrepare"
+            Inputs="@(AlvorShader);$(_AlvorShaderSpecFile);$(_AlvorShaderIncludesFile);@(_AlvorShaderDepFile);$(_AlvorShaderToolInput)"
+            Outputs="$(_AlvorShaderStampFile)"
+            Condition="'@(AlvorShader)' != '' AND '$(DesignTimeBuild)' != 'true'">
+
         <MSBuild Projects="$(_AlvorShaderCompilerProject)"
                  Targets="Build"
                  RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishAot;PublishTrimmed;TargetFramework">
@@ -76,6 +104,13 @@
         </PropertyGroup>
 
         <Exec Command="$(_AlvorShaderCmd)" />
+        <Touch Files="$(_AlvorShaderStampFile)" AlwaysCreate="true" />
+    </Target>
+
+    <Target Name="AlvorCompileShaders"
+            DependsOnTargets="_AlvorCompileShadersExec"
+            BeforeTargets="AssignTargetPaths;PrepareResources;CoreCompile;GetCopyToOutputDirectoryItems"
+            Condition="'@(AlvorShader)' != '' AND '$(DesignTimeBuild)' != 'true'">
 
         <ReadLinesFromFile File="$(_AlvorShaderContentManifest)" Condition="Exists('$(_AlvorShaderContentManifest)')">
             <Output TaskParameter="Lines" ItemName="_AlvorShaderContentLine" />
@@ -100,7 +135,7 @@
                 <LogicalName>$([System.String]::Copy('%(_AlvorShaderEmbeddedLine.Identity)').Split('|')[1])</LogicalName>
                 <Visible>false</Visible>
             </EmbeddedResource>
-            <FileWrites Include="$(_AlvorShaderSpecFile);$(_AlvorShaderIncludesFile);@(_AlvorShaderWriteLine)" />
+            <FileWrites Include="$(_AlvorShaderSpecFile);$(_AlvorShaderIncludesFile);$(_AlvorShaderStampFile);@(_AlvorShaderWriteLine)" />
         </ItemGroup>
     </Target>
 

@@ -20,6 +20,8 @@
         <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
     </PropertyGroup>
 
+    <Import Project="$(AlvorKitRoot)build\AlvorKit.BuildPerf.props" Condition="Exists('$(AlvorKitRoot)build\AlvorKit.BuildPerf.props')" />
+
     <ItemGroup>
         <Using Include="AlvorKit" />
     </ItemGroup>

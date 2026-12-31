@@ -72,7 +72,7 @@ internal class PropGenerator : IIncrementalGenerator
                 var props = propList.ToArray();
                 var ifaceAccess = ToAccessString(ifaceSymbol.DeclaredAccessibility);
 
-                return new Model(ns, ifaceSymbol.Name, props, ifaceAccess);
+                return new Model(ns, ifaceSymbol.Name, new(props), ifaceAccess);
             });
 
         context.RegisterSourceOutput(provider, static (spc, model) =>
@@ -178,7 +178,7 @@ internal class PropGenerator : IIncrementalGenerator
     }
 
     private enum PropKind { Prop, Callback, Text, Value }
-    private record Model(string Namespace, string InterfaceName, PropInfo[] Props, string InterfaceAccess);
+    private record Model(string Namespace, string InterfaceName, EquatableArray<PropInfo> Props, string InterfaceAccess);
     private record PropInfo(string FullName, string BaseName, string InnerType, PropKind Kind, string? Doc, string GetAccess, string SetAccess);
 
     private static string ToAccessString(Accessibility a) => a switch

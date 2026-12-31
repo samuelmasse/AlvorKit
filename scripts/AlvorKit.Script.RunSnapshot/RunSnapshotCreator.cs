@@ -7,16 +7,6 @@ internal static class RunSnapshotCreator
     private const string CompleteMarkerName = ".complete";
 
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
-    private static readonly HashSet<string> ExcludedTopDirs =
-    [
-        with(StringComparer.OrdinalIgnoreCase),
-        ".daemon", "Cache", "Data", "Logs", "Saves", "World",
-    ];
-    private static readonly HashSet<string> ExcludedRootFiles =
-    [
-        with(StringComparer.OrdinalIgnoreCase),
-        "Config.toml", "Server.toml",
-    ];
 
     /// <summary>Creates or reuses the snapshot matching <paramref name="request"/> and cleans obsolete snapshots.</summary>
     internal static void Create(RunSnapshotRequest request)
@@ -33,16 +23,21 @@ internal static class RunSnapshotCreator
 
         var isExe = string.Equals(request.Mode, "exe", StringComparison.OrdinalIgnoreCase);
         var exeName = $"{request.AssemblyName}.exe";
-        var relativeFiles = CollectRelativeFiles(outDir, isExe ? exeName : string.Empty);
-        var appHostPath = isExe && !string.IsNullOrWhiteSpace(request.AppHostPath) ? Path.GetFullPath(request.AppHostPath) : string.Empty;
-        var hash = RunSnapshotHasher.Compute(outDir, request.AssemblyName, relativeFiles, appHostPath);
+        var entries = RunSnapshotScanner.ScanEntries(outDir, isExe ? exeName : string.Empty, true);
+        var hasAppHost = isExe && !string.IsNullOrWhiteSpace(request.AppHostPath);
+        var appHostPath = hasAppHost ? Path.GetFullPath(request.AppHostPath) : string.Empty;
+        var hash = RunSnapshotHasher.Compute(request.AssemblyName, entries, appHostPath);
         var snapName = $"{request.Configuration}~{hash}";
         var snapDir = Path.Combine(parentDir, snapName);
+        var pointerPath = Path.Combine(outDir, CurrentFileName);
 
         if (!File.Exists(Path.Combine(snapDir, CompleteMarkerName)))
-            MaterializeSnapshot(outDir, parentDir, snapName, snapDir, relativeFiles, appHostPath, exeName);
+        {
+            var prevSnapDir = TryReadPreviousSnapshotDir(pointerPath, parentDir, snapName);
+            MaterializeSnapshot(parentDir, snapName, snapDir, prevSnapDir, entries, appHostPath, exeName);
+        }
 
-        UpdatePointer(Path.Combine(outDir, CurrentFileName), snapName);
+        UpdatePointer(pointerPath, snapName);
 
         if (isExe)
             RunSnapshotTrampoline.EnsureInstalled(Path.Combine(outDir, exeName), request.OutputType, request.TrampolineDir);
@@ -50,58 +45,33 @@ internal static class RunSnapshotCreator
         RunSnapshotCleaner.SweepObsolete(parentDir, request.Configuration, snapName);
     }
 
-    private static List<string> CollectRelativeFiles(string outDir, string excludedRootExe)
+    private static string? TryReadPreviousSnapshotDir(string pointerPath, string parentDir, string targetSnapName)
     {
-        var files = new List<string>();
+        if (!File.Exists(pointerPath))
+            return null;
 
-        foreach (var file in Directory.EnumerateFiles(outDir, "*", SearchOption.AllDirectories))
+        try
         {
-            var relative = Path.GetRelativePath(outDir, file);
+            var prevName = File.ReadAllText(pointerPath, Utf8NoBom).Trim();
 
-            if (ShouldExclude(relative, excludedRootExe))
-                continue;
+            if (prevName.Length == 0 || string.Equals(prevName, targetSnapName, StringComparison.OrdinalIgnoreCase))
+                return null;
 
-            files.Add(relative);
+            var prevDir = Path.Combine(parentDir, prevName);
+            return File.Exists(Path.Combine(prevDir, CompleteMarkerName)) ? prevDir : null;
         }
-
-        files.Sort(StringComparer.OrdinalIgnoreCase);
-        return files;
-    }
-
-    private static bool ShouldExclude(string relative, string excludedRootExe)
-    {
-        if (relative.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        var sep = relative.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
-
-        if (sep >= 0)
+        catch (IOException)
         {
-            var topDir = relative[..sep];
-            return ExcludedTopDirs.Contains(topDir);
+            return null;
         }
-
-        if (ExcludedRootFiles.Contains(relative))
-            return true;
-
-        if (string.Equals(relative, CurrentFileName, StringComparison.OrdinalIgnoreCase)
-            || relative.StartsWith(".current.", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        if (!string.IsNullOrEmpty(excludedRootExe)
-            && (string.Equals(relative, excludedRootExe, StringComparison.OrdinalIgnoreCase)
-                || relative.StartsWith($"{excludedRootExe}.", StringComparison.OrdinalIgnoreCase)))
-            return true;
-
-        return false;
     }
 
     private static void MaterializeSnapshot(
-        string outDir,
         string parentDir,
         string snapName,
         string snapDir,
-        IReadOnlyList<string> relativeFiles,
+        string? prevSnapDir,
+        IReadOnlyList<SnapshotFileEntry> entries,
         string appHostPath,
         string exeName)
     {
@@ -110,19 +80,26 @@ internal static class RunSnapshotCreator
 
         try
         {
-            foreach (var relative in relativeFiles)
+            var prevMap = BuildPreviousMap(prevSnapDir);
+            var createdDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { stageDir };
+            var isWindows = OperatingSystem.IsWindows();
+
+            foreach (var entry in entries)
             {
-                var dest = Path.Combine(stageDir, relative);
+                var dest = Path.Combine(stageDir, entry.RelativePath);
                 var destDir = Path.GetDirectoryName(dest);
 
-                if (!string.IsNullOrEmpty(destDir))
+                if (!string.IsNullOrEmpty(destDir) && createdDirs.Add(destDir))
                     Directory.CreateDirectory(destDir);
 
-                CopySharedRead(Path.Combine(outDir, relative), dest);
+                if (CanReusePrevious(isWindows, prevMap, entry, dest))
+                    continue;
+
+                CopySharedRead(entry.FullPath, dest, entry.WriteTicks);
             }
 
             if (!string.IsNullOrEmpty(appHostPath) && File.Exists(appHostPath))
-                CopySharedRead(appHostPath, Path.Combine(stageDir, exeName));
+                CopySharedRead(appHostPath, Path.Combine(stageDir, exeName), File.GetLastWriteTimeUtc(appHostPath).Ticks);
 
             File.WriteAllText(Path.Combine(stageDir, CompleteMarkerName), snapName, Utf8NoBom);
 
@@ -142,11 +119,39 @@ internal static class RunSnapshotCreator
         }
     }
 
-    private static void CopySharedRead(string sourcePath, string destinationPath)
+    private static bool CanReusePrevious(
+        bool isWindows, Dictionary<string, SnapshotFileEntry>? prevMap, SnapshotFileEntry entry, string dest)
     {
-        using var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var dst = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        src.CopyTo(dst);
+        if (!isWindows || prevMap == null || !prevMap.TryGetValue(entry.RelativePath, out var prev))
+            return false;
+
+        if (prev.Length != entry.Length || prev.WriteTicks != entry.WriteTicks)
+            return false;
+
+        return CreateHardLinkW(dest, prev.FullPath, 0);
+    }
+
+    private static Dictionary<string, SnapshotFileEntry>? BuildPreviousMap(string? prevSnapDir)
+    {
+        if (prevSnapDir == null || !OperatingSystem.IsWindows())
+            return null;
+
+        var prevEntries = RunSnapshotScanner.ScanEntries(prevSnapDir, string.Empty, false);
+        var map = new Dictionary<string, SnapshotFileEntry>(prevEntries.Count, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in prevEntries)
+            map[entry.RelativePath] = entry;
+
+        return map;
+    }
+
+    private static void CopySharedRead(string sourcePath, string destinationPath, long writeTicks)
+    {
+        using (var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var dst = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            src.CopyTo(dst);
+
+        File.SetLastWriteTimeUtc(destinationPath, new DateTime(writeTicks, DateTimeKind.Utc));
     }
 
     private static void UpdatePointer(string pointerPath, string snapName)
@@ -180,4 +185,8 @@ internal static class RunSnapshotCreator
             throw;
         }
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkW(string lpFileName, string lpExistingFileName, nint lpSecurityAttributes);
 }

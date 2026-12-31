@@ -32,6 +32,7 @@
         <_AlvorMockGeneratedDir>$([System.IO.Path]::GetFullPath('$(_AlvorMockRawGeneratedDir)', '$(MSBuildProjectDirectory)'))</_AlvorMockGeneratedDir>
         <_AlvorMockRunSettings>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'alvorkit.interception.runsettings'))</_AlvorMockRunSettings>
         <_AlvorMockInterceptionRunSettingsPath>$(_AlvorMockRunSettings)</_AlvorMockInterceptionRunSettingsPath>
+        <_AlvorMockRunSettingsStamp>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'alvorkit.interception.runsettings.stamp'))</_AlvorMockRunSettingsStamp>
         <_AlvorMockAutoInitFile>$([System.IO.Path]::Combine('$(_AlvorMockGeneratedDir)', 'AlvorKit.Mocking.AutoInit.g.cs'))</_AlvorMockAutoInitFile>
     </PropertyGroup>
 
@@ -42,7 +43,7 @@
     <Target Name="AlvorGenerateMockingAutoInit"
             BeforeTargets="BeforeCompile;CoreCompile"
             Condition="'$(_AlvorMockAutoInitEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
-        <ItemGroup>
+        <ItemGroup Condition="!Exists('$(_AlvorMockAutoInitFile)')">
             <_AlvorMockAutoInitLines Include="// &lt;auto-generated /&gt;" />
             <_AlvorMockAutoInitLines Include="#nullable enable" />
             <_AlvorMockAutoInitLines Include="namespace AlvorKit%3B" />
@@ -58,19 +59,29 @@
             <_AlvorMockAutoInitLines Include="    }" />
             <_AlvorMockAutoInitLines Include="}" />
         </ItemGroup>
-        <MakeDir Directories="$(_AlvorMockGeneratedDir)" />
+        <MakeDir Directories="$(_AlvorMockGeneratedDir)" Condition="!Exists('$(_AlvorMockAutoInitFile)')" />
         <WriteLinesToFile File="$(_AlvorMockAutoInitFile)"
                           Lines="@(_AlvorMockAutoInitLines)"
                           Overwrite="true"
-                          WriteOnlyWhenDifferent="true" />
+                          WriteOnlyWhenDifferent="true"
+                          Condition="!Exists('$(_AlvorMockAutoInitFile)')" />
         <ItemGroup>
             <Compile Include="$(_AlvorMockAutoInitFile)" />
             <FileWrites Include="$(_AlvorMockAutoInitFile)" />
         </ItemGroup>
     </Target>
 
+    <Target Name="_AlvorPrepareInterceptionRunSettings"
+            Condition="'$(_AlvorMockInterceptionEnabled)' == 'true' and '$(_AlvorMockInterceptionRid)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <Delete Files="$(_AlvorMockRunSettingsStamp)"
+                Condition="Exists('$(_AlvorMockRunSettingsStamp)') and !Exists('$(_AlvorMockInterceptionRunSettingsPath)')" />
+    </Target>
+
     <Target Name="AlvorGenerateInterceptionRunSettings"
+            DependsOnTargets="_AlvorPrepareInterceptionRunSettings"
             AfterTargets="Build"
+            Inputs="$(TargetPath);$(ProjectDepsFilePath);@(_ResolvedProjectReferencePaths);@(ReferenceCopyLocalPaths)"
+            Outputs="$(_AlvorMockRunSettingsStamp)"
             Condition="'$(_AlvorMockInterceptionEnabled)' == 'true' and '$(_AlvorMockInterceptionRid)' != '' and '$(DesignTimeBuild)' != 'true'">
         <PropertyGroup>
             <_AlvorMockProfilerRel>runtimes\$(_AlvorMockInterceptionRid)\native\$(_AlvorMockInterceptionFileName)</_AlvorMockProfilerRel>
@@ -142,8 +153,9 @@
                           Lines="@(_AlvorRunSettingsLines)"
                           Overwrite="true"
                           WriteOnlyWhenDifferent="true" />
+        <Touch Files="$(_AlvorMockRunSettingsStamp)" AlwaysCreate="true" />
         <ItemGroup>
-            <FileWrites Include="$(_AlvorMockInterceptionRunSettingsPath)" />
+            <FileWrites Include="$(_AlvorMockInterceptionRunSettingsPath);$(_AlvorMockRunSettingsStamp)" />
         </ItemGroup>
     </Target>
 

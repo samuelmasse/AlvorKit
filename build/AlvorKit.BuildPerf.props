@@ -1,0 +1,40 @@
+<Project>
+
+    <!-- Local development build performance and incremental cache stability; CI keeps full SourceLink and Git SHA metadata. -->
+    <PropertyGroup Condition="'$(CI)' != 'true'">
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+        <EnableSourceLink>false</EnableSourceLink>
+        <DeterministicSourcePaths>false</DeterministicSourcePaths>
+    </PropertyGroup>
+
+    <!-- Opt-in fast interactive dev build (used by rund); normal dotnet build, dotnet test, and CI stay strict. -->
+    <PropertyGroup Condition="'$(AlvorFastBuild)' == 'true' and '$(CI)' != 'true'">
+        <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+        <EnableNETAnalyzers>false</EnableNETAnalyzers>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <!-- Fast NTFS hardlinks, skip copying transitive XML doc files, and skip redundant single-TFM queries. -->
+    <PropertyGroup>
+        <CreateHardLinksForCopyLocalIfPossible
+            Condition="'$(CreateHardLinksForCopyLocalIfPossible)' == ''">true</CreateHardLinksForCopyLocalIfPossible>
+        <CreateHardLinksForCopyAdditionalFilesIfPossible
+            Condition="'$(CreateHardLinksForCopyAdditionalFilesIfPossible)' == ''">true</CreateHardLinksForCopyAdditionalFilesIfPossible>
+        <CreateHardLinksForCopyFilesToOutputDirectoryIfPossible
+            Condition="'$(CreateHardLinksForCopyFilesToOutputDirectoryIfPossible)' == ''">true</CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>
+        <AllowedReferenceRelatedFileExtensions
+            Condition="'$(AllowedReferenceRelatedFileExtensions)' == ''">.pdb;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+        <SkipCopyUnchangedFiles>true</SkipCopyUnchangedFiles>
+        <UseSharedCompilation>true</UseSharedCompilation>
+        <BuildInParallel>true</BuildInParallel>
+        <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+    </PropertyGroup>
+
+    <ItemDefinitionGroup>
+        <ProjectReference>
+            <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+        </ProjectReference>
+    </ItemDefinitionGroup>
+
+</Project>

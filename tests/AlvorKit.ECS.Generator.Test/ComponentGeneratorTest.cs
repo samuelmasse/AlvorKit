@@ -12,7 +12,7 @@ public sealed class ComponentGeneratorTest
             Namespace: "Fixture",
             InterfaceName: "IActorComponents",
             ClassName: "ActorComponents",
-            Properties:
+            Properties: new(
             [
                 new(
                     Name: "Health",
@@ -36,7 +36,7 @@ public sealed class ComponentGeneratorTest
                     Comment: null,
                     GetAccess: "public",
                     SetAccess: "public")
-            ],
+            ]),
             SkipBuilder: false,
             Access: "public"));
 
@@ -57,7 +57,7 @@ public sealed class ComponentGeneratorTest
             Namespace: "Fixture",
             InterfaceName: "IAdvancedComponents",
             ClassName: "AdvancedComponents",
-            Properties:
+            Properties: new(
             [
                 new(
                     Name: "Inventory",
@@ -92,7 +92,7 @@ public sealed class ComponentGeneratorTest
                     Comment: null,
                     GetAccess: "public",
                     SetAccess: "public")
-            ],
+            ]),
             SkipBuilder: false,
             Access: "internal"));
 
@@ -111,7 +111,7 @@ public sealed class ComponentGeneratorTest
             Namespace: "Fixture",
             InterfaceName: "IMotionComponents",
             ClassName: "MotionComponents",
-            Properties:
+            Properties: new(
             [
                 new(
                     Name: "Position",
@@ -124,7 +124,7 @@ public sealed class ComponentGeneratorTest
                     Comment: null,
                     GetAccess: "public",
                     SetAccess: "public")
-            ],
+            ]),
             SkipBuilder: false,
             Access: "public"));
 
@@ -254,7 +254,7 @@ public sealed class ComponentGeneratorTest
             Namespace: @namespace,
             InterfaceName: "IPlainComponents",
             ClassName: "PlainComponents",
-            Properties:
+            Properties: new(
             [
                 new(
                     Name: "Count",
@@ -267,7 +267,7 @@ public sealed class ComponentGeneratorTest
                     Comment: null,
                     GetAccess: "public",
                     SetAccess: "public")
-            ],
+            ]),
             SkipBuilder: skipBuilder,
             Access: "public");
 }

@@ -1,6 +1,6 @@
 namespace AlvorKit;
 
-internal sealed record PropertyModel(
+internal record PropertyModel(
     string Name,
     string ValueType,
     string NullableType,
@@ -12,10 +12,10 @@ internal sealed record PropertyModel(
     string GetAccess,
     string SetAccess);
 
-internal sealed record InterfaceModel(
+internal record InterfaceModel(
     string Namespace,
     string InterfaceName,
     string ClassName,
-    PropertyModel[] Properties,
+    EquatableArray<PropertyModel> Properties,
     bool SkipBuilder,
     string Access);

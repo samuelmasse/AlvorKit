@@ -12,6 +12,7 @@
     <ItemGroup>
         <Using Include="System.Buffers.Binary" />
         <Using Include="System.CommandLine" />
+        <Using Include="System.IO.Enumeration" />
         <Using Include="System.Security.Cryptography" />
     </ItemGroup>
 

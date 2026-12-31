@@ -24,16 +24,16 @@ internal static class EntArchRowSourceEmitter
             ? ""
             : ComponentTemplate.RenderFragment("namespace.csfrag.tmpl", ("Namespace", value));
 
-    private static string RowFields(EntArchRowFieldModel[] fields) =>
+    private static string RowFields(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (field, index) => $"    private readonly ref {field.ValueType} field{index};\n");
 
-    private static string ConstructorParameters(EntArchRowFieldModel[] fields) =>
+    private static string ConstructorParameters(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (field, index) => $"        ref {field.ValueType} field{index},\n");
 
-    private static string ConstructorAssignments(EntArchRowFieldModel[] fields) =>
+    private static string ConstructorAssignments(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (_, index) => $"        this.field{index} = ref field{index};\n");
 
-    private static string Properties(EntArchRowFieldModel[] fields) =>
+    private static string Properties(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (field, index) => ComponentTemplate.RenderFragment(
             "ent-arch-row-properties.csfrag.tmpl",
             ("Access", field.Access),
@@ -41,23 +41,23 @@ internal static class EntArchRowSourceEmitter
             ("Name", field.Name),
             ("Index", index.ToString())));
 
-    private static string RowsFields(EntArchRowFieldModel[] fields) =>
+    private static string RowsFields(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (field, index) => $"    private ref {field.ValueType} field{index};\n");
 
-    private static string NullAssignments(EntArchRowFieldModel[] fields) =>
+    private static string NullAssignments(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (field, index) =>
             $"        field{index} = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<{field.ValueType}>();\n");
 
-    private static string CurrentArguments(EntArchRowFieldModel[] fields) =>
+    private static string CurrentArguments(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (_, index) => $"            ref field{index},\n");
 
-    private static string BindAssignments(EntArchRowFieldModel[] fields) =>
+    private static string BindAssignments(EquatableArray<EntArchRowFieldModel> fields) =>
         Join(fields, static (field, index) =>
             $"            field{index} = ref global::System.Runtime.InteropServices.MemoryMarshal.GetReference(" +
             $"chunk.Get<{field.ValueType}, {field.MarkerType}>());\n");
 
     private static string Join(
-        EntArchRowFieldModel[] fields,
+        EquatableArray<EntArchRowFieldModel> fields,
         Func<EntArchRowFieldModel, int, string> render) =>
         string.Concat(fields.Select(render));
 }

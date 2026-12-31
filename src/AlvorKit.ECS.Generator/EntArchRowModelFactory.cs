@@ -9,21 +9,59 @@ internal static class EntArchRowModelFactory
             SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier |
             SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
 
-    internal static EntArchRowModel[] Create(
-        Compilation compilation,
+    internal static EntArchRowCandidate? ExtractCandidate(
+        InvocationExpressionSyntax call,
+        SemanticModel semanticModel,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var member = (MemberAccessExpressionSyntax)call.Expression;
+        var @namespace = NamespaceAt(semanticModel, call.SpanStart);
+
+        if (TryCreateFromType(
+            semanticModel.GetTypeInfo(member.Expression, cancellationToken).Type,
+            semanticModel.Compilation.Assembly,
+            @namespace,
+            out var resolved))
+        {
+            return new(resolved, null);
+        }
+
+        var fieldNames = new List<string>();
+
+        if (!TryExtractSyntaxChain(member.Expression, semanticModel, fieldNames, [], out var groupTypeName)
+            || fieldNames.Count == 0)
+        {
+            return null;
+        }
+
+        return new(null, new(@namespace, groupTypeName, new([.. fieldNames])));
+    }
+
+    internal static EntArchRowModel[] ResolveCandidates(
+        System.Collections.Immutable.ImmutableArray<EntArchRowCandidate?> candidates,
         System.Collections.Immutable.ImmutableArray<InterfaceModel> groups,
-        System.Collections.Immutable.ImmutableArray<InvocationExpressionSyntax> calls,
         CancellationToken cancellationToken)
     {
         var rowsByKey = new Dictionary<string, EntArchRowModel>(StringComparer.Ordinal);
-        foreach (var call in calls)
+
+        foreach (var candidate in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var semanticModel = compilation.GetSemanticModel(call.SyntaxTree);
-            if (!TryCreate(call, semanticModel, groups, out var row))
+
+            if (candidate == null)
                 continue;
 
-            string key = row.Namespace + "|" + row.QueryType;
+            EntArchRowModel? row = candidate.Resolved;
+
+            if (row == null && candidate.Unresolved != null)
+                TryResolveQuery(candidate.Unresolved, groups, out row);
+
+            if (row == null)
+                continue;
+
+            var key = row.Namespace + "|" + row.QueryType;
+
             if (!rowsByKey.ContainsKey(key))
                 rowsByKey.Add(key, row);
         }
@@ -31,39 +69,45 @@ internal static class EntArchRowModelFactory
         return [.. rowsByKey.Values.OrderBy(row => row.ExtensionType, StringComparer.Ordinal)];
     }
 
-    private static bool TryCreate(
-        InvocationExpressionSyntax call,
-        SemanticModel semanticModel,
+    private static bool TryResolveQuery(
+        UnresolvedRowQuery query,
         System.Collections.Immutable.ImmutableArray<InterfaceModel> groups,
-        out EntArchRowModel row)
+        out EntArchRowModel? row)
     {
-        var member = (MemberAccessExpressionSyntax)call.Expression;
-        string @namespace = NamespaceAt(semanticModel, call.SpanStart);
-        if (TryCreateFromType(
-            semanticModel.GetTypeInfo(member.Expression).Type,
-            semanticModel.Compilation.Assembly,
-            @namespace,
-            out row))
-            return true;
-
-        var selection = new List<PropertyModel>();
-        if (!TryParseQuery(member.Expression, semanticModel, groups, selection, [], out var group) || selection.Count == 0)
+        if (!TryFindGroup(query.GroupTypeName, groups, out var group))
         {
-            row = null!;
+            row = null;
             return false;
         }
 
-        string groupType = QualifiedGroup(group);
-        string selectType = "";
+        var selection = new List<PropertyModel>(query.FieldNames.Length);
+
+        foreach (var fieldName in query.FieldNames)
+        {
+            var field = group.Properties.FirstOrDefault(property =>
+                property.Archetypal && property.Name == fieldName);
+
+            if (field == null)
+            {
+                row = null;
+                return false;
+            }
+
+            selection.Add(field);
+        }
+
+        var groupType = QualifiedGroup(group);
+        var selectType = "";
+
         foreach (var field in selection)
         {
-            string markerType = groupType + "." + field.Name;
+            var markerType = groupType + "." + field.Name;
             selectType = string.IsNullOrEmpty(selectType)
                 ? $"global::AlvorKit.EntArchSelect<{field.NullableType}, {markerType}, {groupType}>"
                 : $"global::AlvorKit.EntArchSelect<{field.NullableType}, {markerType}, {groupType}, {selectType}>";
         }
 
-        string queryType = $"global::AlvorKit.EntArchQuery<{groupType}, {selectType}>";
+        var queryType = $"global::AlvorKit.EntArchQuery<{groupType}, {selectType}>";
         var fields = DistinctProperties(selection)
             .Select(field => new EntArchRowFieldModel(
                 field.Name,
@@ -71,7 +115,7 @@ internal static class EntArchRowModelFactory
                 groupType + "." + field.Name,
                 ComponentAccess.WiderAccess(field.GetAccess, field.SetAccess)))
             .ToArray();
-        row = CreateModel(@namespace, queryType, fields);
+        row = CreateModel(query.Namespace, queryType, fields);
         return true;
     }
 
@@ -90,14 +134,14 @@ internal static class EntArchRowModelFactory
         }
 
         var fields = new List<EntArchRowFieldModel>();
+
         if (!TryParseSelect(query.TypeArguments[1], query.TypeArguments[0], assembly, fields))
         {
             row = null!;
             return false;
         }
 
-        var distinctFields = DistinctFields(fields);
-        row = CreateModel(@namespace, query.ToDisplayString(TypeFormat), distinctFields);
+        row = CreateModel(@namespace, query.ToDisplayString(TypeFormat), DistinctFields(fields));
         return true;
     }
 
@@ -108,9 +152,7 @@ internal static class EntArchRowModelFactory
         List<EntArchRowFieldModel> fields)
     {
         if (type is not INamedTypeSymbol select || !IsSelect(select))
-        {
             return false;
-        }
 
         if (select.Arity == 4 && !TryParseSelect(select.TypeArguments[3], group, assembly, fields))
             return false;
@@ -118,8 +160,8 @@ internal static class EntArchRowModelFactory
         if (!SymbolEqualityComparer.Default.Equals(select.TypeArguments[2], group))
             return false;
 
-        string getAccess = AccessAt(select.TypeArguments[1], assembly, "EntArchGetAccess");
-        string setAccess = AccessAt(select.TypeArguments[1], assembly, "EntArchSetAccess");
+        var getAccess = AccessAt(select.TypeArguments[1], assembly, "EntArchGetAccess");
+        var setAccess = AccessAt(select.TypeArguments[1], assembly, "EntArchSetAccess");
         fields.Add(new(
             select.TypeArguments[1].Name,
             select.TypeArguments[0].ToDisplayString(TypeFormat),
@@ -128,31 +170,28 @@ internal static class EntArchRowModelFactory
         return true;
     }
 
-    private static bool TryParseQuery(
+    private static bool TryExtractSyntaxChain(
         ExpressionSyntax expression,
         SemanticModel semanticModel,
-        System.Collections.Immutable.ImmutableArray<InterfaceModel> groups,
-        List<PropertyModel> selection,
+        List<string> fieldNames,
         HashSet<SyntaxNode> visited,
-        out InterfaceModel group)
+        out string groupTypeName)
     {
         expression = Unwrap(expression);
+
         if (!visited.Add(expression))
         {
-            group = null!;
+            groupTypeName = "";
             return false;
         }
 
-        if (expression is IdentifierNameSyntax identifier &&
-            TryInitializer(identifier, semanticModel, out var initializer))
-        {
-            return TryParseQuery(initializer, semanticModel, groups, selection, visited, out group);
-        }
+        if (expression is IdentifierNameSyntax identifier && TryInitializer(identifier, semanticModel, out var initializer))
+            return TryExtractSyntaxChain(initializer, semanticModel, fieldNames, visited, out groupTypeName);
 
         if (expression is not InvocationExpressionSyntax invocation ||
             invocation.Expression is not MemberAccessExpressionSyntax member)
         {
-            group = null!;
+            groupTypeName = "";
             return false;
         }
 
@@ -160,26 +199,26 @@ internal static class EntArchRowModelFactory
             rootName.Identifier.ValueText == "QueryArchetypal" &&
             rootName.TypeArgumentList.Arguments.Count == 1)
         {
-            return TryFindGroup(rootName.TypeArgumentList.Arguments[0], groups, out group);
+            groupTypeName = rootName.TypeArgumentList.Arguments[0].ToString().Replace("global::", "");
+            return true;
         }
 
-        if (!TryParseQuery(member.Expression, semanticModel, groups, selection, visited, out group))
+        if (!TryExtractSyntaxChain(member.Expression, semanticModel, fieldNames, visited, out groupTypeName))
             return false;
 
-        string? fieldName = member.Name switch
+        var fieldName = member.Name switch
         {
             IdentifierNameSyntax name when name.Identifier.ValueText.StartsWith("With", StringComparison.Ordinal) =>
                 name.Identifier.ValueText.Substring("With".Length),
             GenericNameSyntax name when name.Identifier.ValueText == "With" && name.TypeArgumentList.Arguments.Count == 2 =>
                 RightmostIdentifier(name.TypeArgumentList.Arguments[1]),
-            _ => null
+            _ => null,
         };
-        var field = group.Properties.FirstOrDefault(property =>
-            property.Archetypal && property.Name == fieldName);
-        if (field == null)
+
+        if (fieldName == null)
             return false;
 
-        selection.Add(field);
+        fieldNames.Add(fieldName);
         return true;
     }
 
@@ -194,6 +233,7 @@ internal static class EntArchRowModelFactory
                 .Select(reference => reference.GetSyntax())
                 .OfType<VariableDeclaratorSyntax>()
                 .FirstOrDefault();
+
             if (declarator?.Initializer != null)
             {
                 initializer = declarator.Initializer.Value;
@@ -208,6 +248,7 @@ internal static class EntArchRowModelFactory
                 candidate.Identifier.ValueText == identifier.Identifier.ValueText &&
                 candidate.Initializer != null)
             .LastOrDefault();
+
         if (fallback?.Initializer != null)
         {
             initializer = fallback.Initializer.Value;
@@ -219,11 +260,10 @@ internal static class EntArchRowModelFactory
     }
 
     private static bool TryFindGroup(
-        TypeSyntax type,
+        string typeName,
         System.Collections.Immutable.ImmutableArray<InterfaceModel> groups,
         out InterfaceModel group)
     {
-        string typeName = type.ToString().Replace("global::", "");
         if (typeName.Contains("."))
         {
             group = groups.FirstOrDefault(candidate =>
@@ -252,7 +292,7 @@ internal static class EntArchRowModelFactory
         GenericNameSyntax generic => generic.Identifier.ValueText,
         QualifiedNameSyntax qualified => RightmostIdentifier(qualified.Right),
         AliasQualifiedNameSyntax alias => RightmostIdentifier(alias.Name),
-        _ => type.ToString().Split('.').Last()
+        _ => type.ToString().Split('.').Last(),
     };
 
     private static string NamespaceAt(SemanticModel semanticModel, int position)
@@ -267,19 +307,17 @@ internal static class EntArchRowModelFactory
             ? "global::" + group.ClassName
             : "global::" + group.Namespace + "." + group.ClassName;
 
-    private static EntArchRowModel CreateModel(
-        string @namespace,
-        string queryType,
-        EntArchRowFieldModel[] fields)
+    private static EntArchRowModel CreateModel(string @namespace, string queryType, EntArchRowFieldModel[] fields)
     {
-        string id = StableId(@namespace + "|" + queryType);
+        var id = StableId(@namespace + "|" + queryType);
+
         return new(
             @namespace,
             "EntArchRowsExtensions_" + id,
             "EntArchRow_" + id,
             "EntArchRows_" + id,
             queryType,
-            fields);
+            new(fields));
     }
 
     private static string StableId(string value)
@@ -287,7 +325,8 @@ internal static class EntArchRowModelFactory
         const ulong offset = 14695981039346656037;
         const ulong prime = 1099511628211;
         ulong hash = offset;
-        foreach (char character in value)
+
+        foreach (var character in value)
         {
             hash ^= character;
             hash *= prime;
@@ -308,7 +347,7 @@ internal static class EntArchRowModelFactory
 
     private static string AccessAt(ITypeSymbol marker, IAssemblySymbol assembly, string name)
     {
-        string value = marker.GetMembers(name)
+        var value = marker.GetMembers(name)
             .OfType<IFieldSymbol>()
             .Select(field => field.ConstantValue as string)
             .FirstOrDefault(access => access != null) ?? "public";

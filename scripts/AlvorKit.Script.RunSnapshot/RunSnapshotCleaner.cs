@@ -5,7 +5,7 @@ internal static class RunSnapshotCleaner
 {
     private static readonly TimeSpan StaleStageAge = TimeSpan.FromMinutes(5);
 
-    /// <summary>Deletes all unlocked snapshot directories for <paramref name="configuration"/> except <paramref name="keepName"/>.</summary>
+    /// <summary>Deletes unlocked snapshots for <paramref name="configuration"/> except <paramref name="keepName"/>.</summary>
     internal static void SweepObsolete(string parentDir, string configuration, string keepName)
     {
         if (!Directory.Exists(parentDir))
@@ -24,8 +24,9 @@ internal static class RunSnapshotCleaner
             if (string.Equals(name, keepName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if (name.Contains(".stage.", StringComparison.OrdinalIgnoreCase)
-                && nowUtc - Directory.GetLastWriteTimeUtc(dir) < StaleStageAge)
+            var isRecentStage = name.Contains(".stage.", StringComparison.OrdinalIgnoreCase);
+
+            if (isRecentStage && nowUtc - Directory.GetLastWriteTimeUtc(dir) < StaleStageAge)
                 continue;
 
             TryDeleteDirectory(dir);
@@ -45,13 +46,20 @@ internal static class RunSnapshotCleaner
         TryDeleteFile(Path.Combine(fullOutDir, $"{assemblyName}.exe"));
     }
 
-    /// <summary>Best-effort deletes a directory tree, ignoring active Windows image locks.</summary>
+    /// <summary>Best-effort deletes a directory tree, unlinking files in parallel and ignoring active Windows image locks.</summary>
     internal static void TryDeleteDirectory(string path)
     {
+        if (!Directory.Exists(path))
+            return;
+
         try
         {
-            if (Directory.Exists(path))
-                Directory.Delete(path, true);
+            var files = Directory.GetFiles(path, "*", SearchOption.AllDirectories);
+
+            if (files.Length >= 32)
+                Parallel.ForEach(files, TryDeleteFile);
+
+            Directory.Delete(path, true);
         }
         catch (IOException)
         {

@@ -1,0 +1,68 @@
+<Project Condition="'$(_AlvorBuildPerfTargetsImported)' != 'true'">
+
+    <PropertyGroup>
+        <_AlvorBuildPerfTargetsImported>true</_AlvorBuildPerfTargetsImported>
+        <_AlvorIsPureLibrary Condition="'$(OutputType)' == 'Library'
+            and '$(IsTestProject)' != 'true'
+            and '$(CopyLocalLockFileAssemblies)' != 'true'
+            and '$(GeneratePackageOnBuild)' != 'true'
+            and '$(PackAlvorKit)' != 'true'
+            and '$(PublishProtocol)' == ''
+            and '$(DeployOnBuild)' != 'true'
+            and '$(IsRoslynComponent)' != 'true'">true</_AlvorIsPureLibrary>
+        <_AlvorIsPureLibrary Condition="'$(_AlvorIsPureLibrary)' == ''">false</_AlvorIsPureLibrary>
+
+        <!-- Pure non-test class libraries are never executed directly; skip generating unused .deps.json files. -->
+        <GenerateDependencyFile Condition="'$(_AlvorIsPureLibrary)' == 'true'">false</GenerateDependencyFile>
+
+        <_AlvorHostArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</_AlvorHostArch>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(_AlvorHostArch)' == 'X64'">win-x64</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(_AlvorHostArch)' == 'Arm64'">win-arm64</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(_AlvorHostArch)' == 'X86'">win-x86</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(_AlvorHostArch)' == 'X64'">linux-x64</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(_AlvorHostArch)' == 'Arm64'">linux-arm64</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(_AlvorHostArch)' == 'Arm'">linux-arm</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(_AlvorHostArch)' == 'Arm64'">osx-arm64</_AlvorHostRid>
+        <_AlvorHostRid Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(_AlvorHostArch)' == 'X64'">osx-x64</_AlvorHostRid>
+
+        <_AlvorHostRidFamily Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</_AlvorHostRidFamily>
+        <_AlvorHostRidFamily Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</_AlvorHostRidFamily>
+        <_AlvorHostRidFamily Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</_AlvorHostRidFamily>
+
+        <_AlvorFilterForeignRuntimes Condition="'$(_AlvorIsPureLibrary)' != 'true'
+            and '$(CI)' != 'true'
+            and '$(RuntimeIdentifier)' == ''
+            and '$(PublishProtocol)' == ''
+            and '$(DeployOnBuild)' != 'true'
+            and '$(GeneratePackageOnBuild)' != 'true'
+            and '$(PackAlvorKit)' != 'true'
+            and '$(_AlvorHostRid)' != ''">true</_AlvorFilterForeignRuntimes>
+    </PropertyGroup>
+
+    <!--
+        1. Pure class libraries skip CopyLocal into their own bin/ (referencing executables and tests receive all
+           transitive ProjectReference outputs directly via IncludeTransitiveProjectReferences).
+        2. Local RID-agnostic builds skip copying foreign-OS/arch runtimes/<rid>/ binaries that cannot load on the host.
+    -->
+    <Target Name="_AlvorTrimCopyLocal"
+            BeforeTargets="_CopyFilesMarkedCopyLocal"
+            Condition="'$(DesignTimeBuild)' != 'true'">
+        <ItemGroup Condition="'$(_AlvorIsPureLibrary)' == 'true'">
+            <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(_AlvorFilterForeignRuntimes)' == 'true'">
+            <_AlvorRt Include="@(ReferenceCopyLocalPaths)"
+                Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' != ''">
+                <_D>$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('/', '\'))</_D>
+            </_AlvorRt>
+            <_AlvorForeignRt Include="@(_AlvorRt)"
+                Condition="$([System.String]::Copy('%(_AlvorRt._D)').StartsWith('runtimes\', System.StringComparison.OrdinalIgnoreCase))
+                    and !$([System.String]::Copy('%(_AlvorRt._D)').StartsWith('runtimes\$(_AlvorHostRid)\', System.StringComparison.OrdinalIgnoreCase))
+                    and !$([System.String]::Copy('%(_AlvorRt._D)').StartsWith('runtimes\$(_AlvorHostRidFamily)\', System.StringComparison.OrdinalIgnoreCase))
+                    and ('$(_AlvorHostRidFamily)' == 'win'
+                        or !$([System.String]::Copy('%(_AlvorRt._D)').StartsWith('runtimes\unix\', System.StringComparison.OrdinalIgnoreCase)))" />
+            <ReferenceCopyLocalPaths Remove="@(_AlvorForeignRt)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

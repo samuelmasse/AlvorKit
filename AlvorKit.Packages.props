@@ -5,7 +5,7 @@
         <MathsPackageVersionFile Condition="'$(MathsPackageVersionFile)' == ''">$(MSBuildThisFileDirectory)src\AlvorKit.Maths\version\VERSION</MathsPackageVersionFile>
         <MathsVerFile>$(MathsPackageVersionFile)</MathsVerFile>
         <MathsPackageVer
-            Condition="'$(MathsPackageVer)' == '' and Exists('$(MathsVerFile)')">$([System.IO.File]::ReadAllText('$(MathsVerFile)').Trim())</MathsPackageVer>
+            Condition="'$(MathsPackageVer)' == '' and ('$(MSBuildProjectName)' == 'AlvorKit.Maths' or '$(MSBuildProjectName)' == 'AlvorKit.Maths.Core') and Exists('$(MathsVerFile)')">$([System.IO.File]::ReadAllText('$(MathsVerFile)').Trim())</MathsPackageVer>
         <UseLocalMathsPrimitives
             Condition="'$(UseLocalMathsPrimitives)' == '' and Exists('$(MathsPrimitivesRoot)\AlvorKit.Maths.Primitives.csproj')">true</UseLocalMathsPrimitives>
         <UseLocalMathsPrimitives Condition="'$(UseLocalMathsPrimitives)' == ''">false</UseLocalMathsPrimitives>

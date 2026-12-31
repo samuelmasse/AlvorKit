@@ -2,7 +2,7 @@ namespace AlvorKit;
 
 [Generator]
 [ExcludeFromCodeCoverage]
-internal sealed class ComponentGenerator : IIncrementalGenerator
+internal class ComponentGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -11,9 +11,10 @@ internal sealed class ComponentGenerator : IIncrementalGenerator
             static (node, _) => node is InterfaceDeclarationSyntax,
             static (ctx, ct) => ComponentModelFactory.Create(ctx, ct));
 
-        var rowCalls = context.SyntaxProvider.CreateSyntaxProvider(
-            static (node, _) => IsRowsCall(node),
-            static (ctx, _) => (InvocationExpressionSyntax)ctx.Node);
+        var rowCandidates = context.SyntaxProvider.CreateSyntaxProvider(
+                static (node, _) => IsRowsCall(node),
+                static (ctx, ct) => EntArchRowModelFactory.ExtractCandidate((InvocationExpressionSyntax)ctx.Node, ctx.SemanticModel, ct))
+            .Where(static candidate => candidate != null);
 
         context.RegisterSourceOutput(provider, static (context, model) =>
         {
@@ -25,14 +26,14 @@ internal sealed class ComponentGenerator : IIncrementalGenerator
         });
 
         context.RegisterSourceOutput(
-            context.CompilationProvider.Combine(provider.Collect()).Combine(rowCalls.Collect()),
+            rowCandidates.Collect().Combine(provider.Collect()),
             static (context, input) =>
             {
-                var rows = EntArchRowModelFactory.Create(
-                    input.Left.Left,
-                    input.Left.Right,
-                    input.Right,
-                    context.CancellationToken);
+                if (input.Left.IsDefaultOrEmpty)
+                    return;
+
+                var rows = EntArchRowModelFactory.ResolveCandidates(input.Left, input.Right, context.CancellationToken);
+
                 foreach (var row in rows)
                 {
                     var source = EntArchRowSourceEmitter.Emit(row);

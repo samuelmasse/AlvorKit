@@ -37,4 +37,6 @@
     <ItemGroup>
         <ProjectReference Include="$(MSBuildThisFileDirectory)..\scripts\AlvorKit.Script.Workspace\AlvorKit.Script.Workspace.csproj" />
     </ItemGroup>
+
+    <Import Project="..\build\AlvorKit.BuildPerf.props" />
 </Project>

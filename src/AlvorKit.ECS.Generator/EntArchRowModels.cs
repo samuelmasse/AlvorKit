@@ -1,15 +1,24 @@
 namespace AlvorKit;
 
-internal sealed record EntArchRowFieldModel(
+internal record EntArchRowFieldModel(
     string Name,
     string ValueType,
     string MarkerType,
     string Access);
 
-internal sealed record EntArchRowModel(
+internal record EntArchRowModel(
     string Namespace,
     string ExtensionType,
     string RowType,
     string RowsType,
     string QueryType,
-    EntArchRowFieldModel[] Fields);
+    EquatableArray<EntArchRowFieldModel> Fields);
+
+internal record UnresolvedRowQuery(
+    string Namespace,
+    string GroupTypeName,
+    EquatableArray<string> FieldNames);
+
+internal record EntArchRowCandidate(
+    EntArchRowModel? Resolved,
+    UnresolvedRowQuery? Unresolved);
