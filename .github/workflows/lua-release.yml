@@ -92,7 +92,7 @@ jobs:
           - { runner: windows-11-arm, rid: win-arm64 }
           - { runner: ubuntu-24.04, rid: linux-x64 }
           - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
-          - { runner: macos-26, rid: osx-arm64 }
+          - { runner: macos-15, rid: osx-arm64 }
           - { runner: macos-26-intel, rid: osx-x64 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,7 +163,7 @@ jobs:
           - { runner: windows-11-arm, rid: win-arm64, exe: .exe }
           - { runner: ubuntu-24.04, rid: linux-x64, exe: "" }
           - { runner: ubuntu-24.04-arm, rid: linux-arm64, exe: "" }
-          - { runner: macos-26, rid: osx-arm64, exe: "" }
+          - { runner: macos-15, rid: osx-arm64, exe: "" }
           - { runner: macos-26-intel, rid: osx-x64, exe: "" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
