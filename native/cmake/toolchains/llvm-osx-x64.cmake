@@ -54,7 +54,7 @@ endif()
 if(NOT DEFINED _LLVM_OSX_X64_FLAGS_APPLIED)
     set(_LLVM_OSX_X64_FLAGS_APPLIED TRUE)
     set(_darwin_c_flags "-isysroot \"${_macos_sdk}\" -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
-    set(_darwin_cxx_flags "${_darwin_c_flags} -stdlib=libc++")
+    set(_darwin_cxx_flags "${_darwin_c_flags} -stdlib=libc++ -nostdinc++ -isystem \"${_macos_sdk}/usr/include/c++/v1\"")
     set(_darwin_link_flags "${_darwin_c_flags} -fuse-ld=lld -Wl,-adhoc_codesign")
 
     string(APPEND CMAKE_C_FLAGS_INIT " ${_darwin_c_flags}")
