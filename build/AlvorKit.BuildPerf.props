@@ -26,6 +26,15 @@
         <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
     </PropertyGroup>
 
+    <!-- Isolate intermediate and NuGet restore outputs (e.g. multi-RID publish) so they never overwrite dev obj/. -->
+    <PropertyGroup Condition="'$(AlvorIntermediateSubdir)' != ''">
+        <_AlvorIntRoot Condition="'$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)</_AlvorIntRoot>
+        <_AlvorIntRoot Condition="'$(_AlvorIntRoot)' == ''">obj</_AlvorIntRoot>
+        <_AlvorScopedInt>$([System.IO.Path]::Combine('$(_AlvorIntRoot)', '$(AlvorIntermediateSubdir)'))</_AlvorScopedInt>
+        <BaseIntermediateOutputPath>$([MSBuild]::EnsureTrailingSlash('$(_AlvorScopedInt)'))</BaseIntermediateOutputPath>
+        <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+    </PropertyGroup>
+
     <ItemDefinitionGroup>
         <ProjectReference>
             <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>

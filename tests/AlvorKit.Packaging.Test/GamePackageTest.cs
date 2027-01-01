@@ -227,4 +227,19 @@ public class GamePackageTest
         Assert.HasCount(1, spec.Artifacts);
         Assert.AreEqual("src/SpaceGame/SpaceGame.csproj", spec.Artifacts[0].ProjectPath);
     }
+
+    /// <summary>Isolates per-RID publish intermediates so packaging restores never overwrite dev obj files.</summary>
+    [TestMethod]
+    public void BuildPublishArgsIsolatesIntermediateSubdirPerRuntime()
+    {
+        var artifact = GameArtifactSpec.Desktop("Demo", "src/Demo/Demo.csproj");
+        var options = new GamePackageOptions(["osx-arm64"], false, [], null, false, true, false, false, false);
+
+        var args = GamePackageRunner.BuildPublishArgs("src/Demo/Demo.csproj", artifact, "osx-arm64", "dist/osx-arm64/Demo", options);
+
+        Assert.Contains("-p:AlvorIntermediateSubdir=publish-osx-arm64", args);
+        Assert.Contains("--self-contained", args);
+        Assert.Contains("osx-arm64", args);
+        Assert.Contains("--verbosity", args);
+    }
 }

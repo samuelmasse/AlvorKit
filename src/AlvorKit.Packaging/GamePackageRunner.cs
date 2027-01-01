@@ -98,6 +98,26 @@ internal class GamePackageRunner(string repositoryRoot, GamePackageSpec spec)
         return process.ExitCode;
     }
 
+    /// <summary>Builds the <c>dotnet publish</c> arguments with an isolated per-RID intermediate subdirectory.</summary>
+    internal static List<string> BuildPublishArgs(
+        string projectPath, GameArtifactSpec artifact, string runtime, string outputDir, GamePackageOptions options)
+    {
+        var stripSymbols = options.StripSymbols || artifact.StripSymbols;
+        var args = new List<string>
+        {
+            "publish", projectPath, "-c", "Release", "-r", runtime, "--self-contained", "true",
+            "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
+            $"-p:EnableCompressionInSingleFile={(artifact.CompressSingleFile ? "true" : "false")}",
+            "-p:PublishDocumentationFiles=false", $"-p:DebugType={(stripSymbols ? "None" : "embedded")}",
+            $"-p:AlvorIntermediateSubdir=publish-{runtime}", "-o", outputDir, "--nologo",
+        };
+
+        if (!options.Verbose)
+            args.AddRange(["--verbosity", "quiet"]);
+
+        return args;
+    }
+
     private string ResolveOutputRoot(string? outputOverride) =>
         string.IsNullOrWhiteSpace(outputOverride) ? Path.Combine(repositoryRoot, "dist") : Path.GetFullPath(outputOverride);
 
@@ -170,29 +190,7 @@ internal class GamePackageRunner(string repositoryRoot, GamePackageSpec spec)
         GamePackageFiles.ResetDirectory(outputDir);
 
         Console.WriteLine($"Publishing {artifact.Name} for {runtime}...");
-        var stripSymbols = options.StripSymbols || artifact.StripSymbols;
-        var args = new List<string>
-        {
-            "publish",
-            projectPath,
-            "-c",
-            "Release",
-            "-r",
-            runtime,
-            "--self-contained",
-            "true",
-            "-p:PublishSingleFile=true",
-            "-p:IncludeNativeLibrariesForSelfExtract=true",
-            $"-p:EnableCompressionInSingleFile={(artifact.CompressSingleFile ? "true" : "false")}",
-            "-p:PublishDocumentationFiles=false",
-            $"-p:DebugType={(stripSymbols ? "None" : "embedded")}",
-            "-o",
-            outputDir,
-            "--nologo",
-        };
-
-        if (!options.Verbose)
-            args.AddRange(["--verbosity", "quiet"]);
+        var args = BuildPublishArgs(projectPath, artifact, runtime, outputDir, options);
 
         RunDotnet(args, $"Failed to publish {artifact.Name} for {runtime}");
         var expected = GamePackagePayload.Copy(repositoryRoot, artifact, runtime, outputDir);
