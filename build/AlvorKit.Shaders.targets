@@ -5,7 +5,8 @@
         <_AlvorShaderKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_AlvorShaderKitRoot>
         <_AlvorShaderCompilerRel>$(MSBuildThisFileDirectory)..\scripts\AlvorKit.Script.ShaderCompile\AlvorKit.Script.ShaderCompile.csproj</_AlvorShaderCompilerRel>
         <_AlvorShaderCompilerProject>$([System.IO.Path]::GetFullPath('$(_AlvorShaderCompilerRel)'))</_AlvorShaderCompilerProject>
-        <_AlvorShaderCompilerExpectedDll>$(_AlvorShaderKitRoot)\bin\AlvorKit.Script.ShaderCompile\$(Configuration)\AlvorKit.Script.ShaderCompile.dll</_AlvorShaderCompilerExpectedDll>
+        <_AlvorShaderCompilerBinDir>$(_AlvorShaderKitRoot)\bin\AlvorKit.Script.ShaderCompile\$(Configuration)</_AlvorShaderCompilerBinDir>
+        <_AlvorShaderCompilerExpectedDll>$(_AlvorShaderCompilerBinDir)\AlvorKit.Script.ShaderCompile.dll</_AlvorShaderCompilerExpectedDll>
     </PropertyGroup>
 
     <ItemGroup Condition="'@(AlvorShader)' != '' and '$(MSBuildProjectFullPath)' != '$(_AlvorShaderCompilerProject)'">
@@ -75,7 +76,8 @@
             <_AlvorShaderMissingOutput Include="$(_AlvorShaderEmbeddedManifest)" Condition="!Exists('$(_AlvorShaderEmbeddedManifest)')" />
             <_AlvorShaderMissingOutput Include="$(_AlvorShaderWritesFile)" Condition="!Exists('$(_AlvorShaderWritesFile)')" />
             <_AlvorShaderMissingOutput Include="$(_AlvorShaderDepsFile)" Condition="!Exists('$(_AlvorShaderDepsFile)')" />
-            <_AlvorShaderMissingOutput Include="@(_AlvorShaderPriorWrite)" Condition="'@(_AlvorShaderPriorWrite)' != '' and !Exists('%(_AlvorShaderPriorWrite.Identity)')" />
+            <_AlvorShaderMissingOutput Include="@(_AlvorShaderPriorWrite)"
+                                       Condition="'@(_AlvorShaderPriorWrite)' != '' and !Exists('%(_AlvorShaderPriorWrite.Identity)')" />
         </ItemGroup>
         <Delete Files="$(_AlvorShaderStampFile)" Condition="'@(_AlvorShaderMissingOutput)' != '' and Exists('$(_AlvorShaderStampFile)')" />
     </Target>

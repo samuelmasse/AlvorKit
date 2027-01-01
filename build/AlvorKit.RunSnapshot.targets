@@ -55,10 +55,16 @@
                 Condition="Exists('$(IntermediateOutputPath)alvor-run-snapshot.stamp') and !Exists('$(TargetDir).current')" />
     </Target>
 
+    <PropertyGroup>
+        <_AlvorRunSnapshotInputs>$(TargetPath);$(ProjectDepsFilePath);$(ProjectRuntimeConfigFilePath)</_AlvorRunSnapshotInputs>
+        <_AlvorRunSnapshotInputs>$(_AlvorRunSnapshotInputs);$(AppHostIntermediatePath);@(ReferenceCopyLocalPaths)</_AlvorRunSnapshotInputs>
+        <_AlvorRunSnapshotInputs>$(_AlvorRunSnapshotInputs);@(AllItemsFullPathWithTargetPath)</_AlvorRunSnapshotInputs>
+    </PropertyGroup>
+
     <Target Name="AlvorCreateRunSnapshot"
             DependsOnTargets="_AlvorPrepareRunSnapshot"
             AfterTargets="Build"
-            Inputs="$(TargetPath);$(ProjectDepsFilePath);$(ProjectRuntimeConfigFilePath);$(AppHostIntermediatePath);@(ReferenceCopyLocalPaths);@(AllItemsFullPathWithTargetPath)"
+            Inputs="$(_AlvorRunSnapshotInputs)"
             Outputs="$(IntermediateOutputPath)alvor-run-snapshot.stamp"
             Condition="'$(_AlvorRunSnapshotEnabled)' == 'true'">
         <PropertyGroup>

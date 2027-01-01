@@ -2,6 +2,10 @@
 
     <Import Project="..\..\AlvorKit.Packages.props" />
 
+    <PropertyGroup>
+        <AllowedReferenceRelatedFileExtensions>.pdb;.xml;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+    </PropertyGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\src\AlvorKit.OpenGL.Layer\AlvorKit.OpenGL.Layer.csproj" />
     </ItemGroup>

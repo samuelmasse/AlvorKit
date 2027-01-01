@@ -8,21 +8,16 @@
         <DeterministicSourcePaths>false</DeterministicSourcePaths>
     </PropertyGroup>
 
-    <!-- Opt-in fast interactive dev build (used by rund); normal dotnet build, dotnet test, and CI stay strict. -->
-    <PropertyGroup Condition="'$(AlvorFastBuild)' == 'true' and '$(CI)' != 'true'">
-        <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
-        <EnableNETAnalyzers>false</EnableNETAnalyzers>
-        <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    </PropertyGroup>
-
-    <!-- Fast NTFS hardlinks, skip copying transitive XML doc files, and skip redundant single-TFM queries. -->
-    <PropertyGroup>
+    <!-- Fast NTFS hardlinks on Windows, skip copying transitive XML doc files, and skip redundant single-TFM queries. -->
+    <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
         <CreateHardLinksForCopyLocalIfPossible
             Condition="'$(CreateHardLinksForCopyLocalIfPossible)' == ''">true</CreateHardLinksForCopyLocalIfPossible>
         <CreateHardLinksForCopyAdditionalFilesIfPossible
             Condition="'$(CreateHardLinksForCopyAdditionalFilesIfPossible)' == ''">true</CreateHardLinksForCopyAdditionalFilesIfPossible>
         <CreateHardLinksForCopyFilesToOutputDirectoryIfPossible
             Condition="'$(CreateHardLinksForCopyFilesToOutputDirectoryIfPossible)' == ''">true</CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>
+    </PropertyGroup>
+    <PropertyGroup>
         <AllowedReferenceRelatedFileExtensions
             Condition="'$(AllowedReferenceRelatedFileExtensions)' == ''">.pdb;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
         <SkipCopyUnchangedFiles>true</SkipCopyUnchangedFiles>
