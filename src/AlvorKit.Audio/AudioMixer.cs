@@ -46,7 +46,7 @@ public unsafe class AudioMixer(Ma ma, int sampleRate, int channels) : IDisposabl
             return true;
         }
 
-        var resourceConfig = ma.ResourceManagerConfigInit();
+        var resourceConfig = ma.ResourceManagerConfigInitVorbis();
         resourceConfig.Pvfs = files.Address;
         resourceConfig.DecodedFormat = MaFormat.FormatF32;
         resources = (MaResourceManager*)NativeMemory.AllocZeroed((nuint)sizeof(MaResourceManager));

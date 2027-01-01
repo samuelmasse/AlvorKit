@@ -59,11 +59,39 @@ public unsafe class AudioVoice : IDisposable
     public bool TryPlayMemory(ReadOnlyMemory<byte> data, string extension, AudioPlayOptions options, out string error) =>
         TryPlay(MemoryPcmStream.Opener(data), extension, options, out error);
 
-    /// <summary>Attempts to start streaming an audio file path directly through miniaudio.</summary>
+    /// <summary>Attempts to start streaming an external audio file from disk (WAV, MP3, OGG, FLAC).</summary>
     public bool TryPlayFile(string path, AudioPlayOptions options, out string error)
     {
         Stop();
-        return AudioVoiceOptions.TryStartPath(ma, engine, files, path, options, out sound, out error);
+
+        if (engine == null)
+        {
+            error = "Audio mixer is not open.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            error = "Audio file path cannot be empty.";
+            return false;
+        }
+
+        if (!File.Exists(path))
+        {
+            error = $"Audio file '{path}' was not found.";
+            return false;
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var extension = Path.GetExtension(fullPath);
+
+        if (string.IsNullOrWhiteSpace(extension))
+        {
+            error = $"Audio file '{path}' must have a file extension.";
+            return false;
+        }
+
+        return TryPlay(FilePcmStream.Opener(fullPath), extension, options, out error);
     }
 
     /// <summary>Pauses or resumes playback, throwing on backend failure.</summary>
@@ -171,7 +199,10 @@ public unsafe class AudioVoice : IDisposable
     /// <summary>Gets the current playback cursor position in seconds, or 0 when stopped.</summary>
     public float GetCursorSeconds() => AudioVoiceOptions.GetCursorSeconds(ma, sound);
 
-    /// <summary>Fades linear volume from <paramref name="startVolume"/> (-1 for current) over milliseconds.</summary>
+    /// <summary>
+    /// Fades the voice fade multiplier (applied atop base volume) from <paramref name="startVolume"/> (-1 for current)
+    /// over milliseconds.
+    /// </summary>
     public void SetFade(float startVolume, float endVolume, ulong durationMilliseconds)
     {
         if (sound != null)

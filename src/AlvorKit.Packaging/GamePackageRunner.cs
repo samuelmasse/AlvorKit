@@ -195,7 +195,7 @@ internal class GamePackageRunner(string repositoryRoot, GamePackageSpec spec)
             args.AddRange(["--verbosity", "quiet"]);
 
         RunDotnet(args, $"Failed to publish {artifact.Name} for {runtime}");
-        var expected = GamePackagePayload.Copy(repositoryRoot, artifact, outputDir);
+        var expected = GamePackagePayload.Copy(repositoryRoot, artifact, runtime, outputDir);
         var exeFileName = GamePackageRuntimes.ExecutableFileName(artifact.ExecutableName, runtime);
 
         if (options.Verify)

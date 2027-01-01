@@ -5,8 +5,11 @@ internal static class GamePackagePayload
 {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Copies all declared payloads for <paramref name="artifact"/> into <paramref name="outputDir"/> and returns their relative paths.</summary>
-    internal static HashSet<string> Copy(string repositoryRoot, GameArtifactSpec artifact, string outputDir)
+    /// <summary>
+    /// Copies declared payloads for <paramref name="artifact"/> targeting <paramref name="runtime"/> into
+    /// <paramref name="outputDir"/> and returns their relative paths.
+    /// </summary>
+    internal static HashSet<string> Copy(string repositoryRoot, GameArtifactSpec artifact, string runtime, string outputDir)
     {
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -23,6 +26,9 @@ internal static class GamePackagePayload
 
         foreach (var extra in artifact.ExtraFiles)
         {
+            if (extra.Runtime != null && !string.Equals(extra.Runtime, runtime, StringComparison.OrdinalIgnoreCase))
+                continue;
+
             var source = ResolveRepoPath(repositoryRoot, extra.SourcePath);
             var target = Path.Combine(outputDir, extra.TargetPath.Replace('/', Path.DirectorySeparatorChar));
             var targetDir = Path.GetDirectoryName(target);
