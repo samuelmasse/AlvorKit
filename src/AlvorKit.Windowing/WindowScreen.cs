@@ -77,6 +77,9 @@ public class WindowScreen(WindowLoop window)
         set => window.Decoration.Title = value;
     }
 
+    /// <summary>Gets or sets an optional guard evaluated on OS window close requests; returning false cancels the close.</summary>
+    public Func<bool>? BeforeClose { get => window.Close.BeforeClose; set => window.Close.BeforeClose = value; }
+
     /// <summary>Sets the drawable client size.</summary>
     public Vec2u Size
     {

@@ -191,6 +191,8 @@ public class AgentGlfwWindowHost : GlfwWindowHost
 
     /// <inheritdoc />
     public override void Close() { if (IsSynthetic) agent.Close(); else base.Close(); }
+    /// <inheritdoc />
+    public override void CancelClose() { if (IsSynthetic) state.IsExiting = false; else base.CancelClose(); }
 
     /// <inheritdoc />
     public override void SwapBuffers()

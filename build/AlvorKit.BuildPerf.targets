@@ -39,6 +39,19 @@
             and '$(_AlvorHostRid)' != ''">true</_AlvorFilterForeignRuntimes>
     </PropertyGroup>
 
+    <!-- Roslyn analyzers run inside the host compiler process, never the target publish RID/architecture. -->
+    <Target Name="_AlvorIsolateAnalyzerReferences"
+            BeforeTargets="AssignProjectConfiguration;_GetProjectReferenceTargetFrameworkProperties;ResolveProjectReferences">
+        <ItemGroup>
+            <ProjectReference Update="@(ProjectReference)"
+                              Condition="'%(ProjectReference.OutputItemType)' == 'Analyzer'">
+                <SkipGetTargetFrameworkProperties>false</SkipGetTargetFrameworkProperties>
+                <GlobalPropertiesToRemove>%(ProjectReference.GlobalPropertiesToRemove);RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile;PlatformTarget</GlobalPropertiesToRemove>
+                <UndefineProperties>%(ProjectReference.UndefineProperties);RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile;PlatformTarget</UndefineProperties>
+            </ProjectReference>
+        </ItemGroup>
+    </Target>
+
     <!--
         1. Pure class libraries skip CopyLocal into their own bin/ (referencing executables and tests receive all
            transitive ProjectReference outputs directly via IncludeTransitiveProjectReferences).

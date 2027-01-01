@@ -123,6 +123,8 @@ public class GlfwWindowHost : IWindowHost, IDisposable
     /// <inheritdoc />
     public virtual void Close() => runtime.Close();
     /// <inheritdoc />
+    public virtual void CancelClose() => runtime.CancelClose();
+    /// <inheritdoc />
     public virtual void SwapBuffers() => runtime.SwapBuffers();
     /// <inheritdoc />
     public virtual bool TryGetGamepad(int index, out GamepadState state) => runtime.TryGetGamepad(index, out state);

@@ -59,6 +59,8 @@ internal sealed class FakeWindowHost : IWindowHost
         Closing?.Invoke();
     }
 
+    public void CancelClose() => IsExiting = false;
+
     public void SwapBuffers() { }
 
     public void Run() { }

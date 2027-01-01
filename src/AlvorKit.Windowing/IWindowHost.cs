@@ -105,6 +105,9 @@ public interface IWindowHost
     /// <summary>Requests that the window close.</summary>
     void Close();
 
+    /// <summary>Cancels a pending native close request so the host loop continues running.</summary>
+    void CancelClose();
+
     /// <summary>Swaps the front and back graphics buffers.</summary>
     void SwapBuffers();
 

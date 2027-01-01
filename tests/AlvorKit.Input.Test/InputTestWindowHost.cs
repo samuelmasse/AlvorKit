@@ -48,6 +48,7 @@ internal class InputTestWindowHost : IWindowHost
     }
 
     public void Close() { IsExiting = true; Closing?.Invoke(); }
+    public void CancelClose() => IsExiting = false;
     public void SwapBuffers() { }
     public void Run() { }
     public void SetIcon(Vec2u size, ReadOnlySpan<Vec4u8> pixels) { }
