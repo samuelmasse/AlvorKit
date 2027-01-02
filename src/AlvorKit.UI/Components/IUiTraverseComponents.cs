@@ -16,6 +16,10 @@ public interface IUiTraverseComponents
 
     /// <summary>Companion node that renders behind this menu while it's on the stack.</summary>
     UiValue<EntMut> CompanionFV { get; set; }
+    /// <summary>Optional string key identifying this node for inspection and automated queries.</summary>
+    UiValue<string?> UiKeyFV { get; set; }
+    /// <summary>When true on a scrollable container, the UI auditor fails if child content overflows and requires scrolling.</summary>
+    UiValue<bool> NoScrollOverflowFV { get; set; }
 
     /// <summary>Compiled list of active child nodes after traversal.</summary>
     Memory<EntMut> NodesR { get; internal set; }

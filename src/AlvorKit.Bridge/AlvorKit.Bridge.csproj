@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <PackageReference Include="BigGustave" Version="1.0.6" />
         <ProjectReference Include="..\AlvorKit.ECS.Indexed\AlvorKit.ECS.Indexed.csproj" />
         <ProjectReference Include="..\AlvorKit.Injection.Graph\AlvorKit.Injection.Graph.csproj" />
         <ProjectReference Include="..\AlvorKit.Maths\AlvorKit.Maths.csproj" />
@@ -11,6 +12,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Using Include="BigGustave" />
         <Using Include="System.Buffers" />
         <Using Include="System.Buffers.Binary" />
         <Using Include="System.Collections" />

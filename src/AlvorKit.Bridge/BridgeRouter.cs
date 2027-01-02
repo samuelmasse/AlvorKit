@@ -11,6 +11,8 @@ internal static class BridgeRouter
     private const string ComponentsSegment = "/components/";
     private const string SpatialSuffix = "/spatial";
     private const string UiSuffix = "/ui";
+    private const string UiAuditSuffix = "/ui/audit";
+    private const string UiInteractSuffix = "/ui/interact";
     private const string GpuSuffix = "/gpu";
     private const string SectionsSuffix = "/sections";
     private const string SectionsSegment = "/sections/";
@@ -18,6 +20,7 @@ internal static class BridgeRouter
     private const string DiffSuffix = "/diff";
     private const string EvalSuffix = "/eval";
     private const string FrameSuffix = "/frame.bmp";
+    private const string FramePngSuffix = "/frame.png";
 
     /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/services</c>.</summary>
     internal static bool TryParseScopeServices(string path, out long scopeId) =>
@@ -34,6 +37,14 @@ internal static class BridgeRouter
     /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/ui</c>.</summary>
     internal static bool TryParseScopeUi(string path, out long scopeId) =>
         TryParseScopeSuffix(path, UiSuffix, out scopeId);
+
+    /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/ui/audit</c>.</summary>
+    internal static bool TryParseScopeUiAudit(string path, out long scopeId) =>
+        TryParseScopeSuffix(path, UiAuditSuffix, out scopeId);
+
+    /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/ui/interact</c>.</summary>
+    internal static bool TryParseScopeUiInteract(string path, out long scopeId) =>
+        TryParseScopeSuffix(path, UiInteractSuffix, out scopeId);
 
     /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/gpu</c>.</summary>
     internal static bool TryParseScopeGpu(string path, out long scopeId) =>
@@ -58,6 +69,10 @@ internal static class BridgeRouter
     /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/frame.bmp</c>.</summary>
     internal static bool TryParseScopeFrame(string path, out long scopeId) =>
         TryParseScopeSuffix(path, FrameSuffix, out scopeId);
+
+    /// <summary>Attempts to parse <c>/api/scopes/{scopeId}/frame.png</c>.</summary>
+    internal static bool TryParseScopeFramePng(string path, out long scopeId) =>
+        TryParseScopeSuffix(path, FramePngSuffix, out scopeId);
 
     /// <summary>Attempts to parse <c>/api/actions/{name}</c>.</summary>
     internal static bool TryParseAction(string path, out string actionName)

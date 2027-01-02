@@ -9,6 +9,7 @@ internal class BridgeTelemetry
     private readonly BridgePerfTracker perf = new();
     private readonly BridgeDiffStore diffs = new();
     private readonly BridgeCodeState code = new();
+    private readonly BridgeLiveEventBuffer liveEvents = new();
 
     /// <summary>Gets the scope lifecycle and service resolution timeline log.</summary>
     internal BridgeScopeLog ScopeLog => scopeLog;
@@ -27,4 +28,7 @@ internal class BridgeTelemetry
 
     /// <summary>Gets live code eval references, heartbeat lane, and hot-patch ledger state.</summary>
     internal BridgeCodeState Code => code;
+
+    /// <summary>Gets the live SSE telemetry buffer for frame, audit, and interaction events.</summary>
+    internal BridgeLiveEventBuffer LiveEvents => liveEvents;
 }

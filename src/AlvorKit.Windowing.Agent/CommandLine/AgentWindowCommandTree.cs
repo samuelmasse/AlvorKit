@@ -47,6 +47,7 @@ internal class AgentWindowCommandTree
         var command = new RootCommand("AlvorKit agent window command interface.");
         AgentWindowFrameCommands.AddTo(command, protocol);
         AgentWindowInputCommands.AddTo(command, protocol);
+        AgentWindowUiCommands.AddTo(command, protocol);
         AgentWindowRecordCommands.AddTo(command, protocol);
         AgentWindowUtilityCommands.AddTo(command, protocol);
         return command;

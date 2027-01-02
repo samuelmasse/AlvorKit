@@ -57,6 +57,7 @@ public readonly record struct BridgeUiSurfaceCapture(
 /// <param name="Alignment">Alignment flags string, if set.</param>
 /// <param name="States">Active state tags such as hovered, focused, pressed, selected, floating, interactive, or disabled.</param>
 /// <param name="ChildCount">Number of active child nodes rendered under this node.</param>
+/// <param name="UiKey">Optional semantic UI key assigned to this node for stable lookup and auditing.</param>
 public readonly record struct BridgeUiNodeCapture(
     Ent Ent,
     Ent? Parent,
@@ -73,4 +74,5 @@ public readonly record struct BridgeUiNodeCapture(
     string? Layout,
     string? Alignment,
     string[] States,
-    int ChildCount);
+    int ChildCount,
+    string? UiKey);

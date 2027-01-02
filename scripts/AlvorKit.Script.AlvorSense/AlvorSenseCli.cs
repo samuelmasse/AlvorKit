@@ -53,13 +53,25 @@ internal static class AlvorSenseCli
         Directory.CreateDirectory(sessionDir);
         Directory.CreateDirectory(Path.Combine(sessionDir, "requests"));
         Directory.CreateDirectory(Path.Combine(sessionDir, "responses"));
-        var manifest = command.ToManifest();
-        if (command.EditableProject is not null)
+        var manifest = command.ToManifest() with
+        {
+            EventsLogPath = Path.GetFullPath(AlvorSensePaths.LiveEvents(sessionDir))
+        };
+
+        if (command.EditableProject != null)
             manifest = AlvorSenseEditableProject.Prepare(sessionDir, manifest);
+
         AlvorSenseJson.Save(AlvorSensePaths.Manifest(sessionDir), manifest);
         using var hostProcess = AlvorSenseHostProcess.Start(sessionDir);
         AlvorSenseHostProcess.WaitReady(sessionDir, command.Timeout);
         var status = AlvorSenseSessionRegistry.Get(command.Id);
+
+        if (status.Ready && !File.Exists(AlvorSensePaths.DiscoveryManifest(command.Id)))
+        {
+            AlvorSenseDiscoveryStore.Save(
+                AlvorSenseDiscoveryStore.Create(manifest, sessionDir, status.ProcessId, DateTimeOffset.UtcNow));
+        }
+
         output.WriteLine(AlvorSenseJson.ToJson(new AlvorSenseStartResult(
             command.Id,
             sessionDir,
@@ -79,6 +91,7 @@ internal static class AlvorSenseCli
         var sessionDir = AlvorSensePaths.SessionDir(command.Id);
         var request = new AlvorSenseRequest(Guid.NewGuid().ToString("N"), command.Commands, Stop: false, AppendState: true);
         var response = AlvorSenseRequestStore.Send(sessionDir, request, command.Timeout);
+        AlvorSenseSendRecorder.Record(sessionDir, command.Id, command.Commands, response);
         var result = AlvorSenseForegroundResponses.Result(response, command, sessionDir);
         WriteResult(result, output);
         return response.Ok ? 0 : 1;
@@ -92,9 +105,19 @@ internal static class AlvorSenseCli
     {
         var sessionDir = AlvorSensePaths.SessionDir(command.Id);
         var request = new AlvorSenseRequest(Guid.NewGuid().ToString("N"), [], Stop: true, AppendState: false);
-        var response = AlvorSenseRequestStore.Send(sessionDir, request, command.Timeout);
-        WriteResult(response, output);
-        return response.Ok ? 0 : 1;
+
+        try
+        {
+            var response = AlvorSenseRequestStore.Send(sessionDir, request, command.Timeout);
+            AlvorSenseDiscoveryStore.Remove(command.Id);
+            WriteResult(response, output);
+            return response.Ok ? 0 : 1;
+        }
+        catch
+        {
+            AlvorSenseDiscoveryStore.PruneDead();
+            throw;
+        }
     }
 
     /// <summary>Writes known session directories as JSON.</summary>

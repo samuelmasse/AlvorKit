@@ -7,6 +7,11 @@
         <ProjectReference Include="..\AlvorKit.OpenGL.Layer\AlvorKit.OpenGL.Layer.csproj" />
         <ProjectReference Include="..\AlvorKit.Vulkan.Layer\AlvorKit.Vulkan.Layer.csproj" />
         <ProjectReference Include="..\AlvorKit.UI\AlvorKit.UI.csproj" />
+        <ProjectReference Include="..\AlvorKit.Windowing.Agent\AlvorKit.Windowing.Agent.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Globalization" />
     </ItemGroup>
 
 </Project>

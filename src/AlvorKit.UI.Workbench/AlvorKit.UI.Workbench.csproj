@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>Dev-only live menu workbench with hot reload, auto-mocking, contact sheets, and loopback daemon.</Description>
+        <WorkbenchRoslynPath>$(MSBuildBinPath)\DotnetTools\dotnet-format</WorkbenchRoslynPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="Microsoft.CodeAnalysis">
+            <HintPath>$(WorkbenchRoslynPath)\Microsoft.CodeAnalysis.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.CSharp">
+            <HintPath>$(WorkbenchRoslynPath)\Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="$(WorkbenchRoslynPath)\Microsoft.CodeAnalysis.dll"
+                 Link="Microsoft.CodeAnalysis.dll"
+                 CopyToOutputDirectory="PreserveNewest"
+                 Visible="false" />
+        <Content Include="$(WorkbenchRoslynPath)\Microsoft.CodeAnalysis.CSharp.dll"
+                 Link="Microsoft.CodeAnalysis.CSharp.dll"
+                 CopyToOutputDirectory="PreserveNewest"
+                 Visible="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlvorKit.Engine.Bridge\AlvorKit.Engine.Bridge.csproj" />
+        <ProjectReference Include="..\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
+        <ProjectReference Include="..\AlvorKit.Engine.UI.Blend\AlvorKit.Engine.UI.Blend.csproj" />
+        <ProjectReference Include="..\AlvorKit.Mocking.Dynamic\AlvorKit.Mocking.Dynamic.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="AlvorKit.UI.Workbench.Test" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="AlvorKit.UiSyntax">
+            <Static>true</Static>
+        </Using>
+        <Using Include="BigGustave" />
+        <Using Include="Microsoft.CodeAnalysis" />
+        <Using Include="Microsoft.CodeAnalysis.CSharp" />
+        <Using Include="Microsoft.CodeAnalysis.CSharp.Syntax" />
+        <Using Include="Microsoft.CodeAnalysis.Emit" />
+        <Using Include="Microsoft.CodeAnalysis.Text" />
+        <Using Include="System.Collections.Immutable" />
+        <Using Include="System.CommandLine" />
+        <Using Include="System.CommandLine.Parsing" />
+        <Using Include="System.Globalization" />
+        <Using Include="System.Net" />
+        <Using Include="System.Net.Http" />
+        <Using Include="System.Net.Sockets" />
+        <Using Include="System.Reflection.Metadata" />
+        <Using Include="System.Reflection.PortableExecutable" />
+        <Using Include="System.Runtime.Loader" />
+        <Using Include="System.Security.Cryptography" />
+        <Using Include="System.Text.Json" />
+        <Using Include="System.Text.Json.Nodes" />
+        <Using Include="System.Text.Json.Serialization" />
+        <Using Include="System.Xml.Linq" />
+    </ItemGroup>
+
+</Project>

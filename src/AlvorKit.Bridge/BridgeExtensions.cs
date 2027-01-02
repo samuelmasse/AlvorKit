@@ -8,7 +8,9 @@ internal class BridgeExtensions
     private IBridgeEntDescriber[] describers = [];
     private IBridgeSpatialView[] spatialViews = [];
     private IBridgeUiView[] uiViews = [];
+    private IBridgeUiAuditor[] uiAuditors = [];
     private IBridgeFrameCapture? frameCapture;
+    private IBridgeUiInputDriver? uiInputDriver;
 
     /// <summary>Gets the runtime mutation, clock, action, GPU, perf, and section extension registry.</summary>
     internal BridgeRuntimeExtensions Runtime => runtime;
@@ -21,6 +23,9 @@ internal class BridgeExtensions
 
     /// <summary>Gets whether any UI view adapter is registered.</summary>
     internal bool HasUiViews => Volatile.Read(ref uiViews).Length > 0;
+
+    /// <summary>Gets whether any UI auditor adapter is registered.</summary>
+    internal bool HasUiAuditors => Volatile.Read(ref uiAuditors).Length > 0;
 
     /// <summary>Gets whether any per-Ent describer is registered.</summary>
     internal bool HasDescribers => Volatile.Read(ref describers).Length > 0;
@@ -46,11 +51,25 @@ internal class BridgeExtensions
             Volatile.Write(ref uiViews, [.. uiViews, view]);
     }
 
+    /// <summary>Registers an optional UI layout, typography, and focusability auditor.</summary>
+    internal void AddUiAuditor(IBridgeUiAuditor auditor)
+    {
+        lock (sync)
+            Volatile.Write(ref uiAuditors, [.. uiAuditors, auditor]);
+    }
+
     /// <summary>Sets the optional framebuffer image capture adapter.</summary>
     internal void SetFrameCapture(IBridgeFrameCapture capture)
     {
         lock (sync)
             Volatile.Write(ref frameCapture, capture);
+    }
+
+    /// <summary>Sets the optional pointer input driver for semantic UI interaction endpoints.</summary>
+    internal void SetUiInputDriver(IBridgeUiInputDriver driver)
+    {
+        lock (sync)
+            Volatile.Write(ref uiInputDriver, driver);
     }
 
     /// <summary>Returns whether any registered UI view finds an active UI runtime directly on <paramref name="scope"/>.</summary>
@@ -79,6 +98,36 @@ internal class BridgeExtensions
         }
 
         capture = default;
+        return false;
+    }
+
+    /// <summary>Tries registered UI auditors in registration order until one audits <paramref name="scope"/>.</summary>
+    internal bool TryAuditUi(InjectorScope scope, out BridgeUiAuditReport report)
+    {
+        var snapshot = Volatile.Read(ref uiAuditors);
+
+        for (var i = 0; i < snapshot.Length; i++)
+        {
+            if (snapshot[i].TryAuditUi(scope, out report))
+                return true;
+        }
+
+        report = null!;
+        return false;
+    }
+
+    /// <summary>Gets the registered semantic UI input driver when present.</summary>
+    internal bool TryGetUiInputDriver(out IBridgeUiInputDriver driver)
+    {
+        var current = Volatile.Read(ref uiInputDriver);
+
+        if (current != null)
+        {
+            driver = current;
+            return true;
+        }
+
+        driver = null!;
         return false;
     }
 

@@ -101,7 +101,8 @@ internal class BridgeEngineUiView(RootCanvas? canvas, RootMouse? mouse) : IBridg
             layout,
             alignment,
             states,
-            children.Length));
+            children.Length,
+            ReadUiKey(node)));
 
         var childSpan = children.Span;
 
@@ -152,6 +153,16 @@ internal class BridgeEngineUiView(RootCanvas? canvas, RootMouse? mouse) : IBridg
         }
 
         return null;
+    }
+
+    /// <summary>Reads the optional semantic UI key assigned to <paramref name="node"/>, or null when unset.</summary>
+    internal static string? ReadUiKey(Ent node)
+    {
+        if (!node.HasUiKeyFV)
+            return null;
+
+        var key = BridgeEngineUiDescriber.ResolveSafe(() => node.UiKeyFV.Resolve(), null);
+        return string.IsNullOrWhiteSpace(key) ? null : key;
     }
 
     private static bool IsFloating(Ent ent) =>

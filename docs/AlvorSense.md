@@ -39,8 +39,8 @@ out/alvorsense-sessions/<id>/
 ```
 
 Each session directory contains `session.json`, `ready.json`, `stdout.log`,
-`stderr.log`, `requests/`, `responses/`, and any screenshots or result files you
-choose to place there.
+`stderr.log`, `live-events.jsonl`, `requests/`, `responses/`, and any
+screenshots or result files you choose to place there.
 
 ## Mental Model
 
@@ -254,6 +254,38 @@ dotnet run --project scripts\AlvorKit.Script.AlvorSense -- status --id demo
 Both commands read only persisted session files. They do not send input to the
 target game.
 
+## Discovery Manifest And Live Event Stream
+
+When an AlvorSense session becomes ready, the CLI writes a per-user discovery
+manifest so external viewers and dashboards (including the unified always-on
+agent dashboard at `http://alv.local`) can discover active sessions without
+coupling to the game process:
+
+```text
+%LocalAppData%\AlvorKit\AlvorSense\<sessionId>.json
+```
+
+Each discovery manifest records `sessionId`, `name`, `repoRoot`, `sessionDir`,
+`processId`, `startedUtc`, `eventsLogPath`, and an optional
+`latestScreenshotPath` updated as screenshots are captured. Manifests are
+removed on `stop`, and entries whose recorded host PID has exited are pruned
+automatically.
+
+`start` also injects `ALVORSENSE_SESSION_ID` and `ALVORSENSE_EVENTS_LOG`
+(pointing to `out/alvorsense-sessions/<id>/live-events.jsonl`) into the target
+process environment:
+
+- `AgentGlfwWindowHost` appends one UTF-8 JSON object per line (`AgentLiveEvent`:
+  `kind`, `label`, `query`, `uiKey`, `x`, `y`, `path`, `timestampUtc`) to
+  `live-events.jsonl` for automation actions and captures (`updates`, `click`,
+  `drag`, `mouse-down`, `move`, `screenshot`, `ui-tree`, `click-text`,
+  `hover-text`, `click-id`, `ui-audit`).
+- When an `IAgentLiveEventSink` is registered (wired automatically by
+  `BridgeSetup` on `.Dev` games), the same events are also forwarded into
+  AlvorBridge's Server-Sent Events stream (`frame` and `interaction` events),
+  and AlvorBridge advertises the matching `ALVORSENSE_SESSION_ID` in its own
+  discovery manifest so viewers can correlate both streams.
+
 ## Command Reference
 
 Common commands:
@@ -273,6 +305,22 @@ Common commands:
 - `state`: print simulated time, update count, render count, and mouse position.
 - `input-state`: print focus, mouse position, held keys, held mouse buttons, and pending text.
 - `quit` or `exit`: exit the agent command loop.
+
+UI inspection, semantic interaction, and audit commands (active whenever an
+`IAgentUiLocator` is registered on `IAgentWindowHost`):
+
+- `ui-tree [--visible-only]`: print a concise indented hierarchy of live UI nodes from the registered UI locator (`--visible-only` omits hidden or out-of-viewport nodes).
+- `click-text <text> [--exact] [--index <n>]`: locate a visible interactive UI control by label text (substring by default, `--exact` for an exact trimmed match, zero-based `--index <n>` defaulting to `0`), move the pointer to its center, and perform a one-frame left click.
+- `hover-text <text> [--exact] [--index <n>]`: locate a visible UI control by label text, move the pointer to its center, and step two hover update frames.
+- `click-id <key>`: locate a visible UI control by its stable semantic key assigned via `.UiKeyV(...)` (`UiKeyFV`) and perform a one-frame left click.
+- `ui-audit [--fail-on-error]`: run the live UI layout, typography, glyph, overlap, and focusability audit and print the compact report; pass `--fail-on-error` to report a recoverable `ALVORSENSE_COMMAND_ERROR` (setting `ok` to `false`) when any hard audit errors are detected.
+
+On `.Dev` games using `BridgeSetup` from `AlvorKit.Engine.Bridge`, `BridgeSetup`
+automatically detects an `IAgentWindowHost` (including `AgentGlfwWindowHost`),
+registers `IAgentUiLocator` (`BridgeAgentUiLocator`) and `IAgentLiveEventSink`
+(`BridgeAgentLiveEventSink`), wires `BridgeAgentUiInputDriver` back into
+AlvorBridge, and detaches those hooks cleanly on unload. No extra game-specific
+wiring is needed to enable inline UI commands in `.Dev` clients.
 
 Input commands:
 

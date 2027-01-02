@@ -38,4 +38,23 @@ internal static class AlvorSensePaths
 
     /// <summary>Gets the target stderr log path.</summary>
     internal static string Stderr(string sessionDir) => Path.Combine(sessionDir, "stderr.log");
+
+    /// <summary>Gets the live-events JSONL log path for a session.</summary>
+    internal static string LiveEvents(string sessionDir) => Path.Combine(sessionDir, "live-events.jsonl");
+
+    /// <summary>Gets the machine-wide directory storing active session discovery manifests.</summary>
+    internal static string DiscoveryRoot()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var baseDir = string.IsNullOrWhiteSpace(localAppData) ? Path.GetTempPath() : localAppData;
+        return Path.Combine(baseDir, "AlvorKit", "AlvorSense");
+    }
+
+    /// <summary>Gets the default global discovery manifest path for a session id.</summary>
+    internal static string DiscoveryManifest(string sessionId) =>
+        DiscoveryManifest(DiscoveryRoot(), sessionId);
+
+    /// <summary>Gets the discovery manifest path for a session id under an explicit root directory.</summary>
+    internal static string DiscoveryManifest(string discoveryRoot, string sessionId) =>
+        Path.Combine(discoveryRoot, sessionId + ".json");
 }

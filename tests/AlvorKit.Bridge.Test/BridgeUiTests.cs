@@ -58,6 +58,7 @@ public class BridgeUiTests
         var btnNode = ui.Surfaces[0].Nodes[1];
         Assert.AreEqual("Button", btnNode.Kind);
         Assert.AreEqual("\"PLAY\"", btnNode.Label);
+        Assert.AreEqual("play-btn", btnNode.UiKey);
         Assert.AreEqual(ui.Surfaces[0].Nodes[0].Id, btnNode.ParentId);
         Assert.AreEqual(btnNode.Id, ui.HoveredEntId);
         CollectionAssert.AreEqual(new[] { 192f, 247f, 256f, 33f }, btnNode.Rect);
@@ -132,7 +133,8 @@ public class BridgeUiTests
                 null,
                 null,
                 [],
-                1);
+                1,
+                "root-key");
 
             var buttonNode = new BridgeUiNodeCapture(
                 button,
@@ -150,7 +152,8 @@ public class BridgeUiTests
                 null,
                 "Center",
                 ["hovered", "interactive"],
-                0);
+                0,
+                "play-btn");
 
             var surface = new BridgeUiSurfaceCapture(
                 "Order 1",

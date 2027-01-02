@@ -67,6 +67,7 @@ public record BridgeUiSurface(
 /// <param name="Alignment">Alignment description, if set.</param>
 /// <param name="States">Active interaction and rendering state tags.</param>
 /// <param name="ChildCount">Active child node count.</param>
+/// <param name="UiKey">Optional semantic UI key assigned to this node, or null when unset.</param>
 public record BridgeUiNode(
     string Id,
     string? ParentId,
@@ -83,4 +84,5 @@ public record BridgeUiNode(
     string? Layout,
     string? Alignment,
     string[] States,
-    int ChildCount);
+    int ChildCount,
+    string? UiKey);

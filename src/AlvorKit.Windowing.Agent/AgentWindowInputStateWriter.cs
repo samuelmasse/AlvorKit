@@ -17,7 +17,7 @@ internal static class AgentWindowInputStateWriter
             mouse.X,
             mouse.Y,
             string.Join(", ", input.HeldKeys),
-            string.Join(", ", input.HeldMouseButtons.Select(Name)),
+            string.Join(", ", input.HeldMouseButtons.Select(MouseButtonName)),
             Escape(input.PendingText));
 
         if (!input.HasConnectedGamepads)
@@ -72,14 +72,14 @@ internal static class AgentWindowInputStateWriter
             names.Add(label);
     }
 
-    private static string Name(MouseButton button) =>
-        button switch
-        {
-            MouseButton.Left => nameof(MouseButton.Left),
-            MouseButton.Right => nameof(MouseButton.Right),
-            MouseButton.Middle => nameof(MouseButton.Middle),
-            _ => button.ToString()
-        };
+    /// <summary>Formats a mouse button using friendly Left/Right/Middle names when applicable.</summary>
+    internal static string MouseButtonName(MouseButton button) => button switch
+    {
+        MouseButton.Left => nameof(MouseButton.Left),
+        MouseButton.Right => nameof(MouseButton.Right),
+        MouseButton.Middle => nameof(MouseButton.Middle),
+        _ => button.ToString()
+    };
 
     private static string Escape(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
 }

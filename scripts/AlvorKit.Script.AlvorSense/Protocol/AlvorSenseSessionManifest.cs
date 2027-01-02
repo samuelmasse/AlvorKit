@@ -25,4 +25,7 @@ internal record AlvorSenseSessionManifest(
 
     /// <summary>Gets whether real audio output was explicitly enabled for the target process.</summary>
     public bool AllowAudio { get; init; }
+
+    /// <summary>Gets the full path to the session's live-events JSONL log when configured.</summary>
+    public string? EventsLogPath { get; init; }
 }

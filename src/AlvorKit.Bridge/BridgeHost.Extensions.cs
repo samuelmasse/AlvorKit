@@ -24,6 +24,34 @@ public partial class BridgeHost
         extensions.AddUiView(uiView);
     }
 
+    /// <summary>Registers an optional dev-only UI layout, typography, glyph, and focusability auditor.</summary>
+    public void AddUiAuditor(IBridgeUiAuditor auditor)
+    {
+        ArgumentNullException.ThrowIfNull(auditor);
+        extensions.AddUiAuditor(auditor);
+    }
+
+    /// <summary>Registers an optional pointer input driver used by semantic UI interaction endpoints.</summary>
+    public void SetUiInputDriver(IBridgeUiInputDriver driver)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+        extensions.SetUiInputDriver(driver);
+    }
+
+    /// <summary>Sets or updates the paired AlvorSense session identifier advertised in the discovery manifest.</summary>
+    public void SetAlvorSenseSessionId(string? alvorSenseSessionId)
+    {
+        var normalized = string.IsNullOrWhiteSpace(alvorSenseSessionId) ? null : alvorSenseSessionId.Trim();
+        runtime.AlvorSenseSessionId = normalized;
+
+        if (runtime.Session != null && Volatile.Read(ref runtime.Disposed) == 0)
+        {
+            var updated = runtime.Session with { AlvorSenseSessionId = normalized };
+            runtime.Session = updated;
+            BridgeListener.WriteManifest(updated);
+        }
+    }
+
     /// <summary>Registers an optional framebuffer capture adapter for live Player POV backdrop rendering.</summary>
     public void SetFrameCapture(IBridgeFrameCapture frameCapture)
     {
@@ -95,6 +123,31 @@ public partial class BridgeHost
     /// <summary>Records one completed frame timing and allocation sample into the rolling performance buffer.</summary>
     public void RecordFramePerf(double frameMs, double updateMs, double renderMs, double audioMs, long allocBytes) =>
         telemetry.Perf.RecordFrame(frameMs, updateMs, renderMs, audioMs, allocBytes);
+
+    /// <summary>Publishes a live SSE <c>frame</c> event notifying subscribers that a fresh framebuffer is available.</summary>
+    public void PublishFrameEvent(BridgeFrameEvent payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        telemetry.LiveEvents.Record("frame", payload);
+    }
+
+    /// <summary>Publishes a live SSE <c>audit</c> event carrying the latest UI layout audit report.</summary>
+    public void PublishAuditEvent(BridgeUiAuditReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        telemetry.LiveEvents.Record("audit", report);
+    }
+
+    /// <summary>Publishes a live SSE <c>interaction</c> event describing an executed semantic UI action.</summary>
+    public void PublishInteractionEvent(BridgeInteractionEvent payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        telemetry.LiveEvents.Record("interaction", payload);
+    }
+
+    /// <summary>Publishes a named custom live telemetry event over <c>GET /api/events</c>.</summary>
+    public void PublishLiveEvent(string eventName, object payload) =>
+        telemetry.LiveEvents.Record(eventName, payload);
 
     /// <summary>Sets the primary dev assembly whose references and global usings are exported for eval.</summary>
     public void SetCompilationAssembly(Assembly assembly)

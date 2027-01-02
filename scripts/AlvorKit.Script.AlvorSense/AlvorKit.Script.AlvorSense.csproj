@@ -6,11 +6,13 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="AlvorKit.Script.AlvorSense.Test" />
+        <Using Include="System.Buffers" />
         <Using Include="System.CommandLine" />
         <Using Include="System.CommandLine.Parsing" />
         <Using Include="System.Reflection.Metadata" />
         <Using Include="System.Reflection.PortableExecutable" />
         <Using Include="System.Security.Cryptography" />
+        <Using Include="System.Text.Json.Serialization" />
     </ItemGroup>
 
 </Project>

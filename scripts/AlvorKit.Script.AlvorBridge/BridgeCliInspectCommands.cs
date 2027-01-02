@@ -47,7 +47,7 @@ internal static class BridgeCliInspectCommands
             var discovery = string.IsNullOrWhiteSpace(dir) ? new BridgeDiscovery() : new BridgeDiscovery(Path.GetFullPath(dir));
             var list = discovery.List().Select(static s => new
             {
-                s.SessionId, s.Name, s.ProcessId, s.Port, s.Url, s.StartedUtc
+                s.SessionId, s.Name, s.ProcessId, s.Port, s.Url, s.StartedUtc, s.AlvorSenseSessionId
             });
             PrintValue(list);
             return 0;

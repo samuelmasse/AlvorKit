@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\AlvorKit.UI.Workbench\AlvorKit.UI.Workbench.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="AlvorKit.UiSyntax">
+            <Static>true</Static>
+        </Using>
+        <Using Include="System.Diagnostics" />
+        <Using Include="System.Net" />
+        <Using Include="System.Net.Http" />
+        <Using Include="System.Runtime.CompilerServices" />
+        <Using Include="System.Runtime.Loader" />
+    </ItemGroup>
+
+</Project>

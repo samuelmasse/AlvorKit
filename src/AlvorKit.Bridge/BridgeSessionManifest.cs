@@ -10,6 +10,8 @@ namespace AlvorKit;
 /// <param name="Token">Random per-session capability token stored only in memory and this manifest.</param>
 /// <param name="StartedUtc">UTC timestamp when the host started listening.</param>
 /// <param name="ManifestPath">Full path of this discovery manifest file.</param>
+/// <param name="AlvorSenseSessionId">Optional paired AlvorSense session identifier for visual automation pairing.</param>
+[method: JsonConstructor]
 public record BridgeSessionManifest(
     int ProtocolVersion,
     string SessionId,
@@ -19,4 +21,19 @@ public record BridgeSessionManifest(
     string Url,
     string Token,
     DateTimeOffset StartedUtc,
-    string ManifestPath);
+    string ManifestPath,
+    string? AlvorSenseSessionId)
+{
+    /// <summary>Creates a session manifest without a paired AlvorSense session identifier.</summary>
+    public BridgeSessionManifest(
+        int protocolVersion,
+        string sessionId,
+        string name,
+        int processId,
+        int port,
+        string url,
+        string token,
+        DateTimeOffset startedUtc,
+        string manifestPath)
+        : this(protocolVersion, sessionId, name, processId, port, url, token, startedUtc, manifestPath, null) { }
+}

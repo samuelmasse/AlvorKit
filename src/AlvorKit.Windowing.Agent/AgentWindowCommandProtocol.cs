@@ -8,28 +8,49 @@ internal class AgentWindowCommandProtocol(
     AgentWindowRecorder? recorder)
 {
     private string? executionError;
+    private bool continueReading = true;
 
-    internal bool ContinueReading { get; private set; } = true;
+    internal bool ContinueReading => continueReading;
 
     internal void Reset()
     {
-        ContinueReading = true;
+        continueReading = true;
         executionError = null;
     }
 
     internal void ThrowIfFailed()
     {
-        if (executionError is not null)
+        if (executionError != null)
             throw new InvalidOperationException(executionError);
     }
 
     internal void Update(double delta, Vec2 mouseDelta) => host.Agent.Update(delta, mouseDelta);
 
-    internal void Advance(int count, double delta, Vec2 mouseDelta) => host.Agent.Advance(count, delta, mouseDelta);
+    internal void Advance(int count, double delta, Vec2 mouseDelta)
+    {
+        host.Agent.Advance(count, delta, mouseDelta);
+        var pos = host.Agent.MousePosition;
+        EmitLiveEvent(
+            "updates",
+            string.Format(CultureInfo.InvariantCulture, "updates {0} {1:0.####}", count, delta),
+            null,
+            null,
+            pos.X,
+            pos.Y,
+            null);
+    }
 
-    internal void Click(Vec2 position, double delta) => AgentWindowGestureDriver.Click(host.Agent, position, delta);
+    internal void Click(Vec2 position, double delta)
+    {
+        host.ClickPointer(position, delta);
+        EmitLiveEvent("click", "click", null, null, position.X, position.Y, null);
+    }
 
-    internal void Drag(Vec2 start, Vec2 end, int steps, double delta) => AgentWindowGestureDriver.Drag(host.Agent, start, end, steps, delta);
+    internal void Drag(Vec2 start, Vec2 end, int steps, double delta)
+    {
+        host.DragPointer(start, end, steps, delta);
+        EmitLiveEvent("drag", "drag", null, null, end.X, end.Y, null);
+    }
 
     internal void Render(double delta) => host.Agent.Render(delta);
 
@@ -54,7 +75,11 @@ internal class AgentWindowCommandProtocol(
     internal void Mouse(MouseButton button, AgentWindowMouseCommandAction action)
     {
         if (action == AgentWindowMouseCommandAction.Down)
+        {
             host.Agent.PressMouse(button);
+            var pos = host.Agent.MousePosition;
+            EmitLiveEvent("mouse-down", AgentWindowInputStateWriter.MouseButtonName(button), null, null, pos.X, pos.Y, null);
+        }
         else host.Agent.ReleaseMouse(button);
     }
 
@@ -72,7 +97,11 @@ internal class AgentWindowCommandProtocol(
 
     internal void GamepadAxis(int slot, GamepadAxis axis, float value) => host.Agent.SetGamepadAxis(slot, axis, value);
 
-    internal void MoveMouse(Vec2 position) => host.Agent.MoveMouse(position);
+    internal void MoveMouse(Vec2 position)
+    {
+        host.Agent.MoveMouse(position);
+        EmitLiveEvent("move", "move", null, null, position.X, position.Y, null);
+    }
 
     internal void PanMouse(Vec2 delta) => host.Agent.PanMouse(delta);
 
@@ -101,6 +130,95 @@ internal class AgentWindowCommandProtocol(
         }
 
         screenshot(path);
+        var label = string.IsNullOrWhiteSpace(path) ? "screenshot" : Path.GetFileName(path);
+        var resolvedPath = string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path);
+        EmitLiveEvent("screenshot", label, null, null, null, null, resolvedPath);
+    }
+
+    internal void UiTree(bool visibleOnly)
+    {
+        if (!TryGetUiLocator(out var locator))
+            return;
+
+        var tree = locator.FormatTree(visibleOnly);
+
+        if (!string.IsNullOrEmpty(tree))
+            output.WriteLine(tree.TrimEnd('\r', '\n'));
+
+        var label = visibleOnly ? "ui-tree --visible-only" : "ui-tree";
+        EmitLiveEvent("ui-tree", label, null, null, null, null, null);
+    }
+
+    internal void ClickText(string[]? words, bool exact, int index)
+    {
+        if (!TryLocateByText(words, exact, index, out var query, out var target))
+            return;
+
+        host.ClickPointer(target.Center, AgentWindowGestureDriver.DefaultDelta);
+        EmitLiveEvent("click-text", target.Label, query, target.UiKey, target.Center.X, target.Center.Y, null);
+        WriteUiTarget("click-text", target);
+    }
+
+    internal void HoverText(string[]? words, bool exact, int index)
+    {
+        if (!TryLocateByText(words, exact, index, out var query, out var target))
+            return;
+
+        host.HoverPointer(target.Center, AgentWindowGestureDriver.DefaultDelta);
+        EmitLiveEvent("hover-text", target.Label, query, target.UiKey, target.Center.X, target.Center.Y, null);
+        WriteUiTarget("hover-text", target);
+    }
+
+    internal void ClickId(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            executionError = "UI key must not be empty.";
+            return;
+        }
+
+        if (!TryGetUiLocator(out var locator))
+            return;
+
+        if (!locator.TryLocateByKey(key, out var target))
+        {
+            executionError = $"No UI target matched key \"{key}\".";
+            return;
+        }
+
+        host.ClickPointer(target.Center, AgentWindowGestureDriver.DefaultDelta);
+        EmitLiveEvent("click-id", target.Label, null, target.UiKey ?? key, target.Center.X, target.Center.Y, null);
+        WriteUiTarget("click-id", target);
+    }
+
+    internal void UiAudit(bool failOnError)
+    {
+        if (!TryGetUiLocator(out var locator))
+            return;
+
+        var summary = locator.RunAudit();
+        var counts = string.Format(
+            CultureInfo.InvariantCulture,
+            "nodes={0} errors={1} warnings={2}",
+            summary.NodeCount,
+            summary.ErrorCount,
+            summary.WarningCount);
+
+        if (!string.IsNullOrWhiteSpace(summary.CompactReport))
+            output.WriteLine(summary.CompactReport.TrimEnd('\r', '\n'));
+        else output.WriteLine("ui-audit " + counts);
+
+        EmitLiveEvent("ui-audit", counts, null, null, null, null, null);
+
+        if (failOnError && summary.ErrorCount > 0)
+        {
+            executionError = string.Format(
+                CultureInfo.InvariantCulture,
+                "UI audit failed with {0} error(s) and {1} warning(s) across {2} node(s).",
+                summary.ErrorCount,
+                summary.WarningCount,
+                summary.NodeCount);
+        }
     }
 
     internal void RecordStart(AgentRecordStartOptions options)
@@ -142,7 +260,7 @@ internal class AgentWindowCommandProtocol(
 
     internal void Close() => host.Close();
 
-    internal void StopReading() => ContinueReading = false;
+    internal void StopReading() => continueReading = false;
 
     /// <summary>Writes deterministic time, frame counts, synthetic pointer position, and cursor mode.</summary>
     internal void WriteState()
@@ -185,6 +303,76 @@ internal class AgentWindowCommandProtocol(
         return true;
     }
 
+    private bool TryGetUiLocator(out IAgentUiLocator locator)
+    {
+        var registered = host.UiLocator;
+
+        if (registered == null)
+        {
+            executionError = "No UI locator is registered on this agent window host.";
+            locator = null!;
+            return false;
+        }
+
+        locator = registered;
+        return true;
+    }
+
+    private bool TryLocateByText(
+        string[]? words,
+        bool exact,
+        int index,
+        out string query,
+        out AgentUiTarget target)
+    {
+        query = JoinedWords(words);
+        target = default;
+
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            executionError = "UI text query must not be empty.";
+            return false;
+        }
+
+        if (index < 0)
+        {
+            executionError = "UI match index must be non-negative.";
+            return false;
+        }
+
+        if (!TryGetUiLocator(out var locator))
+            return false;
+
+        if (!locator.TryLocateByText(query, exact, index, out target))
+        {
+            executionError = $"No UI target matched text \"{query}\" (exact={exact}, index={index}).";
+            return false;
+        }
+
+        return true;
+    }
+
+    private void WriteUiTarget(string commandName, AgentUiTarget target) =>
+        output.WriteLine(string.Format(
+            CultureInfo.InvariantCulture,
+            "{0} label=\"{1}\" key={2} kind={3} center=<{4:0.###} {5:0.###}>",
+            commandName,
+            target.Label,
+            target.UiKey ?? "-",
+            target.Kind,
+            target.Center.X,
+            target.Center.Y));
+
+    private void EmitLiveEvent(
+        string kind,
+        string label,
+        string? query,
+        string? uiKey,
+        float? x,
+        float? y,
+        string? path) =>
+        host.PublishLiveEvent(new(kind, label, query, uiKey, x, y, path, DateTimeOffset.UtcNow));
+
     private static string JoinedWords(string[]? words) =>
-        words is null || words.Length == 0 ? string.Empty : string.Join(' ', words);
+        words == null || words.Length == 0 ? string.Empty : string.Join(' ', words);
 }

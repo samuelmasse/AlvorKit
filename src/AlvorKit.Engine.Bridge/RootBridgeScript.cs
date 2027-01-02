@@ -8,11 +8,15 @@ namespace AlvorKit;
 public class RootBridgeScript(BridgeHost host, BridgeFramePump framePump, Log log) : Script
 {
     private WindowLoop? window;
+    private IAgentWindowHost? agentWindow;
     private bool renderHooked;
     private PerfState perf;
 
     /// <summary>Attaches a window loop so inspection drains right after rendering and frame timings exclude VSync wait.</summary>
     internal void AttachWindow(WindowLoop windowLoop) => window = windowLoop;
+
+    /// <summary>Attaches an agent window host so UI locator and live event hooks detach cleanly on unload.</summary>
+    internal void AttachAgentWindow(IAgentWindowHost hostWindow) => agentWindow = hostWindow;
 
     /// <inheritdoc />
     public override void Load()
@@ -64,6 +68,13 @@ public class RootBridgeScript(BridgeHost host, BridgeFramePump framePump, Log lo
             window.Render -= DrainPostRender;
             window.AfterBufferSwap -= MarkFrameEnd;
             renderHooked = false;
+        }
+
+        if (agentWindow != null)
+        {
+            agentWindow.SetUiLocator(null);
+            agentWindow.SetLiveEventSink(null);
+            agentWindow = null;
         }
 
         framePump.Cancel();

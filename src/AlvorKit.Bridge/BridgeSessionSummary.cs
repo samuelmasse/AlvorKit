@@ -12,6 +12,7 @@ namespace AlvorKit;
 /// <param name="HasActions">Whether any discoverable dev actions are registered on this host.</param>
 /// <param name="HasPatch">Whether Debug EnC hot patching is enabled on this host.</param>
 /// <param name="HasUi">Whether a UI debug view provider is registered on this host.</param>
+/// <param name="AlvorSenseSessionId">Optional paired AlvorSense session identifier.</param>
 public record BridgeSessionSummary(
     int ProtocolVersion,
     string SessionId,
@@ -23,7 +24,8 @@ public record BridgeSessionSummary(
     bool HasClock,
     bool HasActions,
     bool HasPatch,
-    bool HasUi)
+    bool HasUi,
+    string? AlvorSenseSessionId)
 {
     /// <summary>Creates a token-free summary from a running session manifest, extensions, and live code state.</summary>
     internal static BridgeSessionSummary From(
@@ -41,5 +43,6 @@ public record BridgeSessionSummary(
             extensions.Runtime.HasClock,
             extensions.Runtime.HasActions,
             telemetry.Code.HasPatch,
-            extensions.HasUiViews);
+            extensions.HasUiViews,
+            manifest.AlvorSenseSessionId);
 }

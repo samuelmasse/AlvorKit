@@ -100,7 +100,8 @@ internal static class BridgeUiInspector
                     node.Layout,
                     node.Alignment,
                     node.States,
-                    node.ChildCount);
+                    node.ChildCount,
+                    node.UiKey);
             }
 
             surfaces[s] = new(

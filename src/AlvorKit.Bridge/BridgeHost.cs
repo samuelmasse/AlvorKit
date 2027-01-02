@@ -7,6 +7,7 @@ public partial class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions opti
 {
     /// <summary>Current AlvorBridge HTTP and discovery schema version.</summary>
     public const int ProtocolVersion = 1;
+    private const string AlvorSenseSessionEnvVar = "ALVORSENSE_SESSION_ID";
 
     private readonly CancellationTokenSource stopping = new();
     private readonly BridgeTelemetry telemetry = new();
@@ -45,10 +46,11 @@ public partial class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions opti
         var manifestPath = Path.Join(options.DiscoveryDirectory, sessionId + ".json");
         var url = $"http://127.0.0.1:{port}";
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var senseSessionId = runtime.AlvorSenseSessionId ?? ReadAlvorSenseSessionId();
 
         runtime.Session = new(
             ProtocolVersion, sessionId, options.Name, Environment.ProcessId,
-            port, url, token, DateTimeOffset.UtcNow, manifestPath);
+            port, url, token, DateTimeOffset.UtcNow, manifestPath, senseSessionId);
 
         dispatcher = new(graph, telemetry, extensions, framePump);
         BridgeListener.WriteManifest(runtime.Session);
@@ -168,6 +170,12 @@ public partial class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions opti
         || method.Equals("PATCH", StringComparison.Ordinal)
         || method.Equals("DELETE", StringComparison.Ordinal);
 
+    private static string? ReadAlvorSenseSessionId()
+    {
+        var raw = Environment.GetEnvironmentVariable(AlvorSenseSessionEnvVar);
+        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+    }
+
     private void RecordScopeChange(InjectorScopeChange change)
     {
         if (change.Kind == InjectorScopeChangeKind.Ended)
@@ -184,6 +192,7 @@ public partial class BridgeHost(InjectorScopeGraph graph, BridgeHostOptions opti
         public TcpListener? Listener;
         public Task? AcceptLoop;
         public BridgeSessionManifest? Session;
+        public string? AlvorSenseSessionId;
         public int Disposed;
     }
 }

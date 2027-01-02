@@ -21,9 +21,11 @@ internal static class BridgeSseStream
 
         var scopeLog = telemetry.ScopeLog;
         var logs = telemetry.Logs;
+        var liveEvents = telemetry.LiveEvents;
         var lastGraph = BridgeScopeGraph.From(graph, graph.Snapshot(includeEnded));
         var initialTimeline = scopeLog.SnapshotSince(0, includeServices);
         var seenScopeSeq = initialTimeline.LatestSequence;
+        var seenLiveSeq = liveEvents.LatestSequence;
         long seenLogSeq = 0;
 
         await BridgeHttp.WriteSseEventAsync(stream, "scopes", lastGraph, cancellationToken);
@@ -40,7 +42,8 @@ internal static class BridgeSseStream
 
         while (!cancellationToken.IsCancellationRequested)
         {
-            var woke = await WaitNextAsync(scopeLog, logs, seenScopeSeq, seenLogSeq, includeLogs, cancellationToken);
+            var woke = await WaitNextAsync(
+                scopeLog, logs, liveEvents, seenScopeSeq, seenLogSeq, seenLiveSeq, includeLogs, cancellationToken);
             var wrote = false;
 
             var scopePage = scopeLog.SnapshotSince(seenScopeSeq, includeServices);
@@ -85,6 +88,20 @@ internal static class BridgeSseStream
                 }
             }
 
+            var (latestLiveSeq, liveBatch) = liveEvents.SnapshotSince(seenLiveSeq);
+
+            if (latestLiveSeq > seenLiveSeq)
+            {
+                seenLiveSeq = latestLiveSeq;
+
+                for (var i = 0; i < liveBatch.Length; i++)
+                {
+                    await BridgeHttp.WriteSseRawEventAsync(
+                        stream, liveBatch[i].EventName, liveBatch[i].JsonPayload, cancellationToken);
+                    wrote = true;
+                }
+            }
+
             if (wrote)
             {
                 lastWriteTicks = Stopwatch.GetTimestamp();
@@ -100,13 +117,18 @@ internal static class BridgeSseStream
     private static async Task<bool> WaitNextAsync(
         BridgeScopeLog scopeLog,
         BridgeLogBuffer logs,
+        BridgeLiveEventBuffer liveEvents,
         long seenScopeSeq,
         long seenLogSeq,
+        long seenLiveSeq,
         bool includeLogs,
         CancellationToken cancellationToken)
     {
         var scopeTask = scopeLog.GetChangeTask(seenScopeSeq);
-        var waitTask = includeLogs ? Task.WhenAny(scopeTask, logs.GetChangeTask(seenLogSeq)) : scopeTask;
+        var liveTask = liveEvents.GetChangeTask(seenLiveSeq);
+        var waitTask = includeLogs
+            ? Task.WhenAny(scopeTask, liveTask, logs.GetChangeTask(seenLogSeq))
+            : Task.WhenAny(scopeTask, liveTask);
 
         try
         {

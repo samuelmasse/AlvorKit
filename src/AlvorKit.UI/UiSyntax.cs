@@ -27,6 +27,12 @@ public static class UiSyntax
         return val.Mutate();
     }
 
+    /// <summary>Creates a non-interactive proportional spacer under <paramref name="parent"/>.</summary>
+    public static EntMutator<EntMut> Spacer(EntMut parent) => Node(parent).Spacer();
+
+    /// <summary>Creates a non-interactive proportional spacer under <paramref name="parent"/> and outputs it.</summary>
+    public static EntMutator<EntMut> Spacer(EntMut parent, out EntMut val) => Node(parent, out val).Spacer();
+
     public static Span<EntMut> Nodes(EntMut parent) => Used(parent.UiRoot.Allocator, parent.UiNodes);
 
     public static void NodesClear(EntMut parent)

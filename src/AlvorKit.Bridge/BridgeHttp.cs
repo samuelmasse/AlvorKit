@@ -147,14 +147,15 @@ internal static class BridgeHttp
     }
 
     /// <summary>Writes one named Server-Sent Event carrying a compact JSON payload.</summary>
-    internal static async Task WriteSseEventAsync<T>(
-        Stream stream,
-        string eventName,
-        T payload,
-        CancellationToken cancellationToken)
+    internal static Task WriteSseEventAsync<T>(
+        Stream stream, string eventName, T payload, CancellationToken cancellationToken) =>
+        WriteSseRawEventAsync(stream, eventName, JsonSerializer.Serialize(payload, BridgeJson.Compact), cancellationToken);
+
+    /// <summary>Writes one named Server-Sent Event carrying a pre-serialized JSON payload.</summary>
+    internal static async Task WriteSseRawEventAsync(
+        Stream stream, string eventName, string jsonPayload, CancellationToken cancellationToken)
     {
-        var json = JsonSerializer.Serialize(payload, BridgeJson.Compact);
-        var frame = Encoding.UTF8.GetBytes($"event: {eventName}\ndata: {json}\n\n");
+        var frame = Encoding.UTF8.GetBytes($"event: {eventName}\ndata: {jsonPayload}\n\n");
         await stream.WriteAsync(frame, cancellationToken);
         await stream.FlushAsync(cancellationToken);
     }

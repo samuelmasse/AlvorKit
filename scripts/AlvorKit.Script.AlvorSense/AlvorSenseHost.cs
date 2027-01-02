@@ -22,23 +22,36 @@ internal class AlvorSenseHost(string sessionDir)
             return 1;
         }
 
+        AlvorSenseDiscoveryStore.Save(
+            AlvorSenseDiscoveryStore.Create(manifest, sessionDir, Environment.ProcessId, DateTimeOffset.UtcNow));
         AlvorSenseJson.Save(AlvorSensePaths.Ready(sessionDir), new { processId = Environment.ProcessId });
 
-        while (!target.HasExited)
+        try
         {
-            var requestPath = Directory.GetFiles(Path.Combine(sessionDir, "requests"), "*.json").OrderBy(static x => x).FirstOrDefault();
-            if (requestPath is null)
+            while (!target.HasExited)
             {
-                Thread.Sleep(50);
-                continue;
-            }
+                var requestPath = Directory.GetFiles(Path.Combine(sessionDir, "requests"), "*.json")
+                    .OrderBy(static x => x)
+                    .FirstOrDefault();
 
-            var request = AlvorSenseJson.Load<AlvorSenseRequest>(requestPath);
-            File.Delete(requestPath);
-            var response = Handle(target, request);
-            AlvorSenseJson.Save(AlvorSensePaths.Response(sessionDir, request.Id), response);
-            if (request.Stop)
-                break;
+                if (requestPath == null)
+                {
+                    Thread.Sleep(50);
+                    continue;
+                }
+
+                var request = AlvorSenseJson.Load<AlvorSenseRequest>(requestPath);
+                File.Delete(requestPath);
+                var response = Handle(target, request);
+                AlvorSenseJson.Save(AlvorSensePaths.Response(sessionDir, request.Id), response);
+
+                if (request.Stop)
+                    break;
+            }
+        }
+        finally
+        {
+            AlvorSenseDiscoveryStore.Remove(manifest.Id);
         }
 
         return 0;

@@ -50,6 +50,29 @@ public class BridgeSetup(BridgeHostOptions options) : IRootSetup
         return this;
     }
 
+    /// <summary>Registers a dev-only UI layout, typography, glyph, and focusability auditor.</summary>
+    public BridgeSetup WithUiAuditor(IBridgeUiAuditor auditor)
+    {
+        ArgumentNullException.ThrowIfNull(auditor);
+        configurators.Add((_, host) => host.AddUiAuditor(auditor));
+        return this;
+    }
+
+    /// <summary>Registers a pointer input driver used by semantic UI interaction endpoints.</summary>
+    public BridgeSetup WithUiInputDriver(IBridgeUiInputDriver driver)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+        configurators.Add((_, host) => host.SetUiInputDriver(driver));
+        return this;
+    }
+
+    /// <summary>Overrides the paired AlvorSense session identifier advertised in the Bridge discovery manifest.</summary>
+    public BridgeSetup WithAlvorSenseSessionId(string? alvorSenseSessionId)
+    {
+        configurators.Add((_, host) => host.SetAlvorSenseSessionId(alvorSenseSessionId));
+        return this;
+    }
+
     /// <summary>Registers a custom component value parser for live Ent mutations.</summary>
     public BridgeSetup WithValueParser(IBridgeValueParser parser)
     {
@@ -167,7 +190,10 @@ public class BridgeSetup(BridgeHostOptions options) : IRootSetup
 
         var canvas = FindInstance<RootCanvas>(root);
         var mouse = FindInstance<RootMouse>(root);
-        host.AddUiView(new BridgeEngineUiView(canvas, mouse));
+        var uiView = new BridgeEngineUiView(canvas, mouse);
+        var uiAuditor = new BridgeEngineUiAuditor();
+        host.AddUiView(uiView);
+        host.AddUiAuditor(uiAuditor);
 
         if (canvas != null && TryResolve<IFramebufferCapture>(root, out var capture))
             host.SetFrameCapture(new BridgeEngineFrameCapture(capture!, canvas));
@@ -179,6 +205,14 @@ public class BridgeSetup(BridgeHostOptions options) : IRootSetup
 
         if (canvas != null && TryResolve<WindowLoop>(root, out var window))
             script.AttachWindow(window!);
+
+        if (TryResolve<IWindowHost>(root, out var windowHost) && windowHost is IAgentWindowHost agentHost)
+        {
+            agentHost.SetUiLocator(new BridgeAgentUiLocator(graph, uiView, uiAuditor));
+            agentHost.SetLiveEventSink(new BridgeAgentLiveEventSink(host, canvas));
+            host.SetUiInputDriver(new BridgeAgentUiInputDriver(agentHost));
+            script.AttachAgentWindow(agentHost);
+        }
 
         root.Get<RootScripts>().Add(script);
     }

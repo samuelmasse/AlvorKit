@@ -3,19 +3,25 @@ namespace AlvorKit;
 /// <summary>GLFW window host that switches inherited window behavior to deterministic agent control when requested.</summary>
 [ExcludeFromCodeCoverage(
     Justification = "Bridges deterministic agent state to native GLFW behavior; extracted state and driver logic are covered directly.")]
-public class AgentGlfwWindowHost : GlfwWindowHost
+public class AgentGlfwWindowHost : GlfwWindowHost, IAgentWindowHost
 {
     /// <summary>The environment variable whose presence selects deterministic agent mode.</summary>
     public const string AgentEnvironmentVariable = "ALVORKIT_WINDOWING_AGENT";
     /// <summary>The optional environment variable that overrides the simulated monitor scale in agent mode.</summary>
     public const string AgentMonitorScaleEnvironmentVariable = "ALVORKIT_WINDOWING_AGENT_MONITOR_SCALE";
+    /// <summary>The optional environment variable naming the active AlvorSense session.</summary>
+    public const string SessionIdEnvironmentVariable = "ALVORSENSE_SESSION_ID";
+    /// <summary>The optional environment variable pointing to the session's live-events JSONL log file.</summary>
+    public const string EventsLogEnvironmentVariable = "ALVORSENSE_EVENTS_LOG";
 
     private readonly AgentWindowEventDriver agent;
     private readonly AgentWindowCommandLoop commandLoop;
     private readonly AgentWindowInputGate inputGate = new();
+    private readonly AgentWindowLiveEventLog liveEvents = new();
     private readonly AgentWindowState state;
     private readonly bool useAgent;
     private Action? captureBeforeSwap;
+    private IAgentUiLocator? uiLocator;
 
     private bool IsSynthetic => useAgent || inputGate.IsReserved;
     internal bool IsAgentMode => useAgent;
@@ -26,6 +32,14 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     internal int RunCount => state.RunCount;
     internal AgentWindowEventDriver Agent => agent;
     internal bool IsInputReserved => inputGate.IsReserved;
+    /// <summary>Gets the optional AlvorSense session id configured for this host.</summary>
+    public string? SessionId => liveEvents.SessionId;
+    /// <summary>Gets the optional JSONL live-events log path configured for this host.</summary>
+    public string? EventsLogPath => liveEvents.LogPath;
+    /// <summary>Gets the registered UI locator used by UI-aware agent commands, or <see langword="null" />.</summary>
+    public IAgentUiLocator? UiLocator => uiLocator;
+    /// <summary>Gets the registered live-event sink receiving structured agent events, or <see langword="null" />.</summary>
+    public IAgentLiveEventSink? LiveEventSink => liveEvents.Sink;
     /// <inheritdoc />
     protected override bool AcceptsNativeEvents => !useAgent && inputGate.AcceptsNativeEvents;
     /// <inheritdoc />
@@ -176,6 +190,83 @@ public class AgentGlfwWindowHost : GlfwWindowHost
         agent = CreateEventDriver();
     }
 
+    /// <summary>Registers or clears the UI locator used by UI-aware agent commands.</summary>
+    /// <param name="locator">UI locator implementation, or <see langword="null" /> to clear.</param>
+    public void SetUiLocator(IAgentUiLocator? locator) => uiLocator = locator;
+
+    /// <summary>Registers or clears the live-event sink that receives structured agent events.</summary>
+    /// <param name="sink">Live-event sink implementation, or <see langword="null" /> to clear.</param>
+    public void SetLiveEventSink(IAgentLiveEventSink? sink) => liveEvents.SetSink(sink);
+
+    /// <summary>Publishes one structured live event to the session JSONL log and any registered sink.</summary>
+    /// <param name="liveEvent">Structured event to record and forward.</param>
+    public void PublishLiveEvent(AgentLiveEvent liveEvent) => liveEvents.Publish(liveEvent);
+
+    /// <summary>Moves the synthetic pointer to an absolute client-space position.</summary>
+    /// <param name="position">Target client-space pointer position.</param>
+    public void MovePointer(Vec2 position)
+    {
+        using var reservation = ReserveIfLive();
+        agent.MoveMouse(position);
+    }
+
+    /// <summary>Moves to a client-space position and runs a one-frame left-button click.</summary>
+    /// <param name="position">Target client-space click position.</param>
+    public void ClickPointer(Vec2 position) => ClickPointer(position, AgentWindowGestureDriver.DefaultDelta);
+
+    /// <summary>Moves to a client-space position and runs a one-frame left-button click using an explicit delta.</summary>
+    /// <param name="position">Target client-space click position.</param>
+    /// <param name="deltaSeconds">Delta seconds used for press and release update frames.</param>
+    public void ClickPointer(Vec2 position, double deltaSeconds)
+    {
+        using var reservation = ReserveIfLive();
+        AgentWindowGestureDriver.Click(agent, position, deltaSeconds);
+    }
+
+    /// <summary>Moves to a client-space position and advances two hover frames.</summary>
+    /// <param name="position">Target client-space hover position.</param>
+    public void HoverPointer(Vec2 position) => HoverPointer(position, AgentWindowGestureDriver.DefaultDelta);
+
+    /// <summary>Moves to a client-space position and advances two hover frames using an explicit delta.</summary>
+    /// <param name="position">Target client-space hover position.</param>
+    /// <param name="deltaSeconds">Delta seconds used for each hover update frame.</param>
+    public void HoverPointer(Vec2 position, double deltaSeconds)
+    {
+        using var reservation = ReserveIfLive();
+        AgentWindowGestureDriver.Hover(agent, position, deltaSeconds);
+    }
+
+    /// <summary>Runs a deterministic left-button drag between two client-space positions.</summary>
+    /// <param name="start">Drag start position in client coordinates.</param>
+    /// <param name="end">Drag end position in client coordinates.</param>
+    /// <param name="steps">Number of move updates between start and end.</param>
+    /// <param name="deltaSeconds">Delta seconds used for each drag update and the release update.</param>
+    public void DragPointer(Vec2 start, Vec2 end, int steps, double deltaSeconds)
+    {
+        using var reservation = ReserveIfLive();
+        AgentWindowGestureDriver.Drag(agent, start, end, steps, deltaSeconds);
+    }
+
+    /// <summary>Runs a deterministic one-frame press and release of <paramref name="key"/>.</summary>
+    /// <param name="key">Target key to press and release.</param>
+    public void PressKey(Keys key) => PressKey(key, AgentWindowGestureDriver.DefaultDelta);
+
+    /// <summary>Runs a deterministic press and release of <paramref name="key"/> using an explicit delta.</summary>
+    /// <param name="key">Target key to press and release.</param>
+    /// <param name="deltaSeconds">Delta seconds used for press and release update frames.</param>
+    public void PressKey(Keys key, double deltaSeconds)
+    {
+        using var reservation = ReserveIfLive();
+        agent.PressKey(key);
+        agent.Update(deltaSeconds);
+        agent.ReleaseKey(key);
+        agent.Update(deltaSeconds);
+    }
+
+    /// <summary>Overrides the live-events session id and JSONL path for tests.</summary>
+    internal void ConfigureLiveEvents(string? sessionId, string? eventsLogPath) =>
+        liveEvents.Configure(sessionId, eventsLogPath);
+
     /// <inheritdoc />
     public override void GetMonitors(List<MonitorInfo> destination)
     {
@@ -321,6 +412,8 @@ public class AgentGlfwWindowHost : GlfwWindowHost
     protected override void BeforePollEvents() => inputGate.BeforePoll();
     /// <inheritdoc />
     protected override void AfterPollEvents() => inputGate.AfterPoll();
+
+    private IDisposable? ReserveIfLive() => !useAgent && !inputGate.IsReserved ? ReserveInput() : null;
 
     private void SnapshotNativeState()
     {

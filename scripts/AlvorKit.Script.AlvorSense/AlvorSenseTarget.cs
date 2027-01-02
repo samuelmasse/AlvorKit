@@ -48,14 +48,21 @@ internal class AlvorSenseTarget : IDisposable
     /// <returns>A started target process wrapper.</returns>
     internal static AlvorSenseTarget Start(string sessionDir, AlvorSenseSessionManifest manifest)
     {
-        var start = CreateStartInfo(manifest);
+        var start = CreateStartInfo(manifest, sessionDir);
         return new(sessionDir, Process.Start(start) ?? throw new InvalidOperationException("Failed to start target process."));
     }
 
     /// <summary>Creates the isolated target process start info from a persisted session manifest.</summary>
     /// <param name="manifest">Session manifest describing the target process.</param>
     /// <returns>Configured target process start info.</returns>
-    internal static ProcessStartInfo CreateStartInfo(AlvorSenseSessionManifest manifest)
+    internal static ProcessStartInfo CreateStartInfo(AlvorSenseSessionManifest manifest) =>
+        CreateStartInfo(manifest, null);
+
+    /// <summary>Creates the isolated target process start info from a persisted session manifest and session directory.</summary>
+    /// <param name="manifest">Session manifest describing the target process.</param>
+    /// <param name="sessionDir">Optional session directory used to resolve the live-events JSONL log path.</param>
+    /// <returns>Configured target process start info.</returns>
+    internal static ProcessStartInfo CreateStartInfo(AlvorSenseSessionManifest manifest, string? sessionDir)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -84,6 +91,8 @@ internal class AlvorSenseTarget : IDisposable
         start.Environment[AlvorSenseEnvironment.AudioSilentVariable] = manifest.AllowAudio
             ? AlvorSenseEnvironment.DisabledValue
             : AlvorSenseEnvironment.EnabledValue;
+        start.Environment[AlvorSenseEnvironment.SessionIdVariable] = manifest.Id;
+        start.Environment[AlvorSenseEnvironment.EventsLogVariable] = ResolveEventsLogPath(manifest, sessionDir);
 
         var arguments = manifest.Arguments ?? [];
 
@@ -202,5 +211,16 @@ internal class AlvorSenseTarget : IDisposable
             return;
         stderrLog.WriteLine(line);
         stderrLog.Flush();
+    }
+
+    private static string ResolveEventsLogPath(AlvorSenseSessionManifest manifest, string? sessionDir)
+    {
+        if (!string.IsNullOrWhiteSpace(manifest.EventsLogPath))
+            return Path.GetFullPath(manifest.EventsLogPath);
+
+        if (!string.IsNullOrWhiteSpace(sessionDir))
+            return Path.GetFullPath(AlvorSensePaths.LiveEvents(sessionDir));
+
+        return Path.GetFullPath(AlvorSensePaths.LiveEvents(AlvorSensePaths.SessionDir(manifest.Id)));
     }
 }

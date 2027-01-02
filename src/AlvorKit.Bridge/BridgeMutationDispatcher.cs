@@ -50,6 +50,12 @@ internal static class BridgeMutationDispatcher
                 return BridgeEvalPatchDispatcher.HandleEvalAsync(
                     stream, request, graph, telemetry, framePump, evalScopeId, cancellationToken);
 
+            if (BridgeRouter.TryParseScopeUiInteract(request.Path, out var uiInteractScopeId))
+            {
+                return BridgeUiInteractDispatcher.HandleAsync(
+                    stream, request, graph, telemetry, extensions, framePump, uiInteractScopeId, cancellationToken);
+            }
+
             if (request.Path.Equals("/api/patch", StringComparison.Ordinal))
                 return BridgeEvalPatchDispatcher.HandlePatchAsync(
                     stream, request, graph, telemetry, framePump, cancellationToken);

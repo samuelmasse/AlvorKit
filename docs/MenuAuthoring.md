@@ -442,3 +442,140 @@ Follow the local app's scope and prefix.
 - Use root-scope services only for root orchestration and engine-level roots.
 - Do not mix a feature prefix, like `RangeAllocator`, into menu class names
   once the project has an app prefix.
+
+## Safe Layout Combinators And Semantic Keys
+
+`AlvorKit.UI` provides atomic layout combinators in `UiLayoutExtensions` and
+`UiSyntax` to prevent sizing footguns when composing or overriding style
+recipes.
+
+UI nodes default to `SizeRelative = (1, 1)`, and many Blend or app button
+recipes set `SizeRelativeV((1, 0))` for full-width rows. Overriding only
+`.SizeV((120, 32))` on such a node leaves the inherited `SizeRelative` active,
+stretching the control across its parent list and pushing siblings off-screen.
+Prefer the atomic combinators so fixed, fill, and proportional intent is
+unambiguous:
+
+- `.FixedSizeV(Vec2 size)` sets `SizeWeightTypeV(SizeWeightType.Self)`,
+  `SizeRelativeV((0, 0))`, and `SizeV(size)` together, guaranteeing inherited
+  relative sizing is cleared.
+- `.FillWidthV(float height)` sets `SizeWeightTypeV(SizeWeightType.Self)`,
+  `SizeRelativeV((1, 0))`, and `SizeV((0, height))`, clearing any prior fixed
+  width.
+- `.FillHeightV(float width)` sets `SizeWeightTypeV(SizeWeightType.Self)`,
+  `SizeRelativeV((0, 1))`, and `SizeV((width, 0))`, clearing any prior fixed
+  height.
+- `.FlexFillV()` sets `SizeWeightTypeV(SizeWeightType.Proportional)` and
+  `SizeRelativeV((0, 0))` so the node absorbs proportional weighted space.
+- `.Spacer()` configures a non-interactive proportional spacer (`FlexFillV()`,
+  `SizeV((0, 0))`, non-selectable, non-scrollable, non-focusable, and
+  non-silent-focusable). `UiSyntax.Spacer(parent)` (and
+  `UiSyntax.Spacer(parent, out var spacer)`) creates and attaches one in a
+  single call.
+
+Attach `.UiKeyV("...")` (backed by `UiKeyFV` in `IUiTraverseComponents`) to
+meaningful interactive controls, tabs, and containers when automated tests,
+Workbench stories, or agent tooling need a stable selector:
+
+- `UiKeyV` is an optional string key distinct from the internal numeric `Ent`
+  `UiId`, and independent of localized or dynamic label text.
+- `AlvorBridge` (`click-id`, `/api/scopes/{id}/ui/audit`), `AlvorSense`
+  (`click-id`), and Workbench drivers resolve nodes directly by `UiKeyFV` and
+  include the key in audit node paths.
+
+```csharp
+Node(footer, out var row)
+    .Mutate(bl.S.HorizontalRow)
+    .FillWidthV(36);
+{
+    Node(row)
+        .Mutate(s.Button)
+        .FixedSizeV((120, 36))
+        .UiKeyV("new-world-back")
+        .TextV("Back")
+        .OnClickF(onBack);
+
+    Spacer(row);
+
+    Node(row)
+        .Mutate(s.PrimaryButton)
+        .FixedSizeV((140, 36))
+        .UiKeyV("new-world-begin")
+        .TextV("Begin")
+        .OnClickF(onBegin);
+}
+```
+
+## Mockable And Snapshot-Friendly Menu Dependencies
+
+Design menu constructors so screens can mount cleanly both in the full game
+and in standalone Menu Workbench stories:
+
+- Prefer plain view-data snapshots (for example `DimensionRenderSnapshot`) or
+  small, cohesive read and command interfaces over monolithic concrete
+  orchestrators.
+- Keep simulation, world generation, filesystem I/O, and background worker
+  coordination behind narrow collaborators rather than pulling multi-service
+  runtime controllers directly into a `*Menu` constructor.
+- Menus with narrow dependencies mount directly inside `WorkbenchScopeBuilder`
+  using `AlvorKit.Mocking.Dynamic` loose auto-mocking, letting stories supply
+  only the exact values or callbacks a screen exercises with minimal
+  boilerplate.
+- Never add workbench-only branches, mock flags, or story hooks inside shipped
+  `*Menu` classes; keep fixtures and mock overrides in the dev-only Workbench
+  project.
+
+## Visual Design And Verification Loop
+
+When creating or modifying any player-facing menu, follow this loop before
+reporting work complete:
+
+1. **Inspect Existing Shipped Menus First:** Before designing or editing UI,
+   inspect the game's canonical visual reference gallery (the Menu Workbench
+   `gallery` contact sheet) or capture 2–3 shipped menu screenshots and view
+   them with `read_file`. Match the established ornament weight, spacing
+   density, palette restraint, and typography.
+2. **Copy And Aesthetic Restraint (Anti-Slop):** Use plain, understated domain
+   copy (`New World`, `Advanced`, `Begin`, `Reset`, `Generating World`). Never
+   invent cheesy buzzwords (`World Forge`, `Forging`) or expose internal
+   parameter counts (`Advanced (29)`). Do not invent off-theme icons, neon
+   colors, or decorative clutter unless explicitly requested. Verify that every
+   non-ASCII rune exists in the target font (`UI_MISSING_GLYPH`).
+3. **Zero-Error Layout Audit Gate:** Run `ui-audit` (`AlvorBridge` or
+   `AlvorSense`) or Menu Workbench `verify` across at least one standard
+   viewport (`1600x900@1`) and one tight viewport (`1280x720@1` or
+   `1920x1080@1.5`). The resident workbench daemon automatically hot-reloads
+   dirty `.cs` files before `verify`, `gallery`, and `mount` and resets
+   pointer/focus state off-canvas before each story. Zero hard audit errors
+   (`UI_PARENT_OVERFLOW`, `UI_TEXT_CLIPPED_X`, `UI_TEXT_CLIPPED_Y`,
+   `UI_MISSING_GLYPH`, `UI_FLOATING_COLLISION`, `UI_UNEXPECTED_SCROLL`) are
+   allowed. Mark primary forms that must fit without scrolling at `1280×720`
+   with `.NoScrollOverflowV(true)` or story `expectNoScrollOverflow: true`.
+   Review warnings (`0.75–1.5px` `UI_PARENT_OVERFLOW` bleed,
+   `UI_ZERO_SIZE_DRAWABLE`, `UI_RELATIVE_PLUS_FIXED`,
+   `UI_OFFSCREEN_FOCUSABLE`) and resolve genuine layout defects. Failing or
+   warning tiles emit companion `<tile>__annotated.png` files (and highlighted
+   boxes on `contact-sheet.png`) for one-shot visual triage.
+4. **Visual Proof Before Handoff:** Always inspect rendered screenshots of
+   every affected screen and interactive state via `read_file` before reporting
+   the task complete.
+
+## Living Workflow And Mandatory Tooling Feedback
+
+> **Leading Principle:** This UI authoring workflow — Menu Workbench, story
+> fixtures, `AlvorKit.Mocking.Dynamic` (and optional
+> `AlvorKit.Mocking.Interception`), the automated layout auditor, inline
+> `AlvorSense` UI commands, `AlvorBridge` UI endpoints, and the `alv.local`
+> live dashboard — is **not set in stone**. It is designed to evolve
+> continuously from real agent and engineer experience.
+
+- Whenever UI work hits friction — slow reloads, awkward fixture setup,
+  missing or noisy audit rules, clunky story authoring, hard-to-reach
+  interactive states, or a sense that a fundamentally different design would
+  make UI iteration faster or cleaner — **proactively propose concrete tweaks,
+  tooling upgrades, or alternative designs**.
+- Every agent completing a UI authoring task must include a brief
+  **UI Workflow Feedback** note at the end of its handoff summarizing:
+  1. What worked smoothly in the UI toolchain.
+  2. What felt slow, awkward, or limiting.
+  3. One or two concrete tooling or workflow improvements, if any.
