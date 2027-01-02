@@ -42,12 +42,15 @@
     <!-- Roslyn analyzers run inside the host compiler process, never the target publish RID/architecture. -->
     <Target Name="_AlvorIsolateAnalyzerReferences"
             BeforeTargets="AssignProjectConfiguration;_GetProjectReferenceTargetFrameworkProperties;ResolveProjectReferences">
+        <PropertyGroup>
+            <_AlvorAnalyzerProps>RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile;PlatformTarget</_AlvorAnalyzerProps>
+        </PropertyGroup>
         <ItemGroup>
             <ProjectReference Update="@(ProjectReference)"
                               Condition="'%(ProjectReference.OutputItemType)' == 'Analyzer'">
                 <SkipGetTargetFrameworkProperties>false</SkipGetTargetFrameworkProperties>
-                <GlobalPropertiesToRemove>%(ProjectReference.GlobalPropertiesToRemove);RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile;PlatformTarget</GlobalPropertiesToRemove>
-                <UndefineProperties>%(ProjectReference.UndefineProperties);RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile;PlatformTarget</UndefineProperties>
+                <GlobalPropertiesToRemove>%(ProjectReference.GlobalPropertiesToRemove);$(_AlvorAnalyzerProps)</GlobalPropertiesToRemove>
+                <UndefineProperties>%(ProjectReference.UndefineProperties);$(_AlvorAnalyzerProps)</UndefineProperties>
             </ProjectReference>
         </ItemGroup>
     </Target>

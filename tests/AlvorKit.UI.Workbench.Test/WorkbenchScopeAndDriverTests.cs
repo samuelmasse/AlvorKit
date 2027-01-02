@@ -128,7 +128,7 @@ public class WorkbenchScopeAndDriverTests
     {
         var baseEnv = new Dictionary<string, string>
         {
-            ["PATH"] = @"C:\Windows\System32",
+            ["PATH"] = "tools/bin",
             ["ALVORKIT_AUDIO_SILENT"] = "0",
         };
         var overrides = new Dictionary<string, string>
@@ -145,7 +145,7 @@ public class WorkbenchScopeAndDriverTests
             {
                 "ALVORKIT_AUDIO_SILENT=1",
                 "DOTNET_MODIFIABLE_ASSEMBLIES=debug",
-                @"PATH=C:\Windows\System32",
+                "PATH=tools/bin",
             },
             entries);
     }
