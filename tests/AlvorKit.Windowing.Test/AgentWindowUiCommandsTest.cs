@@ -258,10 +258,11 @@ public class AgentWindowUiCommandsTest
             var captured = new List<string>();
             var runner = new AgentWindowCommandRunner(host, output, captured.Add);
 
+            var screenshotPath = Path.Combine("out", "frame.png");
             runner.Execute("move 12 34");
             runner.Execute("mouse Left down");
             runner.Execute("updates 3 0.016");
-            runner.Execute("screenshot out\\frame.png");
+            runner.Execute($"screenshot {screenshotPath}");
             runner.Execute("click-text Play");
 
             Assert.AreEqual("sess-42", host.SessionId);
@@ -284,7 +285,7 @@ public class AgentWindowUiCommandsTest
             Assert.AreEqual("updates 3 0.016", parsed[2].Label);
             Assert.AreEqual("screenshot", parsed[3].Kind);
             Assert.AreEqual("frame.png", parsed[3].Label);
-            Assert.AreEqual(Path.GetFullPath("out\\frame.png"), parsed[3].Path);
+            Assert.AreEqual(Path.GetFullPath(screenshotPath), parsed[3].Path);
             Assert.AreEqual("click-text", parsed[4].Kind);
             Assert.AreEqual("Play", parsed[4].Label);
             Assert.AreEqual("menu.play", parsed[4].UiKey);

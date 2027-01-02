@@ -298,7 +298,7 @@ public static class WorkbenchProjectGraph
             if (start >= 0 && end > start)
             {
                 var inner = ExpandSimpleTokens(value[(start + 1)..end], props);
-                return Path.GetFullPath(inner);
+                return Path.GetFullPath(NormalizeSeparators(inner));
             }
         }
 
@@ -374,8 +374,14 @@ public static class WorkbenchProjectGraph
         return true;
     }
 
-    private static string ResolvePath(string baseDir, string candidate) =>
-        Path.IsPathRooted(candidate) ? Path.GetFullPath(candidate) : Path.GetFullPath(Path.Join(baseDir, candidate));
+    private static string ResolvePath(string baseDir, string candidate)
+    {
+        var normalized = NormalizeSeparators(candidate);
+        return Path.IsPathRooted(normalized) ? Path.GetFullPath(normalized) : Path.GetFullPath(Path.Join(baseDir, normalized));
+    }
+
+    private static string NormalizeSeparators(string path) =>
+        path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
 
     private static WorkbenchReloadableProject[] TopologicalSort(Dictionary<string, ParsedProject> map)
     {
